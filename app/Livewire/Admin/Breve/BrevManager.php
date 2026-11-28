@@ -827,6 +827,6 @@ class BrevManager extends Component
 
     public function render()
     {
-        return view('livewire.brev-manager');
+        return view('livewire.admin.breve.brev-manager');
     }
 }
