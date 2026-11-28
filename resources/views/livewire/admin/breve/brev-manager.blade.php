@@ -1,4 +1,86 @@
-<div class="relative pb-24" x-data="{ settingsOpen: $wire.entangle('settingsOpen') }">
+<div
+    class="relative pb-24"
+    x-data="{
+        settingsOpen: $wire.entangle('settingsOpen'),
+        confirmDialog: {
+            open: false,
+            title: '',
+            message: '',
+            confirmText: 'Bekræft',
+            cancelText: 'Annuller',
+            variant: 'danger',
+            onConfirm: null
+        },
+        askConfirm({ title = 'Bekræft handling', message = '', confirmText = 'Bekræft', cancelText = 'Annuller', variant = 'danger', onConfirm = null }) {
+            this.confirmDialog = {
+                open: true,
+                title,
+                message,
+                confirmText,
+                cancelText,
+                variant,
+                onConfirm
+            };
+        },
+        runConfirm() {
+            const fn = this.confirmDialog.onConfirm;
+            this.confirmDialog.open = false;
+            this.confirmDialog.onConfirm = null;
+            if (typeof fn === 'function') {
+                fn();
+            }
+        },
+        closeConfirm() {
+            this.confirmDialog.open = false;
+            this.confirmDialog.onConfirm = null;
+        }
+    }"
+    @keydown.escape.window="if (confirmDialog.open) closeConfirm()"
+>
+    <x-toaster />
+
+    {{-- SKÆRM-BEKRÆFTELSESDIALOG (ERSTATTER BROWSERENS CONFIRM) --}}
+    <template x-if="confirmDialog.open">
+        <div class="fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div
+                @click.outside="closeConfirm()"
+                class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100 text-slate-900"
+            >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3
+                        class="text-base font-bold"
+                        :class="confirmDialog.variant === 'danger' ? 'text-rose-600' : 'text-slate-900'"
+                        x-text="confirmDialog.title"
+                    ></h3>
+                    <button
+                        type="button"
+                        @click="closeConfirm()"
+                        class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed" x-text="confirmDialog.message"></p>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button
+                        type="button"
+                        @click="closeConfirm()"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition"
+                        x-text="confirmDialog.cancelText"
+                    ></button>
+                    <button
+                        type="button"
+                        @click="runConfirm()"
+                        class="px-4 py-2 text-white rounded-xl text-xs font-bold cursor-pointer transition shadow-xs"
+                        :class="confirmDialog.variant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500'"
+                        x-text="confirmDialog.confirmText"
+                    ></button>
+                </div>
+            </div>
+        </div>
+    </template>
 
     {{-- 1. TRÆKBAR SKABELON-BOKS (Erstatning for faner øverst) --}}
     <div
@@ -437,8 +519,13 @@
                 <div>
                     <button
                         type="button"
-                        wire:click="nulstilAlleMarginer"
-                        wire:confirm="Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?"
+                        @click.prevent="askConfirm({
+                            title: 'Nulstil alle marginer globalt',
+                            message: 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?',
+                            confirmText: 'Nulstil alle',
+                            variant: 'danger',
+                            onConfirm: () => $wire.nulstilAlleMarginer()
+                        })"
                         class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 w-fit"
                     >
                         🔄 Nulstil alle marginer (Globalt)
@@ -562,7 +649,11 @@
                 <div class="relative shrink-0" x-data="{ openHeaderMenu: false }">
                     <button
                         type="button"
-                        @if(!$beskyttet) @click="openHeaderMenu = !openHeaderMenu" @else @click="alert('🚫 Denne skabelon er beskyttet. Brevhovedet kan ikke ændres.');" @endif
+                        @if(!$beskyttet)
+                            @click="openHeaderMenu = !openHeaderMenu"
+                        @else
+                            @click="$dispatch('toast', [{ type: 'warning', message: 'Denne skabelon er beskyttet. Brevhovedet kan ikke ændres.' }])"
+                        @endif
                         class="h-[38px] bg-white text-slate-800 border border-slate-200 px-3 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-2xs {{ $beskyttet ? 'opacity-60 cursor-not-allowed bg-slate-100' : 'hover:bg-slate-100 cursor-pointer' }}"
                     >
                         <span>📄 Brevhoved indstillinger</span>
@@ -1083,110 +1174,115 @@
     @endif
 
     @if($showBackupModal)
-    <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-        <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                    <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export & Import</h3>
-                    <p class="text-[11px] text-slate-500">Gem og gendan brevskabeloner direkte på serverens Storage.</p>
-                </div>
-                <button type="button" wire:click="closeBackupModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
-            </div>
-
-            {{-- STORAGE EXPORT --}}
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Storage Export (Gem på server)</div>
-
-                <div class="space-y-2 text-xs text-slate-700">
-                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-indigo-300 transition">
-                        <span class="flex items-center gap-2">
-                            <input type="radio" wire:model.live="exportScope" value="all" class="text-indigo-600 focus:ring-indigo-500">
-                            <span>Eksporter <strong>alle breve</strong></span>
-                        </span>
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                            {{ $this->antalAlleBreve }} stk.
-                        </span>
-                    </label>
-
-                    <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-indigo-300 transition">
-                        <span class="flex items-center gap-2">
-                            <input type="radio" wire:model.live="exportScope" value="protected" class="text-indigo-600 focus:ring-indigo-500">
-                            <span>Eksporter <strong>kun beskyttede breve</strong> 🔒</span>
-                        </span>
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                            {{ $this->antalBeskyttedeBreve }} stk.
-                        </span>
-                    </label>
+        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export & Import</h3>
+                        <p class="text-[11px] text-slate-500">Gem og gendan brevskabeloner direkte på serverens Storage.</p>
+                    </div>
+                    <button type="button" wire:click="closeBackupModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
                 </div>
 
-                <div class="flex justify-end">
-                    <button
-                        type="button"
-                        wire:click="exportToStorage"
-                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
-                    >
-                        💾 Eksporter til Storage
-                    </button>
-                </div>
-            </div>
+                {{-- STORAGE EXPORT --}}
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Storage Export (Gem på server)</div>
 
-            {{-- STORAGE IMPORT --}}
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Storage Import (Gendan fra server)</div>
-                    <button
-                        type="button"
-                        wire:click="loadServerBackups"
-                        class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                    >
-                        🔄 Opdater
-                    </button>
-                </div>
+                    <div class="space-y-2 text-xs text-slate-700">
+                        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-indigo-300 transition">
+                            <span class="flex items-center gap-2">
+                                <input type="radio" wire:model.live="exportScope" value="all" class="text-indigo-600 focus:ring-indigo-500">
+                                <span>Eksporter <strong>alle breve</strong></span>
+                            </span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                {{ $this->antalAlleBreve }} stk.
+                            </span>
+                        </label>
 
-                @if(!empty($serverBackups))
-                    <select
-                        wire:model="selectedStorageBackup"
-                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
-                    >
-                        @foreach ($serverBackups as $backup)
-                            <option value="{{ $backup['filename'] }}">
-                                {{ $backup['filename'] }} ({{ $backup['last_modified'] }} · {{ $backup['size_kb'] }} KB)
-                            </option>
-                        @endforeach
-                    </select>
+                        <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-indigo-300 transition">
+                            <span class="flex items-center gap-2">
+                                <input type="radio" wire:model.live="exportScope" value="protected" class="text-indigo-600 focus:ring-indigo-500">
+                                <span>Eksporter <strong>kun beskyttede breve</strong> 🔒</span>
+                            </span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                {{ $this->antalBeskyttedeBreve }} stk.
+                            </span>
+                        </label>
+                    </div>
 
-                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input type="checkbox" wire:model.live="overwriteOnStorageImport" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                        <span>Overskriv eksisterende skabeloner med samme titel</span>
-                    </label>
-
-                    <div class="flex justify-end gap-2 pt-1">
-                        <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
-                            Luk
-                        </button>
+                    <div class="flex justify-end">
                         <button
                             type="button"
-                            wire:click="importFromStorage"
-                            wire:confirm="Er du sikker på, at du vil importere skabeloner fra den valgte Storage-backup?"
-                            class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
+                            wire:click="exportToStorage"
+                            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
-                            ⬆️ Importer fra Storage
+                            💾 Eksporter til Storage
                         </button>
                     </div>
-                @else
-                    <div class="text-xs text-slate-400 italic py-3 text-center">
-                        Ingen Storage-backups fundet endnu. Klik "Eksporter til Storage" for at oprette den første.
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
-                            Luk
+                </div>
+
+                {{-- STORAGE IMPORT --}}
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Storage Import (Gendan fra server)</div>
+                        <button
+                            type="button"
+                            wire:click="loadServerBackups"
+                            class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                        >
+                            🔄 Opdater
                         </button>
                     </div>
-                @endif
+
+                    @if(!empty($serverBackups))
+                        <select
+                            wire:model="selectedStorageBackup"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
+                        >
+                            @foreach ($serverBackups as $backup)
+                                <option value="{{ $backup['filename'] }}">
+                                    {{ $backup['filename'] }} ({{ $backup['last_modified'] }} · {{ $backup['size_kb'] }} KB)
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input type="checkbox" wire:model.live="overwriteOnStorageImport" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span>Overskriv eksisterende skabeloner med samme titel</span>
+                        </label>
+
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                                Luk
+                            </button>
+                            <button
+                                type="button"
+                                @click.prevent="askConfirm({
+                                    title: 'Bekræft Storage Import',
+                                    message: 'Er du sikker på, at du vil importere skabeloner fra den valgte Storage-backup?',
+                                    confirmText: 'Importer nu',
+                                    variant: 'primary',
+                                    onConfirm: () => $wire.importFromStorage()
+                                })"
+                                class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
+                            >
+                                ⬆️ Importer fra Storage
+                            </button>
+                        </div>
+                    @else
+                        <div class="text-xs text-slate-400 italic py-3 text-center">
+                            Ingen Storage-backups fundet endnu. Klik "Eksporter til Storage" for at oprette den første.
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                                Luk
+                            </button>
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
-    </div>
-@endif
+    @endif
 
     {{-- ADMIN-MODAL: BREVTYPER --}}
     @if($showBrevTyperModal)
