@@ -1238,8 +1238,7 @@
 
                     @if(!empty($serverBackups))
                         <select
-                            wire:key="storage-backup-select-{{ count($serverBackups) }}"
-                            wire:model.live="selectedStorageBackup"
+                            wire:model="selectedStorageBackup"
                             class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
                         >
                             @foreach ($serverBackups as $backup)
