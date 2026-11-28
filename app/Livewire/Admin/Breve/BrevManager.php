@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Livewire\Admin\Breve;
 
 use App\Models\Brev;
 use App\Models\BrevType;
