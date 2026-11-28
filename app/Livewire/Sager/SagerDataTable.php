@@ -37,6 +37,13 @@ class SagerDataTable extends Component
     protected $paginationTheme = 'tailwind';
     public array $filters = [];
 
+    public bool $showConfirmModal = false;
+    public string $confirmAction = '';
+    public string $confirmTitle = '';
+    public string $confirmMessage = '';
+    public string $confirmButtonText = 'Bekræft';
+    public string $confirmVariant = 'danger'; // 'danger' eller 'primary'
+
     /**
      * 🟢 Dynamisk computed property til papirkurv-tælleren
      */
@@ -534,5 +541,53 @@ class SagerDataTable extends Component
             </div>
         </div>
         HTML;
+    }
+
+    public function openConfirmModal(string $action): void
+    {
+        if ($action === 'nulstil_marginer') {
+            $this->confirmAction = 'nulstil_marginer';
+            $this->confirmTitle = 'Nulstil alle marginer globalt';
+            $this->confirmMessage = 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?';
+            $this->confirmButtonText = 'Nulstil alle';
+            $this->confirmVariant = 'danger';
+            $this->showConfirmModal = true;
+            return;
+        }
+
+        if ($action === 'import_storage') {
+            if (empty($this->selectedStorageBackup)) {
+                $this->dispatch('toast', [
+                    'type' => 'warning',
+                    'message' => 'Vælg en backup-fil før du importerer.',
+                ]);
+                return;
+            }
+
+            $this->confirmAction = 'import_storage';
+            $this->confirmTitle = 'Bekræft Storage Import';
+            $this->confirmMessage = 'Er du sikker på, at du vil importere skabeloner fra "' . $this->selectedStorageBackup . '"?';
+            $this->confirmButtonText = 'Importer nu';
+            $this->confirmVariant = 'primary';
+            $this->showConfirmModal = true;
+        }
+    }
+
+    public function cancelConfirmModal(): void
+    {
+        $this->showConfirmModal = false;
+        $this->confirmAction = '';
+    }
+
+    public function executeConfirmModal(): void
+    {
+        $action = $this->confirmAction;
+        $this->cancelConfirmModal();
+
+        if ($action === 'nulstil_marginer') {
+            $this->nulstilAlleMarginer();
+        } elseif ($action === 'import_storage') {
+            $this->importFromStorage();
+        }
     }
 }
