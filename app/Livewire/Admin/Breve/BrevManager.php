@@ -777,6 +777,63 @@ class BrevManager extends Component
         app(ToastService::class)->success('Brevtypen er omdøbt til "' . $navn . '".');
     }
 
+    public function openConfirmModal(string $action): void
+    {
+        if ($action === 'nulstil_marginer') {
+            $this->confirmAction = 'nulstil_marginer';
+            $this->confirmTitle = 'Nulstil alle marginer globalt';
+            $this->confirmMessage = 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?';
+            $this->confirmButtonText = 'Nulstil alle';
+            $this->confirmVariant = 'danger';
+            $this->showConfirmModal = true;
+            return;
+        }
+
+        if ($action === 'export_storage') {
+            $scopeLabel = $this->exportScope === 'protected' ? 'kun beskyttede breve' : 'alle breve';
+            $this->confirmAction = 'export_storage';
+            $this->confirmTitle = 'Bekræft Storage Export';
+            $this->confirmMessage = 'Er du sikker på, at du vil eksportere (' . $scopeLabel . ') til en backup-fil på serveren?';
+            $this->confirmButtonText = 'Eksporter nu';
+            $this->confirmVariant = 'primary';
+            $this->showConfirmModal = true;
+            return;
+        }
+
+        if ($action === 'import_storage') {
+            if (empty($this->selectedStorageBackup)) {
+                app(ToastService::class)->warning('Vælg en backup-fil før du importerer.');
+                return;
+            }
+
+            $this->confirmAction = 'import_storage';
+            $this->confirmTitle = 'Bekræft Storage Import';
+            $this->confirmMessage = 'Er du sikker på, at du vil importere skabeloner fra "' . $this->selectedStorageBackup . '"?';
+            $this->confirmButtonText = 'Importer nu';
+            $this->confirmVariant = 'primary';
+            $this->showConfirmModal = true;
+        }
+    }
+
+    public function executeConfirmModal(): void
+    {
+        $action = $this->confirmAction;
+        $this->cancelConfirmModal();
+
+        if ($action === 'nulstil_marginer') {
+            $this->nulstilAlleMarginer();
+        } elseif ($action === 'export_storage') {
+            $this->exportToStorage();
+        } elseif ($action === 'import_storage') {
+            $this->importFromStorage();
+        }
+    }
+
+    public function closeHeaderMenu(): void
+    {
+        $this->headerMenuOpen = false;
+    }
+
     public function insertTokenInTekst(string $token): void
     {
         $cleanToken = trim($token);
@@ -786,58 +843,6 @@ class BrevManager extends Component
 
         $this->tekst = ($this->tekst ?? '') . $cleanToken;
     }
-
-    public function openConfirmModal(string $action): void
-{
-    if ($action === 'nulstil_marginer') {
-        $this->confirmAction = 'nulstil_marginer';
-        $this->confirmTitle = 'Nulstil alle marginer globalt';
-        $this->confirmMessage = 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?';
-        $this->confirmButtonText = 'Nulstil alle';
-        $this->confirmVariant = 'danger';
-        $this->showConfirmModal = true;
-        return;
-    }
-
-    if ($action === 'export_storage') {
-        $scopeLabel = $this->exportScope === 'protected' ? 'kun beskyttede breve' : 'alle breve';
-        $this->confirmAction = 'export_storage';
-        $this->confirmTitle = 'Bekræft Storage Export';
-        $this->confirmMessage = 'Er du sikker på, at du vil eksportere (' . $scopeLabel . ') til en backup-fil på serveren?';
-        $this->confirmButtonText = 'Eksporter nu';
-        $this->confirmVariant = 'primary';
-        $this->showConfirmModal = true;
-        return;
-    }
-
-    if ($action === 'import_storage') {
-        if (empty($this->selectedStorageBackup)) {
-            app(ToastService::class)->warning('Vælg en backup-fil før du importerer.');
-            return;
-        }
-
-        $this->confirmAction = 'import_storage';
-        $this->confirmTitle = 'Bekræft Storage Import';
-        $this->confirmMessage = 'Er du sikker på, at du vil importere skabeloner fra "' . $this->selectedStorageBackup . '"?';
-        $this->confirmButtonText = 'Importer nu';
-        $this->confirmVariant = 'primary';
-        $this->showConfirmModal = true;
-    }
-}
-
-public function executeConfirmModal(): void
-{
-    $action = $this->confirmAction;
-    $this->cancelConfirmModal();
-
-    if ($action === 'nulstil_marginer') {
-        $this->nulstilAlleMarginer();
-    } elseif ($action === 'export_storage') {
-        $this->exportToStorage();
-    } elseif ($action === 'import_storage') {
-        $this->importFromStorage();
-    }
-}
 
     public function render()
     {

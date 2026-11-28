@@ -254,90 +254,41 @@
 
             @if ($settingsOpen)
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                    {{-- 1. Navn top-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="navn_top_margin"
-                            placeholder="5.45"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="navn_top_margin" placeholder="5.45" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- 2. Dato top-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dato top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="dato_margin_top"
-                            placeholder="7.57"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="dato_margin_top" placeholder="7.57" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- 3. Emne top-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="emne_top_margin"
-                            placeholder="8.91"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="emne_top_margin" placeholder="8.91" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- 4. Body top-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body top-margin (em):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="body_margin_top"
-                            placeholder="2"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="body_margin_top" placeholder="2" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="brevhoved_top_margin"
-                            placeholder="1.50"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="brevhoved_top_margin" placeholder="1.50" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- Sub-emne top-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                             Sub-emne afstand fra emne (cm)
                         </label>
-                        <input
-                            type="number"
-                            step="0.05"
-                            min="0"
-                            max="20"
-                            wire:model.live="sub_emne_top_margin"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="number" step="0.05" min="0" max="20" wire:model.live="sub_emne_top_margin" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- Brevhoved venstre-margin --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved venstre-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="firma_left_margin"
-                            placeholder="11.80"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
+                        <input type="text" inputmode="decimal" wire:model.live="firma_left_margin" placeholder="11.80" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
                     <div>
@@ -368,7 +319,6 @@
 
             @if ($settingsOpen)
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {{-- Skrifttype --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Skrifttype:</label>
                         <select wire:model.live="font_family" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer">
@@ -417,19 +367,16 @@
                         </select>
                     </div>
 
-                    {{-- Navn skriftstørrelse --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn skriftstørrelse (pt):</label>
                         <input type="number" step="0.5" wire:model.live="navn_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- Emne skriftstørrelse --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne skriftstørrelse (pt):</label>
                         <input type="number" step="0.5" wire:model.live="emne_font_size" placeholder="10.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
                     </div>
 
-                    {{-- Body skriftstørrelse --}}
                     <div>
                         <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body skriftstørrelse (pt):</label>
                         <input type="number" step="0.5" wire:model.live="body_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
@@ -480,58 +427,70 @@
                     </button>
 
                     @if (!$beskyttet && $headerMenuOpen)
-                        <div
-                            wire:click.outside="$set('headerMenuOpen', false)"
-                            class="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3 text-xs"
-                        >
-                            <div class="font-bold text-slate-700 border-b border-slate-100 pb-2 flex justify-between items-center gap-2">
-                                <span>Styr brevhoved visning</span>
-                                <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-800">
-                                    <input
-                                        type="checkbox"
-                                        wire:model.live="visfirmabrevhoved"
-                                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                        <div class="relative z-50">
+                            <div
+                                wire:click="closeHeaderMenu"
+                                class="fixed inset-0 z-40"
+                            ></div>
+
+                            <div class="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3 text-xs">
+                                <div class="font-bold text-slate-700 border-b border-slate-100 pb-2 flex justify-between items-center gap-2">
+                                    <span>Styr brevhoved visning</span>
+                                    <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-800">
+                                        <input
+                                            type="checkbox"
+                                            wire:model.live="visfirmabrevhoved"
+                                            class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                                        >
+                                        <span>Firmabrevhoved</span>
+                                    </label>
+                                </div>
+
+                                <div class="space-y-1.5">
+                                    <label class="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                                        <input type="checkbox" wire:model.live="filter.visalle" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
+                                        <span>Vis alle felter i top</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
+                                        <input type="checkbox" wire:model.live="filter.skjulalle" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5">
+                                        <span>Skjul hele brevhovedet</span>
+                                    </label>
+                                </div>
+
+                                <hr class="border-slate-100">
+
+                                <div class="space-y-1.5 text-slate-600">
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" wire:model.live="filter.navn" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
+                                        <span>Vis Navn</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" wire:model.live="filter.adresse" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
+                                        <span>Vis Adresse</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" wire:model.live="filter.dato" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
+                                        <span>Vis Dato</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" wire:model.live="filter.sagsnr" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
+                                        <span>Vis Sagsnr.</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 cursor-pointer">
+                                        <input type="checkbox" wire:model.live="filter.emne" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
+                                        <span>Vis Emne</span>
+                                    </label>
+                                </div>
+
+                                <div class="flex justify-end pt-2 border-t border-slate-100">
+                                    <button
+                                        type="button"
+                                        wire:click="closeHeaderMenu"
+                                        class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-bold cursor-pointer"
                                     >
-                                    <span>Firmabrevhoved</span>
-                                </label>
-                            </div>
-
-                            {{-- Master kontrol --}}
-                            <div class="space-y-1.5">
-                                <label class="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                                    <input type="checkbox" wire:model.live="filter.visalle" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5">
-                                    <span>Vis alle felter i top</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer font-medium text-slate-800">
-                                    <input type="checkbox" wire:model.live="filter.skjulalle" class="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5">
-                                    <span>Skjul hele brevhovedet</span>
-                                </label>
-                            </div>
-
-                            <hr class="border-slate-100">
-
-                            {{-- Detaljerede felter --}}
-                            <div class="space-y-1.5 text-slate-600">
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" wire:model.live="filter.navn" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
-                                    <span>Vis Navn</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" wire:model.live="filter.adresse" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
-                                    <span>Vis Adresse</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" wire:model.live="filter.dato" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
-                                    <span>Vis Dato</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" wire:model.live="filter.sagsnr" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
-                                    <span>Vis Sagsnr.</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" wire:model.live="filter.emne" class="rounded border-slate-300 text-indigo-600 w-3.5 h-3.5">
-                                    <span>Vis Emne</span>
-                                </label>
+                                        Luk
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     @endif
@@ -555,8 +514,8 @@
             $bodyTop      = str_replace(',', '.', ($body_margin_top ?: 2));
             $brevhovedTop = str_replace(',', '.', ($brevhoved_top_margin ?: 1.50));
 
-            $firmaLeft      = str_replace(',', '.', ($brev->firma_left_margin ?? $firma_left_margin ?? 11.80));
-            $firmaFontSize  = (float) str_replace(',', '.', ($brev->firma_font_size ?? $firma_font_size ?? 8.5));
+            $firmaLeft      = str_replace(',', '.', ($firma_left_margin ?? 11.80));
+            $firmaFontSize  = (float) str_replace(',', '.', ($firma_font_size ?? 8.5));
             $firmaTitleSize = round($firmaFontSize * 1.55, 1);
 
             $firmaLeftCm  = (float) str_replace(',', '.', ($firmaLeft ?? 11.80));
@@ -571,8 +530,8 @@
             </div>
         @else
             <div style="position: relative; width: 100%; height: auto; margin: 0; color: {{ $font_color }};" id="brev_preview">
-                {{-- 0. Firmabrevhoved (Ren CSS % uden Alpine ResizeObserver) --}}
-                @if(($brev->visfirmabrevhoved ?? ($visfirmabrevhoved ?? true)))
+                {{-- 0. Firmabrevhoved (Ren CSS % uden Alpine) --}}
+                @if($visfirmabrevhoved)
                     <div
                         wire:key="firma-brevhoved-{{ $brevId ?? 'ny' }}-{{ $brevhovedTop }}-{{ $firmaLeft }}-{{ $firmaFontSize }}"
                         style="
@@ -591,29 +550,29 @@
                             style="font-size: {{ $firmaTitleSize }}pt; line-height: 1.15; letter-spacing: -0.01em;"
                             class="font-extrabold uppercase mb-1.5"
                         >
-                            {{ $brev->firma_navn ?? ($this->firma_navn ?? 'DANSK KONSULENT GRUPPE A/S') }}
+                            {{ $firma_navn ?: 'DANSK KONSULENT GRUPPE A/S' }}
                         </div>
 
                         <table class="firma-brevhoved-tabel" style="width: auto; border-collapse: collapse !important; border: none !important; font-size: {{ $firmaFontSize }}pt;" cellspacing="0" cellpadding="0">
                             <tr>
                                 <td style="font-size: {{ $firmaFontSize }}pt; padding-right: 14px;" class="font-bold uppercase pb-1.5 align-top whitespace-nowrap">ADRESSE:</td>
-                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase pb-1.5 align-top">{{ $brev->firma_adresse ?? ($this->firma_adresse ?? 'SCT. HANSGADE 9, 1 SAL, 4100 RINGSTED') }}</td>
+                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase pb-1.5 align-top">{{ $firma_adresse }}</td>
                             </tr>
                             <tr>
                                 <td style="font-size: {{ $firmaFontSize }}pt; padding-right: 14px;" class="font-bold uppercase align-top whitespace-nowrap">TELEFON:</td>
-                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $brev->firma_telefon ?? ($this->firma_telefon ?? '+45 22 22 68 94') }}</td>
+                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $firma_telefon }}</td>
                             </tr>
                             <tr>
                                 <td style="font-size: {{ $firmaFontSize }}pt; padding-right: 14px;" class="font-bold uppercase align-top whitespace-nowrap">MAIL:</td>
-                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $brev->firma_mail ?? ($this->firma_mail ?? 'DKG@DKG-APS.DK') }}</td>
+                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $firma_mail }}</td>
                             </tr>
                             <tr>
                                 <td style="font-size: {{ $firmaFontSize }}pt; padding-right: 14px;" class="font-bold uppercase pb-1.5 align-top whitespace-nowrap">WEB:</td>
-                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase pb-1.5 align-top">{{ $brev->firma_web ?? ($this->firma_web ?? 'WWW.DKG-APS.DK') }}</td>
+                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase pb-1.5 align-top">{{ $firma_web }}</td>
                             </tr>
                             <tr>
                                 <td style="font-size: {{ $firmaFontSize }}pt; padding-right: 14px;" class="font-bold uppercase align-top whitespace-nowrap">CVR. NR.:</td>
-                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $brev->firma_cvr ?? ($this->firma_cvr ?? '21 24 72 86') }}</td>
+                                <td style="font-size: {{ $firmaFontSize }}pt;" class="uppercase align-top">{{ $firma_cvr }}</td>
                             </tr>
                         </table>
                     </div>
@@ -668,8 +627,6 @@
 
                 {{-- 3. EMNE OG SUB-EMNE I NATURLIGT FLOW (Ren Livewire) --}}
                 <div style="position: relative; margin-top: {{ $emneTop }}cm;" class="flex flex-col pb-4">
-
-                    {{-- EMNE --}}
                     <div class="border-b border-slate-100 pb-2">
                         @if (!$editingEmne)
                             <div
@@ -706,7 +663,6 @@
                         @endif
                     </div>
 
-                    {{-- SUB-EMNE --}}
                     <div style="margin-top: {{ $subEmneTop }}cm;" class="border-b border-slate-100 pb-2">
                         @if (!$editingSubEmne)
                             <div
@@ -742,12 +698,16 @@
                             </div>
                         @endif
                     </div>
-
                 </div>
             </div>
 
-            {{-- 4. BREVTEKST (WYSIWYG) --}}
-            <div style="margin-top: {{ $bodyTop }}em;" class="w-full">
+            {{-- 4. BREVTEKST (WYSIWYG med drop-støtte) --}}
+            <div
+                style="margin-top: {{ $bodyTop }}em;"
+                class="w-full"
+                ondragover="event.preventDefault(); event.dataTransfer.dropEffect = 'copy';"
+                ondrop="event.preventDefault(); const token = event.dataTransfer.getData('text/plain'); if (token) { @this.call('insertTokenInTekst', token); }"
+            >
                 <x-wysiwyg-editor
                     wire:key="editor-{{ $brevId }}-{{ $beskyttet ? 'prot' : 'unprot' }}-{{ $font_color }}"
                     wireModel="tekst"
@@ -798,7 +758,7 @@
         </div>
     </div>
 
-    {{-- 4. FAST BOKS MED FELTER (Ren Livewire uden Alpine) --}}
+    {{-- 4. FAST BOKS MED FELTER (Ren Livewire + trækbar til brødtekst) --}}
     <div
         style="right: 24px; top: 120px; position: fixed;"
         class="w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-40 overflow-hidden"
@@ -819,7 +779,7 @@
         @if ($felterBoxOpen)
             <div class="p-3 max-h-80 overflow-y-auto bg-slate-50 space-y-2">
                 <p class="text-[10px] text-slate-400 font-medium px-1">
-                    {{ $editingEmne ? 'Klik for at indsætte i emne:' : ($editingSubEmne ? 'Klik for at indsætte i sub-emne:' : 'Tilgængelige flettetekster:') }}
+                    {{ $editingEmne ? 'Klik for at indsætte i emne:' : ($editingSubEmne ? 'Klik for at indsætte i sub-emne:' : 'Træk til brødteksten eller klik ved emne/sub-emne:') }}
                 </p>
                 <div class="flex flex-wrap gap-1.5">
                     @foreach ($this->validTokens as $token)
@@ -840,7 +800,12 @@
                                 {{ '{'.$token.'}' }}
                             </button>
                         @else
-                            <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 select-all">
+                            <span
+                                draggable="true"
+                                ondragstart="event.dataTransfer.setData('text/plain', '{{ '{'.$token.'}' }}'); event.dataTransfer.effectAllowed = 'copy';"
+                                title="Træk til brødteksten"
+                                class="px-2.5 py-1 rounded-lg cursor-grab active:cursor-grabbing text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs select-none"
+                            >
                                 {{ '{'.$token.'}' }}
                             </span>
                         @endif
@@ -853,7 +818,7 @@
     {{-- MODALER (Opret, Omdøb, Slet, Backup, Brevtyper, Bekræft) --}}
     @if($showCreateModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="closeCreateModal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
+            <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-slate-900">Opret ny brevskabelon</h3>
                     <button type="button" wire:click="closeCreateModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
@@ -872,7 +837,7 @@
 
     @if($showRenameModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="closeRenameModal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
+            <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-slate-900">Omdøb skabelon</h3>
                     <button type="button" wire:click="closeRenameModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
@@ -891,7 +856,7 @@
 
     @if($showDeleteBrevModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="cancelDeleteBrev" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
+            <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-rose-600">Slet skabelon</h3>
                     <button type="button" wire:click="cancelDeleteBrev" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
@@ -909,7 +874,7 @@
 
     @if($showBackupModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
+            <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export & Import</h3>
@@ -947,7 +912,7 @@
                     <div class="flex justify-end">
                         <button
                             type="button"
-                            wire:click="exportToStorage"
+                            wire:click="openConfirmModal('export_storage')"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
                             💾 Eksporter til Storage
@@ -1016,7 +981,7 @@
     {{-- ADMIN-MODAL: BREVTYPER --}}
     @if($showBrevTyperModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="closeBrevTyperModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
+            <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">🏷️ Administration af brevtyper</h3>
@@ -1025,7 +990,6 @@
                     <button type="button" wire:click="closeBrevTyperModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
                 </div>
 
-                {{-- OPRET NY BREVTYPE --}}
                 <form wire:submit.prevent="createBrevType" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Ny brevtype</label>
                     <div class="flex items-center gap-2">
@@ -1044,7 +1008,6 @@
                     </div>
                 </form>
 
-                {{-- LISTE OVER EKSISTERENDE BREVTYPER --}}
                 <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
                     <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Eksisterende brevtyper</div>
 
@@ -1114,7 +1077,7 @@
     {{-- BEKRÆFTELSESMODAL (REN LIVEWIRE-STATE) --}}
     @if($showConfirmModal)
         <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-            <div wire:click.away="cancelConfirmModal" class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
                 <button type="button" wire:click="cancelConfirmModal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer">&times;</button>
 
                 <div class="flex items-center gap-3">
