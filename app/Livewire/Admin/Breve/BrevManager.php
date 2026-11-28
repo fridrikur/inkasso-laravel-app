@@ -357,41 +357,56 @@ class BrevManager extends Component
 
     // Opret selve brevet
     public function createNewBrev(): void
-    {
-        if (empty(trim($this->newBrevTitle))) return;
+{
+    $title = trim($this->newBrevTitle);
 
-        $brev = Brev::create([
-            'titel'                => $this->newBrevTitle,
-            'brevtype_id'          => null,
-            'emne'                 => '',
-            'sub_emne'             => '',
-            'tekst'                => '',
-            'navn_top_margin'      => 5.45,
-            'dato_margin_top'      => 7.57,
-            'emne_top_margin'      => 8.91,
-            'sub_emne_top_margin'  => 0.40,
-            'body_margin_top'      => 1.00,
-            'margin_left'          => 0,
-            'margin_right'         => 0,
-            'navn_font_size'       => 9.5,
-            'emne_font_size'       => 10.5,
-            'body_font_size'       => 9.5,
-            'font_family'          => "Century Schoolbook, Georgia, serif",
-            'font_color'           => '#000000',
-            'beskyttet'            => 0,
-            'linjeafstand'         => 1.5,
-            'visfirmabrevhoved'    => false,
-            'brevhoved_top_margin' => 1.50,
-            'firma_font_size'      => 8.5,
-            'firma_left_margin'    => 11.80,
-            'brevpos'              => (Brev::max('brevpos') ?? 0) + 1,
-        ]);
-
-        $this->closeCreateModal();
-        $this->loadBreveList();
-        $this->loadBrevTyperList();
-        $this->loadBrev($brev->id);
+    if ($title === '') {
+        app(ToastService::class)->warning('Indtast venligst en titel på den nye skabelon.');
+        return;
     }
+
+    $nextPos = (string) (((int) Brev::max('brevpos')) + 1);
+
+    $brev = Brev::create([
+        'titel'                => $title,
+        'brevtype_id'          => is_numeric($this->selectedBrevTypeFilter) ? (int) $this->selectedBrevTypeFilter : null,
+        'brevpos'              => $nextPos !== '' ? $nextPos : '0',
+        'emne'                 => null,
+        'sub_emne'             => null,
+        'tekst'                => '',
+        'beskyttet'            => 0,
+        'brevtype'             => 0,
+        'navn_top_margin'      => '5.45',
+        'margin_left'          => 0,
+        'margin_right'         => 0,
+        'linjeafstand'         => 1.5,
+        'dato_margin_top'      => '7.57',
+        'emne_top_margin'      => '8.91',
+        'sub_emne_top_margin'  => '0.40',
+        'body_margin_top'      => '1.00',
+        'brevhoved_top_margin' => '1.50',
+        'navn_font_size'       => '9.5',
+        'emne_font_size'       => '10.5',
+        'body_font_size'       => '9.5',
+        'font_family'          => 'Century Schoolbook, Georgia, serif',
+        'font_color'           => '#000000',
+        'visfirmabrevhoved'    => true,
+        'firma_navn'           => 'DANSK KONSULENT GRUPPE A/S',
+        'firma_adresse'        => 'SCT. HANSGADE 9, 1 SAL, 4100 RINGSTED',
+        'firma_telefon'        => '+45 22 22 68 94',
+        'firma_mail'           => 'DKG@DKG-APS.DK',
+        'firma_web'            => 'WWW.DKG-APS.DK',
+        'firma_cvr'            => '21 24 72 86',
+        'firma_font_size'      => '8.5',
+        'firma_left_margin'    => '11.80',
+    ]);
+
+    $this->closeCreateModal();
+    $this->loadBreveList();
+    $this->selectBrevTab($brev->id);
+
+    app(ToastService::class)->success('Skabelonen "' . $title . '" er oprettet.');
+}
 
     // Åbn/luk Omdøb-modal
     public function openRenameModal(): void
