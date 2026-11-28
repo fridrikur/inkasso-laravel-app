@@ -740,7 +740,7 @@ class DataImporter extends Component
         }
 
         if (!file_exists($filePath)) {
-            session()->flash('error', "Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.");
+            app(\App\Services\ToastService::class)->error("Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.");
             return;
         }
 
@@ -751,6 +751,13 @@ class DataImporter extends Component
             // 1. Kør SQL-filen (den sletter/opretter tabellen på gammel manér)
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
+
+            // Relation til brev_typer
+            if (!Schema::hasColumn('breve', 'brevtype_id')) {
+                Schema::table('breve', function (Blueprint $table) {
+                    $table->unsignedBigInteger('brevtype_id')->nullable()->index();
+                });
+            }
 
             // Nye margin-kolonner med korrekte navne og standardværdier
             if (!Schema::hasColumn('breve', 'navn_top_margin')) {
@@ -960,11 +967,11 @@ class DataImporter extends Component
 
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
-            session()->flash('success', '🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!');
+            app(\App\Services\ToastService::class)->success('🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!');
         } catch (\Throwable $e) {
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
-            session()->flash('error', 'Fejl ved import af breve: ' . $e->getMessage());
+            app(\App\Services\ToastService::class)->error('Fejl ved import af breve: ' . $e->getMessage());
         }
     }
     
