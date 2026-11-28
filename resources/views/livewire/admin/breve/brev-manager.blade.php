@@ -1070,3 +1070,44 @@
                 </div>
             </div>
         </div>
+    @endif
+
+    {{-- BEKRÆFTELSESMODAL (REN LIVEWIRE-STATE) --}}
+    @if($showConfirmModal)
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
+                <button type="button" wire:click="cancelConfirmModal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer">&times;</button>
+
+                <div class="flex items-center gap-3">
+                    <div class="p-3 rounded-2xl shrink-0 {{ $confirmVariant === 'danger' ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600' }}">
+                        @if($confirmVariant === 'danger')
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        @else
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        @endif
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">{{ $confirmTitle }}</h3>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    {{ $confirmMessage }}
+                </p>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" wire:click="cancelConfirmModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                        Annuller
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="executeConfirmModal"
+                        class="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition cursor-pointer {{ $confirmVariant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500' }}"
+                    >
+                        {{ $confirmButtonText }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+</div>
