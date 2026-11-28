@@ -777,38 +777,38 @@
                     {{ $editingEmne ? 'Klik for at indsætte i emne:' : ($editingSubEmne ? 'Klik for at indsætte i sub-emne:' : 'Træk til brødteksten eller klik ved emne/sub-emne:') }}
                 </p>
                 <div class="flex flex-wrap gap-1.5">
-                    @foreach ($this->validTokens as $token)
-                        @if ($editingEmne)
-                            <button
-                                type="button"
-                                wire:click="insertTokenInEmne('{{ $token }}')"
-                                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
-                            >
-                                {{ '{'.$token.'}' }}
-                            </button>
-                        @elseif ($editingSubEmne)
-                            <button
-                                type="button"
-                                wire:click="insertTokenInSubEmne('{{ $token }}')"
-                                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
-                            >
-                                {{ '{'.$token.'}' }}
-                            </button>
-                        @else
-                            <span
-                                draggable="true"
-                                ondragstart="event.dataTransfer.setData('text/plain', '{{ '{'.$token.'}' }}'); event.dataTransfer.effectAllowed = 'copy';"
-                                title="Træk til brødteksten"
-                                class="px-2.5 py-1 rounded-lg cursor-grab active:cursor-grabbing text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs select-none"
-                            >
-                                {{ '{'.$token.'}' }}
-                            </span>
-                        @endif
-                    @endforeach
-                </div>
-            </div>
+    @foreach ($this->validTokens as $token)
+        @if ($editingEmne)
+            <button
+                type="button"
+                wire:key="token-emne-{{ $token }}"
+                wire:click="insertTokenInEmne('{{ $token }}')"
+                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
+            >
+                {{ '{'.$token.'}' }}
+            </button>
+        @elseif ($editingSubEmne)
+            <button
+                type="button"
+                wire:key="token-subemne-{{ $token }}"
+                wire:click="insertTokenInSubEmne('{{ $token }}')"
+                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
+            >
+                {{ '{'.$token.'}' }}
+            </button>
+        @else
+            <span
+                wire:key="token-drag-{{ $token }}"
+                draggable="true"
+                ondragstart="event.dataTransfer.setData('text/plain', '{{ '{'.$token.'}' }}'); event.dataTransfer.effectAllowed = 'copy';"
+                title="Træk til brødteksten"
+                class="px-2.5 py-1 rounded-lg cursor-grab active:cursor-grabbing text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs select-none"
+            >
+                {{ '{'.$token.'}' }}
+            </span>
         @endif
-    </div>
+    @endforeach
+</div>
 
     {{-- MODALER (Opret, Omdøb, Slet, Backup, Brevtyper, Bekræft) --}}
     @if($showCreateModal)
