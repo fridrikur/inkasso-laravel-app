@@ -1003,6 +1003,40 @@ class BrevManager extends Component
         return 'Unavngivet skabelon';
     }
 
+    public function exportToStorage(): void
+    {
+        $query = Brev::with('brevType');
+
+        if ($this->exportScope === 'protected') {
+            $query->where('beskyttet', true);
+        }
+
+        $items = $query->get()->map(function (Brev $brev) {
+            $data = $brev->toArray();
+            $data['brev_type_navn'] = $brev->brevType?->navn;
+            unset($data['id'], $data['created_at'], $data['updated_at'], $data['brev_type']);
+            return $data;
+        })->toArray();
+
+        $suffix = $this->exportScope === 'protected' ? 'beskyttede' : 'alle';
+        $filename = 'brev_backup_' . $suffix . '_' . now()->format('Y-m-d_His') . '.json';
+
+        Storage::disk('local')->put(
+            'brev_backups/' . $filename,
+            json_encode([
+                'exported_at' => now()->toIso8601String(),
+                'scope'       => $this->exportScope,
+                'count'       => count($items),
+                'breve'       => $items,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+        );
+
+        $this->loadServerBackups();
+        $this->selectedStorageBackup = $filename;
+
+        ToastService::success('Eksporterede ' . count($items) . ' skabeloner til "' . $filename . '".');
+    }
+    
     public function render()
     {
         return view('livewire.admin.breve.brev-manager');
