@@ -224,7 +224,7 @@ class BrevManager extends Component
     public function toggleHeaderMenu(): void
     {
         if ($this->beskyttet) {
-            ToastService::warning('Denne skabelon er beskyttet. Brevhovedet kan ikke ændres.');
+            app(ToastService::class)->warning('Denne skabelon er beskyttet. Brevhovedet kan ikke ændres.');
             return;
         }
 
@@ -283,7 +283,7 @@ class BrevManager extends Component
         $brev = Brev::find($id);
 
         if (!$brev) {
-            ToastService::error('Skabelonen blev ikke fundet.');
+            app(ToastService::class)->error('Skabelonen blev ikke fundet.');
             return;
         }
 
@@ -348,7 +348,7 @@ class BrevManager extends Component
     public function saveTemplate(): void
     {
         if (!$this->brevId || !($brev = Brev::find($this->brevId))) {
-            ToastService::error('Ingen aktiv skabelon valgt.');
+            app(ToastService::class)->error('Ingen aktiv skabelon valgt.');
             return;
         }
 
@@ -387,7 +387,7 @@ class BrevManager extends Component
         $this->brev = $brev->fresh();
         $this->loadBreveList();
 
-        ToastService::success('Skabelonen "' . $brev->titel . '" er gemt.');
+        app(ToastService::class)->success('Skabelonen "' . $brev->titel . '" er gemt.');
     }
 
     public function openCreateModal(): void
@@ -407,7 +407,7 @@ class BrevManager extends Component
         $title = trim($this->newBrevTitle);
 
         if ($title === '') {
-            ToastService::warning('Indtast venligst en titel på den nye skabelon.');
+            app(ToastService::class)->warning('Indtast venligst en titel på den nye skabelon.');
             return;
         }
 
@@ -422,7 +422,7 @@ class BrevManager extends Component
         $this->loadBreveList();
         $this->selectBrevTab($brev->id);
 
-        ToastService::success('Skabelonen "' . $title . '" er oprettet.');
+        app(ToastService::class)->success('Skabelonen "' . $title . '" er oprettet.');
     }
 
     public function openRenameModal(): void
@@ -446,7 +446,7 @@ class BrevManager extends Component
         $title = trim($this->editTitle);
 
         if (!$this->brevId || $title === '') {
-            ToastService::warning('Indtast en gyldig titel.');
+            app(ToastService::class)->warning('Indtast en gyldig titel.');
             return;
         }
 
@@ -460,7 +460,7 @@ class BrevManager extends Component
         $this->closeRenameModal();
         $this->loadBreveList();
 
-        ToastService::success('Skabelonen er omdøbt til "' . $title . '".');
+        app(ToastService::class)->success('Skabelonen er omdøbt til "' . $title . '".');
     }
 
     public function confirmDeleteBrev(int $id): void
@@ -471,7 +471,7 @@ class BrevManager extends Component
         }
 
         if ($brev->beskyttet) {
-            ToastService::warning('Denne skabelon er beskyttet og kan ikke slettes.');
+            app(ToastService::class)->warning('Denne skabelon er beskyttet og kan ikke slettes.');
             return;
         }
 
@@ -511,7 +511,7 @@ class BrevManager extends Component
             $this->titel = '';
         }
 
-        ToastService::success('Skabelonen "' . $deletedTitle . '" er slettet.');
+        app(ToastService::class)->success('Skabelonen "' . $deletedTitle . '" er slettet.');
     }
 
     /*
@@ -534,7 +534,7 @@ class BrevManager extends Component
 
         if ($action === 'import_storage') {
             if (empty($this->selectedStorageBackup)) {
-                ToastService::warning('Vælg en backup-fil før du importerer.');
+                app(ToastService::class)->warning('Vælg en backup-fil før du importerer.');
                 return;
             }
 
@@ -583,7 +583,7 @@ class BrevManager extends Component
             $this->selectBrevTab($this->brevId);
         }
 
-        ToastService::success('Alle marginer er nulstillet til 0 på samtlige brevskabeloner.');
+        app(ToastService::class)->success('Alle marginer er nulstillet til 0 på samtlige brevskabeloner.');
     }
 
     /*
@@ -669,20 +669,20 @@ class BrevManager extends Component
         $this->loadServerBackups();
         $this->selectedStorageBackup = $filename;
 
-        ToastService::success('Eksporterede ' . count($items) . ' skabeloner til "' . $filename . '".');
+        app(ToastService::class)->success('Eksporterede ' . count($items) . ' skabeloner til "' . $filename . '".');
     }
 
     public function importFromStorage(): void
     {
         if (empty($this->selectedStorageBackup)) {
-            ToastService::warning('Ingen backup-fil valgt.');
+            app(ToastService::class)->warning('Ingen backup-fil valgt.');
             return;
         }
 
         $path = 'brev_backups/' . basename($this->selectedStorageBackup);
 
         if (!Storage::disk('local')->exists($path)) {
-            ToastService::error('Backup-filen blev ikke fundet på serveren.');
+            app(ToastService::class)->error('Backup-filen blev ikke fundet på serveren.');
             return;
         }
 
@@ -690,7 +690,7 @@ class BrevManager extends Component
         $records = $decoded['breve'] ?? (is_array($decoded) ? $decoded : []);
 
         if (empty($records)) {
-            ToastService::warning('Backup-filen indeholder ingen skabeloner.');
+            app(ToastService::class)->warning('Backup-filen indeholder ingen skabeloner.');
             return;
         }
 
@@ -737,7 +737,7 @@ class BrevManager extends Component
             $this->selectBrevTab((int) $this->breveList[0]['id']);
         }
 
-        ToastService::success("Import gennemført: {$imported} oprettet, {$updated} opdateret, {$skipped} sprunget over.");
+        app(ToastService::class)->success("Import gennemført: {$imported} oprettet, {$updated} opdateret, {$skipped} sprunget over.");
     }
 
     /*
@@ -766,7 +766,7 @@ class BrevManager extends Component
         $navn = trim($this->newBrevTypeName);
 
         if ($navn === '') {
-            ToastService::warning('Indtast et navn på brevtypen.');
+            app(ToastService::class)->warning('Indtast et navn på brevtypen.');
             return;
         }
 
@@ -775,7 +775,7 @@ class BrevManager extends Component
         $this->newBrevTypeName = '';
         $this->loadBrevTyper();
 
-        ToastService::success('Brevtypen "' . $navn . '" er oprettet.');
+        app(ToastService::class)->success('Brevtypen "' . $navn . '" er oprettet.');
     }
 
     public function startEditBrevType(int $id): void
@@ -800,7 +800,7 @@ class BrevManager extends Component
         $navn = trim($this->editingBrevTypeName);
 
         if (!$this->editingBrevTypeId || $navn === '') {
-            ToastService::warning('Indtast et gyldigt navn.');
+            app(ToastService::class)->warning('Indtast et gyldigt navn.');
             return;
         }
 
@@ -813,7 +813,7 @@ class BrevManager extends Component
         $this->loadBrevTyper();
         $this->loadBreveList();
 
-        ToastService::success('Brevtypen er omdøbt til "' . $navn . '".');
+        app(ToastService::class)->success('Brevtypen er omdøbt til "' . $navn . '".');
     }
 
     public function render()
