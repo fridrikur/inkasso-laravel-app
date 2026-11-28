@@ -404,16 +404,21 @@ class BrevManager extends Component
 
     public function createNewBrev(): void
     {
+        
         $title = trim($this->newBrevTitle);
+        $nextPos = (string) (((int) Brev::max('brevpos')) + 1);
 
         if ($title === '') {
             app(ToastService::class)->warning('Indtast venligst en titel på den nye skabelon.');
             return;
         }
 
+        $nextPos = ((int) Brev::max('brevpos')) + 1;
+
         $brev = Brev::create([
             'titel'       => $title,
             'brevtype_id' => is_numeric($this->selectedBrevTypeFilter) ? (int) $this->selectedBrevTypeFilter : null,
+            'brevpos'     => $nextPos,
             'tekst'       => '',
             'beskyttet'   => false,
         ]);
