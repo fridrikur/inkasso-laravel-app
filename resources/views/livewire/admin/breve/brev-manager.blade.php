@@ -1,14 +1,140 @@
-<div class="relative pb-24">
+<div
+    class="relative pb-24"
+    x-data="{
+        settingsOpen: $wire.entangle('settingsOpen'),
+        confirmDialog: {
+            open: false,
+            title: '',
+            message: '',
+            confirmText: 'Bekræft',
+            cancelText: 'Annuller',
+            variant: 'danger',
+            onConfirm: null
+        },
+        askConfirm({ title = 'Bekræft handling', message = '', confirmText = 'Bekræft', cancelText = 'Annuller', variant = 'danger', onConfirm = null }) {
+            this.confirmDialog = {
+                open: true,
+                title,
+                message,
+                confirmText,
+                cancelText,
+                variant,
+                onConfirm
+            };
+        },
+        runConfirm() {
+            const fn = this.confirmDialog.onConfirm;
+            this.confirmDialog.open = false;
+            this.confirmDialog.onConfirm = null;
+            if (typeof fn === 'function') {
+                fn();
+            }
+        },
+        closeConfirm() {
+            this.confirmDialog.open = false;
+            this.confirmDialog.onConfirm = null;
+        }
+    }"
+    @keydown.escape.window="if (confirmDialog.open) closeConfirm()"
+>
     <x-toaster />
 
-    {{-- 1. FAST SKABELON-BOKS (Ren Livewire uden Alpine) --}}
+    {{-- SKÆRM-BEKRÆFTELSESDIALOG (ERSTATTER BROWSERENS CONFIRM) --}}
+    <template x-if="confirmDialog.open">
+        <div class="fixed inset-0 z-[65] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div
+                @click.outside="closeConfirm()"
+                class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100 text-slate-900"
+            >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3
+                        class="text-base font-bold"
+                        :class="confirmDialog.variant === 'danger' ? 'text-rose-600' : 'text-slate-900'"
+                        x-text="confirmDialog.title"
+                    ></h3>
+                    <button
+                        type="button"
+                        @click="closeConfirm()"
+                        class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-600 leading-relaxed" x-text="confirmDialog.message"></p>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button
+                        type="button"
+                        @click="closeConfirm()"
+                        class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition"
+                        x-text="confirmDialog.cancelText"
+                    ></button>
+                    <button
+                        type="button"
+                        @click="runConfirm()"
+                        class="px-4 py-2 text-white rounded-xl text-xs font-bold cursor-pointer transition shadow-xs"
+                        :class="confirmDialog.variant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500'"
+                        x-text="confirmDialog.confirmText"
+                    ></button>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    {{-- 1. TRÆKBAR SKABELON-BOKS (Erstatning for faner øverst) --}}
     <div
-        style="left: 24px; top: 120px; position: fixed;"
-        class="w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl z-40 overflow-hidden"
+        x-data="{
+            open: true,
+            dragging: false,
+            search: '',
+            x: 24,
+            y: 120,
+            startX: 0,
+            startY: 0,
+            mouseX: 0,
+            mouseY: 0,
+            init() {
+                const saved = localStorage.getItem('dkg_brev_skabeloner_box_pos');
+                if (saved) {
+                    try {
+                        const pos = JSON.parse(saved);
+                        if (typeof pos.x === 'number' && typeof pos.y === 'number') {
+                            this.x = Math.max(10, Math.min(window.innerWidth - 330, pos.x));
+                            this.y = Math.max(10, Math.min(window.innerHeight - 160, pos.y));
+                        }
+                    } catch (e) {}
+                }
+            },
+            stopDrag() {
+                if (!this.dragging) return;
+                this.dragging = false;
+                localStorage.setItem('dkg_brev_skabeloner_box_pos', JSON.stringify({ x: this.x, y: this.y }));
+            }
+        }"
+        @mousemove.window="
+            if (dragging) {
+                x = Math.max(10, Math.min(window.innerWidth - 330, startX + ($event.clientX - mouseX)));
+                y = Math.max(10, Math.min(window.innerHeight - 160, startY + ($event.clientY - mouseY)));
+            }
+        "
+        @mouseup.window="stopDrag()"
+        :style="`left: ${x}px; top: ${y}px; position: fixed;`"
+        class="w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden select-none"
     >
-        {{-- Header --}}
-        <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2">
+        {{-- Trækbar header --}}
+        <div
+            @mousedown="
+                dragging = true;
+                mouseX = $event.clientX;
+                mouseY = $event.clientY;
+                startX = x;
+                startY = y;
+            "
+            class="cursor-grab active:cursor-grabbing bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2"
+        >
             <div class="flex items-center gap-2 min-w-0">
+                <span class="text-slate-400">⠿</span>
                 <span class="font-bold text-xs truncate">Brevskabeloner</span>
                 <span class="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold">
                     {{ $this->antalSkabeloner }}
@@ -25,99 +151,89 @@
 
             <button
                 type="button"
-                wire:click="toggleSkabelonBox"
+                @mousedown.stop
+                @click="open = !open"
                 class="text-xs font-bold text-slate-400 hover:text-white px-1.5 py-0.5 rounded cursor-pointer"
                 title="Fold ud / sammen"
             >
-                {{ $skabelonBoxOpen ? '–' : '+' }}
+                <span x-text="open ? '–' : '+'"></span>
             </button>
         </div>
 
         {{-- Indhold --}}
-        @if ($skabelonBoxOpen)
-            <div class="p-3 bg-slate-50 space-y-2.5">
-                {{-- Aktiv brevtype-indikator --}}
-                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px]">
-                    <span class="font-bold uppercase tracking-wider text-indigo-400">Aktiv type:</span>
-                    <span class="font-extrabold text-indigo-700 truncate">
-                        {{ $this->aktivBrevTypeNavn ?? 'Ingen kategori' }}
-                    </span>
-                </div>
-
-                {{-- Filter på brevtype --}}
-                <div>
-                    <select
-                        id="top-brevtype-sort"
-                        wire:model.live="selectedBrevTypeFilter"
-                        class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-indigo-500 cursor-pointer"
-                    >
-                        <option value="">Alle brevtyper</option>
-                        <option value="none">Uden kategori</option>
-                        @foreach ($brevTyperList as $typeItem)
-                            <option value="{{ $typeItem['id'] }}">{{ $typeItem['navn'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                {{-- Hurtig søgning i listen (Livewire) --}}
-                <div>
-                    <input
-                        type="text"
-                        wire:model.live.debounce.250ms="skabelonSearch"
-                        placeholder="Søg i skabeloner..."
-                        class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
-                    >
-                </div>
-
-                {{-- Vertikal liste over skabeloner --}}
-                @php
-                    $filteredBreve = collect($breveList)->filter(function ($item) use ($skabelonSearch) {
-                        if (blank($skabelonSearch)) {
-                            return true;
-                        }
-                        $needle = mb_strtolower(trim($skabelonSearch));
-                        $haystack = mb_strtolower(($item['titel'] ?? '') . ' ' . ($item['brev_type']['navn'] ?? ''));
-                        return str_contains($haystack, $needle);
-                    });
-                @endphp
-
-                <div class="max-h-72 overflow-y-auto space-y-1 pr-0.5">
-                    @forelse ($filteredBreve as $brevItem)
-                        @php
-                            $isActive = $brevId === $brevItem['id'];
-                            $isProtected = !empty($brevItem['beskyttet']);
-                            $typeNavn = $brevItem['brev_type']['navn'] ?? null;
-                        @endphp
-                        <button
-                            type="button"
-                            wire:key="brev-tab-{{ $brevItem['id'] }}"
-                            wire:click="selectBrevTab({{ $brevItem['id'] }})"
-                            class="w-full text-left px-3 py-2 rounded-xl text-xs transition cursor-pointer flex items-center justify-between gap-2 border {{ $isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs font-bold' : 'bg-white text-slate-700 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 font-semibold' }}"
-                        >
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="w-2 h-2 rounded-full shrink-0 {{ $isActive ? 'bg-emerald-300' : 'bg-slate-300' }}"></span>
-                                <span class="truncate">{{ $brevItem['titel'] }}</span>
-                            </div>
-
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                @if ($typeNavn)
-                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md {{ $isActive ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600' }}">
-                                        {{ $typeNavn }}
-                                    </span>
-                                @endif
-                                @if ($isProtected)
-                                    <span title="Beskyttet skabelon" class="text-[11px] leading-none">🔒</span>
-                                @endif
-                            </div>
-                        </button>
-                    @empty
-                        <div class="text-xs text-slate-400 italic text-center py-4">
-                            Ingen skabeloner matcher filteret.
-                        </div>
-                    @endforelse
-                </div>
+        <div x-show="open" class="p-3 bg-slate-50 space-y-2.5">
+            {{-- Aktiv brevtype-indikator --}}
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px]">
+                <span class="font-bold uppercase tracking-wider text-indigo-400">Aktiv type:</span>
+                <span class="font-extrabold text-indigo-700 truncate">
+                    {{ $this->aktivBrevTypeNavn ?? 'Ingen kategori' }}
+                </span>
             </div>
-        @endif
+
+            {{-- Filter på brevtype --}}
+            <div>
+                <select
+                    id="top-brevtype-sort"
+                    wire:model.live="selectedBrevTypeFilter"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+                >
+                    <option value="">Alle brevtyper</option>
+                    <option value="none">Uden kategori</option>
+                    @foreach ($brevTyperList as $typeItem)
+                        <option value="{{ $typeItem['id'] }}">{{ $typeItem['navn'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            {{-- Hurtig søgning i listen --}}
+            <div>
+                <input
+                    type="text"
+                    x-model="search"
+                    placeholder="Søg i skabeloner..."
+                    class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                >
+            </div>
+
+            {{-- Vertikal liste over skabeloner --}}
+            <div class="max-h-72 overflow-y-auto space-y-1 pr-0.5">
+                @forelse ($breveList as $brevItem)
+                    @php
+                        $isActive = $brevId === $brevItem['id'];
+                        $isProtected = !empty($brevItem['beskyttet']);
+                        $typeNavn = $brevItem['brev_type']['navn'] ?? null;
+                        $searchHaystack = mb_strtolower($brevItem['titel'] . ' ' . ($typeNavn ?? ''));
+                    @endphp
+                    <button
+                        type="button"
+                        wire:click="selectBrevTab({{ $brevItem['id'] }})"
+                        data-search="{{ $searchHaystack }}"
+                        x-show="search === '' || $el.dataset.search.includes(search.toLowerCase())"
+                        class="w-full text-left px-3 py-2 rounded-xl text-xs transition cursor-pointer flex items-center justify-between gap-2 border {{ $isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs font-bold' : 'bg-white text-slate-700 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 font-semibold' }}"
+                    >
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0 {{ $isActive ? 'bg-emerald-300' : 'bg-slate-300' }}"></span>
+                            <span class="truncate">{{ $brevItem['titel'] }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            @if ($typeNavn)
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md {{ $isActive ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600' }}">
+                                    {{ $typeNavn }}
+                                </span>
+                            @endif
+                            @if ($isProtected)
+                                <span title="Beskyttet skabelon" class="text-[11px] leading-none">🔒</span>
+                            @endif
+                        </div>
+                    </button>
+                @empty
+                    <div class="text-xs text-slate-400 italic text-center py-4">
+                        Ingen skabeloner matcher filteret.
+                    </div>
+                @endforelse
+            </div>
+        </div>
     </div>
 
     <div class="mb-3 flex items-center justify-end">
@@ -129,50 +245,115 @@
     {{-- 2. SKABELONINDHOLD --}}
     <div class="bg-white border border-slate-200 rounded-b-2xl rounded-tr-2xl p-6 shadow-sm flex flex-col space-y-4" style="height:100%">
 
-        {{-- AKTIV SKABELON-BJÆLKE --}}
+        {{-- AKTIV SKABELON-BJÆLKE + ÆGTE FASTGJORT FLOATING BAR VED SCROLL --}}
         @if ($brevId)
-            <div class="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-md border border-slate-700/80">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
-                        Aktiv skabelon:
-                    </span>
-
-                    @if ($this->aktivBrevTypeNavn)
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 shrink-0">
-                            {{ $this->aktivBrevTypeNavn }}
+            <div
+                x-data="{
+                    scrolledDown: false,
+                    checkScroll(e) {
+                        const winY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+                        const targetY = (e && e.target && typeof e.target.scrollTop === 'number') ? e.target.scrollTop : 0;
+                        this.scrolledDown = (winY > 180 || targetY > 180);
+                    }
+                }"
+                x-init="checkScroll()"
+                @scroll.window="checkScroll($event)"
+                @scroll.capture="checkScroll($event)"
+            >
+                {{-- 1. Bjælke øverst i skabelonen --}}
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900 text-white rounded-xl shadow-md border border-slate-700/80">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
+                            Aktiv skabelon:
                         </span>
-                    @endif
 
-                    @if ($beskyttet)
-                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
-                            🔒 Beskyttet
+                        @if ($this->aktivBrevTypeNavn)
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 shrink-0">
+                                {{ $this->aktivBrevTypeNavn }}
+                            </span>
+                        @endif
+
+                        @if ($beskyttet)
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
+                                🔒 Beskyttet
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- SKABELONNAVN LIGE VED SIDEN AF OMDØB & GEM --}}
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <span class="text-sm font-extrabold text-amber-300 bg-slate-800 border border-amber-400/40 px-3 py-1 rounded-lg">
+                            📄 {{ $this->aktivBrevTitel }}
                         </span>
-                    @endif
+
+                        <button
+                            type="button"
+                            wire:click="openRenameModal"
+                            class="text-xs font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer"
+                            title="Omdøb denne skabelon"
+                        >
+                            ✏️ Omdøb
+                        </button>
+
+                        <button
+                            type="button"
+                            wire:click="saveTemplate"
+                            class="text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 rounded-lg transition cursor-pointer shadow-xs"
+                        >
+                            💾 Gem
+                        </button>
+                    </div>
                 </div>
 
-                {{-- SKABELONNAVN LIGE VED SIDEN AF OMDØB & GEM --}}
-                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <span class="text-sm font-extrabold text-amber-300 bg-slate-800 border border-amber-400/40 px-3 py-1 rounded-lg">
-                        📄 {{ $this->aktivBrevTitel }}
-                    </span>
+                {{-- 2. Ægte fastgjort (fixed) bjælke øverst på skærmen når du scroller ned --}}
+                <div
+                    x-show="scrolledDown"
+                    x-transition.opacity.duration.150ms
+                    style="display: none;"
+                    class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-4xl flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-950/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-slate-700"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0">
+                            Redigerer:
+                        </span>
 
-                    <button
-                        type="button"
-                        wire:click="openRenameModal"
-                        class="text-xs font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer"
-                        title="Omdøb denne skabelon"
-                    >
-                        ✏️ Omdøb
-                    </button>
+                        @if ($this->aktivBrevTypeNavn)
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 shrink-0">
+                                {{ $this->aktivBrevTypeNavn }}
+                            </span>
+                        @endif
 
-                    <button
-                        type="button"
-                        wire:click="saveTemplate"
-                        class="text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 rounded-lg transition cursor-pointer shadow-xs"
-                    >
-                        💾 Gem
-                    </button>
+                        @if ($beskyttet)
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">
+                                🔒 Låst
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- SKABELONNAVN LIGE VED SIDEN AF OMDØB & GEM --}}
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="text-xs sm:text-sm font-extrabold text-amber-300 bg-slate-900 border border-amber-400/40 px-3 py-1 rounded-lg max-w-[260px] truncate">
+                            📄 {{ $this->aktivBrevTitel }}
+                        </span>
+
+                        <button
+                            type="button"
+                            wire:click="openRenameModal"
+                            class="text-xs font-bold text-slate-200 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-600 transition cursor-pointer"
+                        >
+                            ✏️ Omdøb
+                        </button>
+
+                        <button
+                            type="button"
+                            wire:click="saveTemplate"
+                            class="text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 rounded-lg transition cursor-pointer shadow-xs"
+                        >
+                            💾 Gem
+                        </button>
+                    </div>
                 </div>
             </div>
         @endif
@@ -191,251 +372,251 @@
             </div>
         </div>
 
-        {{-- CONTAINER 1: FIRMAOPLYSNINGER I BREVHOVED --}}
-        <div class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+        {{-- CONTAINER 1: FIRMAOPLYSNINGER I BREVHOVED (MED TOGGLE) --}}
+        <div x-data="{ open: settingsOpen }" x-effect="open = settingsOpen" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-3">
             <div class="flex items-center justify-between">
                 <h4 class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Firmaoplysninger i brevhoved</h4>
                 <button
                     type="button"
-                    wire:click="toggleSettingsOpen"
+                    @click="open = !open"
                     class="text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
                 >
-                    {{ $settingsOpen ? 'Skjul sektion' : 'Vis sektion' }}
+                    <span x-text="open ? 'Skjul sektion' : 'Vis sektion'"></span>
                 </button>
             </div>
 
-            @if ($settingsOpen)
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Firmanavn</label>
-                        <input type="text" wire:model.live="firma_navn" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Adresse</label>
-                        <input type="text" wire:model.live="firma_adresse" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Telefon</label>
-                        <input type="text" wire:model.live="firma_telefon" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Mail</label>
-                        <input type="text" wire:model.live="firma_mail" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Web</label>
-                        <input type="text" wire:model.live="firma_web" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">CVR. nr.</label>
-                        <input type="text" wire:model.live="firma_cvr" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
-                    </div>
+            <div x-show="open" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Firmanavn</label>
+                    <input type="text" wire:model.live="firma_navn" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
                 </div>
-            @endif
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Adresse</label>
+                    <input type="text" wire:model.live="firma_adresse" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Telefon</label>
+                    <input type="text" wire:model.live="firma_telefon" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Mail</label>
+                    <input type="text" wire:model.live="firma_mail" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Web</label>
+                    <input type="text" wire:model.live="firma_web" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">CVR. nr.</label>
+                    <input type="text" wire:model.live="firma_cvr" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900">
+                </div>
+            </div>
         </div>
 
-        {{-- CONTAINER 2: LAYOUTINDSTILLINGER --}}
-        <div class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-4">
+        {{-- CONTAINER 2: LAYOUTINDSTILLINGER (MED TOGGLE) --}}
+        <div x-data="{ open: settingsOpen }" x-effect="open = settingsOpen" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Layoutindstillinger</h3>
                 <button
                     type="button"
-                    wire:click="toggleSettingsOpen"
+                    @click="open = !open"
                     class="text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
                 >
-                    {{ $settingsOpen ? 'Skjul sektion' : 'Vis sektion' }}
+                    <span x-text="open ? 'Skjul sektion' : 'Vis sektion'"></span>
                 </button>
             </div>
 
-            @if ($settingsOpen)
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                    {{-- 1. Navn top-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="navn_top_margin"
-                            placeholder="5.45"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    {{-- 2. Dato top-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dato top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="dato_margin_top"
-                            placeholder="7.57"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    {{-- 3. Emne top-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="emne_top_margin"
-                            placeholder="8.91"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    {{-- 4. Body top-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body top-margin (em):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="body_margin_top"
-                            placeholder="2"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved top-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="brevhoved_top_margin"
-                            placeholder="1.50"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    {{-- Sub-emne top-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-                            Sub-emne afstand fra emne (cm)
-                        </label>
-                        <input
-                            type="number"
-                            step="0.05"
-                            min="0"
-                            max="20"
-                            wire:model.live="sub_emne_top_margin"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    {{-- Brevhoved venstre-margin --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved venstre-margin (cm):</label>
-                        <input
-                            type="text"
-                            inputmode="decimal"
-                            wire:model.live="firma_left_margin"
-                            placeholder="11.80"
-                            class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
-                        >
-                    </div>
-
-                    <div>
-                        <button
-                            type="button"
-                            wire:click="openConfirmModal('nulstil_marginer')"
-                            class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 w-fit"
-                        >
-                            🔄 Nulstil alle marginer (Globalt)
-                        </button>
-                    </div>
+            <div x-show="open" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                {{-- 1. Navn top-margin --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn top-margin (cm):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="navn_top_margin"
+                        placeholder="5.45"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
                 </div>
-            @endif
+
+                {{-- 2. Dato top-margin --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Dato top-margin (cm):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="dato_margin_top"
+                        placeholder="7.57"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                {{-- 3. Emne top-margin --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne top-margin (cm):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="emne_top_margin"
+                        placeholder="8.91"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                {{-- 4. Body top-margin (afstand under emne i em) --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body top-margin (em):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="body_margin_top"
+                        placeholder="2"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved top-margin (cm):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="brevhoved_top_margin"
+                        placeholder="1.50"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                {{-- Sub-emne top-margin (afstand under emne i cm) --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                        Sub-emne afstand fra emne (cm)
+                    </label>
+                    <input
+                        type="number"
+                        step="0.05"
+                        min="0"
+                        max="20"
+                        wire:model.live="sub_emne_top_margin"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                {{-- Brevhoved venstre-margin (cm) --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Brevhoved venstre-margin (cm):</label>
+                    <input
+                        type="text"
+                        inputmode="decimal"
+                        wire:model.live="firma_left_margin"
+                        placeholder="11.80"
+                        class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900"
+                    >
+                </div>
+
+                <div>
+                    <button
+                        type="button"
+                        @click.prevent="askConfirm({
+                            title: 'Nulstil alle marginer globalt',
+                            message: 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?',
+                            confirmText: 'Nulstil alle',
+                            variant: 'danger',
+                            onConfirm: () => $wire.nulstilAlleMarginer()
+                        })"
+                        class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 w-fit"
+                    >
+                        🔄 Nulstil alle marginer (Globalt)
+                    </button>
+                </div>
+            </div>
         </div>
 
-        {{-- CONTAINER 3: SKRIFTINDSTILLINGER --}}
-        <div class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-4">
+        {{-- CONTAINER 3: SKRIFTINDSTILLINGER (MED TOGGLE) --}}
+        <div x-data="{ open: settingsOpen }" x-effect="open = settingsOpen" class="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-xs font-bold text-indigo-600 uppercase tracking-wider">SKRIFTINDSTILLINGER</h3>
                 <button
                     type="button"
-                    wire:click="toggleSettingsOpen"
+                    @click="open = !open"
                     class="text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
                 >
-                    {{ $settingsOpen ? 'Skjul sektion' : 'Vis sektion' }}
+                    <span x-text="open ? 'Skjul sektion' : 'Vis sektion'"></span>
                 </button>
             </div>
 
-            @if ($settingsOpen)
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {{-- Skrifttype --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Skrifttype:</label>
-                        <select wire:model.live="font_family" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer">
-                            <option value="'Century Schoolbook', Georgia, serif">Century Schoolbook</option>
-                            <option value="'Times New Roman', Times, serif">Times New Roman</option>
-                            <option value="Arial, Helvetica, sans-serif">Arial</option>
-                            <option value="Calibri, sans-serif">Calibri</option>
+            <div x-show="open" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {{-- Skrifttype --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Skrifttype:</label>
+                    <select wire:model.live="font_family" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer">
+                        <option value="'Century Schoolbook', Georgia, serif">Century Schoolbook</option>
+                        <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                        <option value="Arial, Helvetica, sans-serif">Arial</option>
+                        <option value="Calibri, sans-serif">Calibri</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                        Skriftfarve (kun sort-nuancer)
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <select
+                            wire:model.live="font_color"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer"
+                        >
+                            @foreach($this->allowedFontColors as $hex => $label)
+                                <option value="{{ $hex }}">{{ $label }}</option>
+                            @endforeach
                         </select>
-                    </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-                            Skriftfarve (kun sort-nuancer)
-                        </label>
-                        <div class="flex items-center gap-2">
-                            <select
-                                wire:model.live="font_color"
-                                class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer"
-                            >
-                                @foreach($this->allowedFontColors as $hex => $label)
-                                    <option value="{{ $hex }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-
+                        <span
+                            class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold shrink-0"
+                            style="color: {{ $font_color }};"
+                        >
                             <span
-                                class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold shrink-0"
-                                style="color: {{ $font_color }};"
-                            >
-                                <span
-                                    class="w-3 h-3 rounded-full border border-slate-300 shrink-0"
-                                    style="background-color: {{ $font_color }};"
-                                ></span>
-                                <span>Aa</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5" title="Afstand mellem linjer (f.eks. 1.2, 1.5, 2.0)">Linjeafstand:</label>
-                        <select wire:model.live="linjeafstand" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-slate-50/50 focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer">
-                            <option value="1.0">Tæt (1.0)</option>
-                            <option value="1.2">Normal (1.2)</option>
-                            <option value="1.3">Standard brev (1.3)</option>
-                            <option value="1.5">Luftig (1.5)</option>
-                            <option value="2.0">Dobbelt (2.0)</option>
-                        </select>
-                    </div>
-
-                    {{-- Navn skriftstørrelse --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn skriftstørrelse (pt):</label>
-                        <input type="number" step="0.5" wire:model.live="navn_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
-                    </div>
-
-                    {{-- Emne skriftstørrelse --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne skriftstørrelse (pt):</label>
-                        <input type="number" step="0.5" wire:model.live="emne_font_size" placeholder="10.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
-                    </div>
-
-                    {{-- Body skriftstørrelse --}}
-                    <div>
-                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body skriftstørrelse (pt):</label>
-                        <input type="number" step="0.5" wire:model.live="body_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
+                                class="w-3 h-3 rounded-full border border-slate-300 shrink-0"
+                                style="background-color: {{ $font_color }};"
+                            ></span>
+                            <span>Aa</span>
+                        </span>
                     </div>
                 </div>
-            @endif
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5" title="Afstand mellem linjer (f.eks. 1.2, 1.5, 2.0)">Linjeafstand:</label>
+                    <select wire:model.live="linjeafstand" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-slate-50/50 focus:outline-none focus:border-indigo-500 font-bold text-slate-900 cursor-pointer">
+                        <option value="1.0">Tæt (1.0)</option>
+                        <option value="1.2">Normal (1.2)</option>
+                        <option value="1.3">Standard brev (1.3)</option>
+                        <option value="1.5">Luftig (1.5)</option>
+                        <option value="2.0">Dobbelt (2.0)</option>
+                    </select>
+                </div>
+
+                {{-- Navn skriftstørrelse --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Navn skriftstørrelse (pt):</label>
+                    <input type="number" step="0.5" wire:model.live="navn_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
+                </div>
+
+                {{-- Emne skriftstørrelse --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Emne skriftstørrelse (pt):</label>
+                    <input type="number" step="0.5" wire:model.live="emne_font_size" placeholder="10.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
+                </div>
+
+                {{-- Body skriftstørrelse --}}
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Body skriftstørrelse (pt):</label>
+                    <input type="number" step="0.5" wire:model.live="body_font_size" placeholder="9.5" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:border-indigo-500 font-bold text-slate-900">
+                </div>
+            </div>
         </div>
 
         {{-- OVERSKRIFT, BESKYTTET, BREVTYPE OG BREVHOVED-KNAP --}}
@@ -466,11 +647,15 @@
                     </select>
                 </div>
 
-                {{-- Brevhoved Indstillinger (Ren Livewire Dropdown) --}}
-                <div class="relative shrink-0">
+                {{-- Brevhoved Indstillinger (Dropdown) --}}
+                <div class="relative shrink-0" x-data="{ openHeaderMenu: false }">
                     <button
                         type="button"
-                        wire:click="toggleHeaderMenu"
+                        @if(!$beskyttet)
+                            @click="openHeaderMenu = !openHeaderMenu"
+                        @else
+                            @click="$dispatch('toast', [{ type: 'warning', message: 'Denne skabelon er beskyttet. Brevhovedet kan ikke ændres.' }])"
+                        @endif
                         class="h-[38px] bg-white text-slate-800 border border-slate-200 px-3 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-2xs {{ $beskyttet ? 'opacity-60 cursor-not-allowed bg-slate-100' : 'hover:bg-slate-100 cursor-pointer' }}"
                     >
                         <span>📄 Brevhoved indstillinger</span>
@@ -479,10 +664,13 @@
                         </span>
                     </button>
 
-                    @if (!$beskyttet && $headerMenuOpen)
+                    {{-- Dropdown boks (Kun tilgængelig hvis ikke beskyttet) --}}
+                    @if(!$beskyttet)
                         <div
-                            wire:click.outside="$set('headerMenuOpen', false)"
+                            x-show="openHeaderMenu"
+                            @click.outside="openHeaderMenu = false"
                             class="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-4 z-50 space-y-3 text-xs"
+                            style="display: none;"
                         >
                             <div class="font-bold text-slate-700 border-b border-slate-100 pb-2 flex justify-between items-center gap-2">
                                 <span>Styr brevhoved visning</span>
@@ -559,32 +747,53 @@
             $firmaFontSize  = (float) str_replace(',', '.', ($brev->firma_font_size ?? $firma_font_size ?? 8.5));
             $firmaTitleSize = round($firmaFontSize * 1.55, 1);
 
-            $firmaLeftCm  = (float) str_replace(',', '.', ($firmaLeft ?? 11.80));
-            $firmaLeftPct = round(($firmaLeftCm / 21.0) * 100, 2);
+            $firmaLeftCm = (float) str_replace(',', '.', ($firmaLeft ?? 11.0));
             $cleanSubEmne = strip_tags($sub_emne ?? '');
         @endphp
 
-        {{-- DYNAMISK TOP-HEADER --}}
+        {{-- DYNAMISK TOP-HEADER (Viser præcis de valgte eksempler) --}}
         @if($skjulAlt)
             <div class="w-full text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-300 rounded-t-2xl p-4 text-center italic">
                 🚫 Brevhovedet er skjult for denne skabelon
             </div>
         @else
             <div style="position: relative; width: 100%; height: auto; margin: 0; color: {{ $font_color }};" id="brev_preview">
-                {{-- 0. Firmabrevhoved (Ren CSS % uden Alpine ResizeObserver) --}}
+                {{-- 0. Firmabrevhoved --}}
                 @if(($brev->visfirmabrevhoved ?? ($visfirmabrevhoved ?? true)))
                     <div
-                        wire:key="firma-brevhoved-{{ $brevId ?? 'ny' }}-{{ $brevhovedTop }}-{{ $firmaLeft }}-{{ $firmaFontSize }}"
-                        style="
+                        x-data="{
+                            previewWidth: 0,
+                            firmaLeftCm: {{ $firmaLeftCm }},
+                            get leftPx() {
+                                const pxPerCm = 37.79527559;
+                                const a4WidthPx = 21 * pxPerCm;
+                                const desiredLeftOnA4Px = this.firmaLeftCm * pxPerCm;
+
+                                if (!this.previewWidth) {
+                                    return desiredLeftOnA4Px;
+                                }
+
+                                return (desiredLeftOnA4Px / a4WidthPx) * this.previewWidth;
+                            }
+                        }"
+                        x-init="
+                            previewWidth = $el.parentElement.clientWidth;
+                            const ro = new ResizeObserver(() => {
+                                if ($el.parentElement) previewWidth = $el.parentElement.clientWidth;
+                            });
+                            ro.observe($el.parentElement);
+                        "
+                        :wire:key="`firma-brevhoved-{{ $brevId ?? 'ny' }}-{{ $brevhovedTop }}-{{ $firmaLeft }}-{{ $firmaFontSize }}`"
+                        :style="`
                             position: absolute;
                             top: {{ $brevhovedTop }}cm;
-                            left: {{ $firmaLeftPct }}%;
+                            left: ${leftPx}px;
                             border-left: 2.5px solid #1e293b;
                             padding-left: 10px;
                             font-family: Arial, Helvetica, sans-serif;
                             line-height: 1.35;
                             box-sizing: border-box;
-                        "
+                        `"
                         class="text-left"
                     >
                         <div
@@ -666,85 +875,143 @@
                     </table>
                 </div>
 
-                {{-- 3. EMNE OG SUB-EMNE I NATURLIGT FLOW (Ren Livewire) --}}
+                {{-- 3. EMNE OG SUB-EMNE I NATURLIGT FLOW --}}
                 <div style="position: relative; margin-top: {{ $emneTop }}cm;" class="flex flex-col pb-4">
 
-                    {{-- EMNE --}}
-                    <div class="border-b border-slate-100 pb-2">
-                        @if (!$editingEmne)
-                            <div
-                                wire:click="$set('editingEmne', true)"
-                                title="Klik for at redigere emne"
-                                class="font-bold cursor-pointer hover:bg-indigo-50/50 rounded-lg px-1.5 py-0.5 -mx-1.5 transition"
-                                style="font-size: {{ $emne_font_size ?? 10.5 }}pt; color: {{ $font_color }};"
+                    {{-- EMNE: Klik eller træk felt ind for at redigere --}}
+                    <div
+                        x-data="{
+                            editingEmne: false,
+                            dragOverEmne: false,
+                            insertTokenIntoEmne(e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                this.dragOverEmne = false;
+                                const token = e.dataTransfer.getData('text/plain');
+                                if (!token) return;
+
+                                this.editingEmne = true;
+                                this.$nextTick(() => {
+                                    const input = this.$refs.emneInput;
+                                    if (!input) return;
+
+                                    const start = input.selectionStart ?? input.value.length;
+                                    const end = input.selectionEnd ?? input.value.length;
+                                    const nextVal = input.value.slice(0, start) + token + input.value.slice(end);
+
+                                    input.value = nextVal;
+                                    input.focus();
+                                    input.setSelectionRange(start + token.length, start + token.length);
+                                    $wire.set('emne', nextVal);
+                                });
+                            }
+                        }"
+                        @dragenter.prevent="dragOverEmne = true; editingEmne = true; $nextTick(() => $refs.emneInput?.focus())"
+                        @dragover.prevent="dragOverEmne = true"
+                        @dragleave="if (!$el.contains($event.relatedTarget)) dragOverEmne = false"
+                        :class="dragOverEmne ? 'border-b-2 border-indigo-500 bg-indigo-50/40 pb-2 transition-colors' : 'border-b border-slate-100 pb-2 transition-colors'"
+                    >
+                        <div
+                            x-show="!editingEmne"
+                            @click="editingEmne = true; $nextTick(() => $refs.emneInput?.focus())"
+                            title="Klik for at redigere emne eller træk et felt hertil"
+                            class="font-bold cursor-pointer hover:bg-indigo-50/50 rounded-lg px-1.5 py-0.5 -mx-1.5 transition"
+                            style="font-size: {{ $emne_font_size ?? 10.5 }}pt; color: {{ $font_color }};"
+                        >
+                            @if(filled($emne))
+                                {{ $emne }}
+                            @else
+                                <span class="text-slate-400 italic font-normal text-xs">[ Klik for at tilføje emne eller træk et felt ind... ]</span>
+                            @endif
+                        </div>
+
+                        <div x-show="editingEmne" x-cloak class="pt-1">
+                            <input
+                                x-ref="emneInput"
+                                type="text"
+                                wire:model.live.debounce.300ms="emne"
+                                @dragover.prevent="dragOverEmne = true"
+                                @drop.prevent.stop="insertTokenIntoEmne($event)"
+                                @blur="editingEmne = false; dragOverEmne = false"
+                                @keydown.enter.prevent="editingEmne = false"
+                                @keydown.escape="editingEmne = false"
+                                placeholder="Skriv emne eller slip et felt..."
+                                :class="dragOverEmne ? 'border-indigo-500 bg-indigo-50/20' : 'border-indigo-300 bg-white'"
+                                class="w-full border rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500 font-bold text-slate-900 shadow-xs transition"
                             >
-                                @if(filled($emne))
-                                    {{ $emne }}
-                                @else
-                                    <span class="text-slate-400 italic font-normal text-xs">[ Klik for at tilføje emne... ]</span>
-                                @endif
-                            </div>
-                        @else
-                            <div class="pt-1 flex items-center gap-2">
-                                <input
-                                    type="text"
-                                    wire:model.live.debounce.300ms="emne"
-                                    wire:keydown.enter.prevent="$set('editingEmne', false)"
-                                    wire:keydown.escape="$set('editingEmne', false)"
-                                    placeholder="Skriv emne..."
-                                    autofocus
-                                    class="w-full border border-indigo-300 bg-white rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500 font-bold text-slate-900 shadow-xs"
-                                >
-                                <button
-                                    type="button"
-                                    wire:click="$set('editingEmne', false)"
-                                    class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0"
-                                >
-                                    OK
-                                </button>
-                            </div>
-                        @endif
+                        </div>
                     </div>
 
-                    {{-- SUB-EMNE --}}
-                    <div style="margin-top: {{ $subEmneTop }}cm;" class="border-b border-slate-100 pb-2">
-                        @if (!$editingSubEmne)
-                            <div
-                                wire:click="$set('editingSubEmne', true)"
-                                title="Klik for at redigere sub-emne"
-                                class="font-bold cursor-pointer hover:bg-indigo-50/50 rounded-lg px-1.5 py-0.5 -mx-1.5 transition"
-                                style="font-size: {{ $emne_font_size ?? 10.5 }}pt; color: {{ $font_color }};"
+                    {{-- SUB-EMNE: Klik eller træk felt ind for at redigere (ren tekst uden HTML) --}}
+                    <div
+                        x-data="{
+                            editingSubEmne: false,
+                            dragOverSubEmne: false,
+                            insertTokenIntoSubEmne(e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                this.dragOverSubEmne = false;
+                                const rawToken = e.dataTransfer.getData('text/plain');
+                                if (!rawToken) return;
+
+                                const token = rawToken.replace(/<[^>]*>?/gm, '');
+                                this.editingSubEmne = true;
+                                this.$nextTick(() => {
+                                    const input = this.$refs.subEmneInput;
+                                    if (!input) return;
+
+                                    const start = input.selectionStart ?? input.value.length;
+                                    const end = input.selectionEnd ?? input.value.length;
+                                    const nextVal = (input.value.slice(0, start) + token + input.value.slice(end)).replace(/<[^>]*>?/gm, '');
+
+                                    input.value = nextVal;
+                                    input.focus();
+                                    input.setSelectionRange(start + token.length, start + token.length);
+                                    $wire.set('sub_emne', nextVal);
+                                });
+                            }
+                        }"
+                        @dragenter.prevent="dragOverSubEmne = true; editingSubEmne = true; $nextTick(() => $refs.subEmneInput?.focus())"
+                        @dragover.prevent="dragOverSubEmne = true"
+                        @dragleave="if (!$el.contains($event.relatedTarget)) dragOverSubEmne = false"
+                        style="margin-top: {{ $subEmneTop }}cm;"
+                        :class="dragOverSubEmne ? 'border-b-2 border-indigo-500 bg-indigo-50/40 pb-2 transition-colors' : 'border-b border-slate-100 pb-2 transition-colors'"
+                    >
+                        <div
+                            x-show="!editingSubEmne"
+                            @click="editingSubEmne = true; $nextTick(() => $refs.subEmneInput?.focus())"
+                            title="Klik for at redigere sub-emne eller træk et felt hertil"
+                            class="font-bold cursor-pointer hover:bg-indigo-50/50 rounded-lg px-1.5 py-0.5 -mx-1.5 transition"
+                            style="font-size: {{ $emne_font_size ?? 10.5 }}pt; color: {{ $font_color }};"
+                        >
+                            @if(filled($cleanSubEmne))
+                                {{ $cleanSubEmne }}
+                            @else
+                                <span class="text-slate-400 italic font-normal text-xs">[ Klik for at tilføje sub-emne eller træk et felt ind... ]</span>
+                            @endif
+                        </div>
+
+                        <div x-show="editingSubEmne" x-cloak class="pt-1">
+                            <input
+                                x-ref="subEmneInput"
+                                type="text"
+                                wire:model.live.debounce.300ms="sub_emne"
+                                @input="$event.target.value = $event.target.value.replace(/<[^>]*>?/gm, '')"
+                                @dragover.prevent="dragOverSubEmne = true"
+                                @drop.prevent.stop="insertTokenIntoSubEmne($event)"
+                                @blur="editingSubEmne = false; dragOverSubEmne = false"
+                                @keydown.enter.prevent="editingSubEmne = false"
+                                @keydown.escape="editingSubEmne = false"
+                                placeholder="Kort underoverskrift til emnet eller slip et felt..."
+                                :class="dragOverSubEmne ? 'border-indigo-500 bg-indigo-50/20' : 'border-indigo-300 bg-white'"
+                                class="w-full border rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500 font-bold text-slate-900 shadow-xs transition"
                             >
-                                @if(filled($cleanSubEmne))
-                                    {{ $cleanSubEmne }}
-                                @else
-                                    <span class="text-slate-400 italic font-normal text-xs">[ Klik for at tilføje sub-emne... ]</span>
-                                @endif
-                            </div>
-                        @else
-                            <div class="pt-1 flex items-center gap-2">
-                                <input
-                                    type="text"
-                                    wire:model.live.debounce.300ms="sub_emne"
-                                    wire:keydown.enter.prevent="$set('editingSubEmne', false)"
-                                    wire:keydown.escape="$set('editingSubEmne', false)"
-                                    placeholder="Kort underoverskrift til emnet..."
-                                    autofocus
-                                    class="w-full border border-indigo-300 bg-white rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-indigo-500 font-bold text-slate-900 shadow-xs"
-                                >
-                                <button
-                                    type="button"
-                                    wire:click="$set('editingSubEmne', false)"
-                                    class="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0"
-                                >
-                                    OK
-                                </button>
-                            </div>
-                        @endif
+                        </div>
                     </div>
 
-                </div>
-            </div>
+                </div> {{-- Lukker 3. EMNE OG SUB-EMNE I NATURLIGT FLOW --}}
+
+            </div> {{-- Lukker #brev_preview --}}
 
             {{-- 4. BREVTEKST (WYSIWYG) --}}
             <div style="margin-top: {{ $bodyTop }}em;" class="w-full">
@@ -769,7 +1036,7 @@
                 />
             </div>
         @endif
-    </div>
+    </div> {{-- Lukker 2. SKABELONINDHOLD --}}
 
     {{-- 3. BUND MED ALLE KNAPPER --}}
     <div class="mt-4 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4 text-white">
@@ -798,59 +1065,60 @@
         </div>
     </div>
 
-    {{-- 4. FAST BOKS MED FELTER (Ren Livewire uden Alpine) --}}
+    {{-- 4. TRÆKBAR BOKS MED FELTER --}}
     <div
-        style="right: 24px; top: 120px; position: fixed;"
-        class="w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-40 overflow-hidden"
+        x-data="{
+            open: true,
+            dragging: false,
+            x: window.innerWidth - 320,
+            y: 120,
+            startX: 0,
+            startY: 0,
+            mouseX: 0,
+            mouseY: 0,
+            init() {
+                if (this.x > window.innerWidth - 320) this.x = window.innerWidth - 320;
+            }
+        }"
+        @mousemove.window="
+            if (dragging) {
+                x = Math.max(10, Math.min(window.innerWidth - 300, startX + ($event.clientX - mouseX)));
+                y = Math.max(10, Math.min(window.innerHeight - 200, startY + ($event.clientY - mouseY)));
+            }
+        "
+        @mouseup.window="dragging = false"
+        :style="`left: ${x}px; top: ${y}px; position: fixed;`"
+        class="w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden select-none"
     >
-        <div class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center">
+        <div
+            @mousedown="
+                dragging = true;
+                mouseX = $event.clientX;
+                mouseY = $event.clientY;
+                startX = x;
+                startY = y;
+            "
+            class="cursor-grab active:cursor-grabbing bg-slate-900 text-white px-4 py-3 flex justify-between items-center"
+        >
             <span class="font-bold text-xs flex items-center gap-1.5">
-                Tilgængelige felter
+                <span>⠿</span> Tilgængelige felter
             </span>
-            <button
-                type="button"
-                wire:click="toggleFelterBox"
-                class="text-xs text-slate-400 hover:text-white cursor-pointer px-1.5 py-0.5"
-            >
-                {{ $felterBoxOpen ? '–' : '+' }}
-            </button>
+            <button type="button" @click="open = !open" class="text-xs text-slate-400 hover:text-white cursor-pointer"><span x-text="open ? '–' : '+'"></span></button>
         </div>
 
-        @if ($felterBoxOpen)
-            <div class="p-3 max-h-80 overflow-y-auto bg-slate-50 space-y-2">
-                <p class="text-[10px] text-slate-400 font-medium px-1">
-                    {{ $editingEmne ? 'Klik for at indsætte i emne:' : ($editingSubEmne ? 'Klik for at indsætte i sub-emne:' : 'Tilgængelige flettetekster:') }}
-                </p>
-                <div class="flex flex-wrap gap-1.5">
-                    @foreach ($this->validTokens as $token)
-                        @if ($editingEmne)
-                            <button
-                                type="button"
-                                wire:click="insertTokenInEmne('{{ $token }}')"
-                                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
-                            >
-                                {{ '{'.$token.'}' }}
-                            </button>
-                        @elseif ($editingSubEmne)
-                            <button
-                                type="button"
-                                wire:click="insertTokenInSubEmne('{{ $token }}')"
-                                class="px-2.5 py-1 rounded-lg cursor-pointer text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs"
-                            >
-                                {{ '{'.$token.'}' }}
-                            </button>
-                        @else
-                            <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 select-all">
-                                {{ '{'.$token.'}' }}
-                            </span>
-                        @endif
-                    @endforeach
-                </div>
+        <div x-show="open" class="p-3 max-h-80 overflow-y-auto bg-slate-50 space-y-2">
+            <p class="text-[10px] text-slate-400 font-medium px-1">Træk felterne ind i editoren:</p>
+            <div class="flex flex-wrap gap-1.5">
+                @foreach ($this->validTokens as $token)
+                    <div draggable="true" @dragstart="$event.dataTransfer.setData('text/plain', '{{ '{'.$token.'}' }}')" class="px-2.5 py-1 rounded-lg cursor-grab text-xs font-mono font-bold bg-indigo-50 border border-indigo-100 text-indigo-700 hover:bg-indigo-600 hover:text-white transition shadow-2xs">
+                        {{ '{'.$token.'}' }}
+                    </div>
+                @endforeach
             </div>
-        @endif
+        </div>
     </div>
 
-    {{-- MODALER (Opret, Omdøb, Slet, Backup, Brevtyper, Bekræft) --}}
+    {{-- MODALER (Opret, Omdøb, Slet) --}}
     @if($showCreateModal)
         <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="closeCreateModal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
@@ -970,8 +1238,7 @@
 
                     @if(!empty($serverBackups))
                         <select
-                            wire:key="storage-backup-select-{{ count($serverBackups) }}"
-                            wire:model.live="selectedStorageBackup"
+                            wire:model="selectedStorageBackup"
                             class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
                         >
                             @foreach ($serverBackups as $backup)
@@ -992,7 +1259,13 @@
                             </button>
                             <button
                                 type="button"
-                                wire:click="openConfirmModal('import_storage')"
+                                @click.prevent="askConfirm({
+                                    title: 'Bekræft Storage Import',
+                                    message: 'Er du sikker på, at du vil importere skabeloner fra den valgte Storage-backup?',
+                                    confirmText: 'Importer nu',
+                                    variant: 'primary',
+                                    onConfirm: () => $wire.importFromStorage()
+                                })"
                                 class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                             >
                                 ⬆️ Importer fra Storage
@@ -1105,45 +1378,6 @@
                         class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
                     >
                         Luk
-                    </button>
-                </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- BEKRÆFTELSESMODAL (REN LIVEWIRE-STATE) --}}
-    @if($showConfirmModal)
-        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-            <div wire:click.away="cancelConfirmModal" class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
-                <button type="button" wire:click="cancelConfirmModal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer">&times;</button>
-
-                <div class="flex items-center gap-3">
-                    <div class="p-3 rounded-2xl shrink-0 {{ $confirmVariant === 'danger' ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600' }}">
-                        @if($confirmVariant === 'danger')
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                        @else
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        @endif
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-bold text-slate-900">{{ $confirmTitle }}</h3>
-                    </div>
-                </div>
-
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    {{ $confirmMessage }}
-                </p>
-
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" wire:click="cancelConfirmModal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
-                        Annuller
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="executeConfirmModal"
-                        class="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition cursor-pointer {{ $confirmVariant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500' }}"
-                    >
-                        {{ $confirmButtonText }}
                     </button>
                 </div>
             </div>
