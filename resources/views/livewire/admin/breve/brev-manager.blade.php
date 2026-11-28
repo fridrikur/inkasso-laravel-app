@@ -1,51 +1,99 @@
 <div class="relative pb-24" x-data="{ settingsOpen: $wire.entangle('settingsOpen') }">
 
-    {{-- 1. FANER ØVERST MED BREVTYPE-SORTERING OG ANTAL UDE I SIDEN --}}
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 bg-slate-50/90 border border-slate-200/90 rounded-t-2xl px-3 pt-2.5 pb-2 shadow-2xs">
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-[240px]">
-            @foreach ($breveList as $brevItem)
-                @php
-                    $isActive = $brevId === $brevItem['id'];
-                    $isProtected = !empty($brevItem['beskyttet']);
-                    $typeNavn = $brevItem['brev_type']['navn'] ?? null;
-                @endphp
-                <button
-                    type="button"
-                    wire:click="selectBrevTab({{ $brevItem['id'] }})"
-                    class="group px-4 py-2.5 rounded-t-xl rounded-b-none text-xs font-bold transition cursor-pointer whitespace-nowrap flex items-center gap-2 border-t border-x relative {{ $isActive ? 'bg-white text-indigo-700 border-slate-200 shadow-[0_-2px_6px_rgba(15,23,42,0.04)] -mb-px pb-[11px] z-10' : 'bg-transparent border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/60' }}"
-                >
-                    <span class="w-2 h-2 rounded-full transition {{ $isActive ? 'bg-indigo-600' : 'bg-slate-300 group-hover:bg-slate-400' }}"></span>
-                    <span>{{ $brevItem['titel'] }}</span>
-                    @if ($typeNavn)
-                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md {{ $isActive ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-600' }}">
-                            {{ $typeNavn }}
-                        </span>
-                    @endif
-                    @if ($isProtected)
-                        <span title="Beskyttet skabelon" class="text-[10px] leading-none opacity-75">🔒</span>
-                    @endif
-                </button>
-            @endforeach
+    {{-- 1. TRÆKBAR SKABELON-BOKS (Erstatning for faner øverst) --}}
+    <div
+        x-data="{
+            open: true,
+            dragging: false,
+            search: '',
+            x: 24,
+            y: 120,
+            startX: 0,
+            startY: 0,
+            mouseX: 0,
+            mouseY: 0,
+            init() {
+                const saved = localStorage.getItem('dkg_brev_skabeloner_box_pos');
+                if (saved) {
+                    try {
+                        const pos = JSON.parse(saved);
+                        if (typeof pos.x === 'number' && typeof pos.y === 'number') {
+                            this.x = Math.max(10, Math.min(window.innerWidth - 330, pos.x));
+                            this.y = Math.max(10, Math.min(window.innerHeight - 160, pos.y));
+                        }
+                    } catch (e) {}
+                }
+            },
+            stopDrag() {
+                if (!this.dragging) return;
+                this.dragging = false;
+                localStorage.setItem('dkg_brev_skabeloner_box_pos', JSON.stringify({ x: this.x, y: this.y }));
+            }
+        }"
+        @mousemove.window="
+            if (dragging) {
+                x = Math.max(10, Math.min(window.innerWidth - 330, startX + ($event.clientX - mouseX)));
+                y = Math.max(10, Math.min(window.innerHeight - 160, startY + ($event.clientY - mouseY)));
+            }
+        "
+        @mouseup.window="stopDrag()"
+        :style="`left: ${x}px; top: ${y}px; position: fixed;`"
+        class="w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden select-none"
+    >
+        {{-- Trækbar header --}}
+        <div
+            @mousedown="
+                dragging = true;
+                mouseX = $event.clientX;
+                mouseY = $event.clientY;
+                startX = x;
+                startY = y;
+            "
+            class="cursor-grab active:cursor-grabbing bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2"
+        >
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-slate-400">⠿</span>
+                <span class="font-bold text-xs truncate">Brevskabeloner</span>
+                <span class="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-md bg-indigo-600 text-white text-[11px] font-extrabold">
+                    {{ $this->antalSkabeloner }}
+                </span>
+                @if ($this->antalBeskyttedeSkabeloner > 0)
+                    <span
+                        title="Beskyttede skabeloner"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-amber-300 text-[10px] font-bold"
+                    >
+                        🔒 {{ $this->antalBeskyttedeSkabeloner }}
+                    </span>
+                @endif
+            </div>
+
+            <button
+                type="button"
+                @mousedown.stop
+                @click="open = !open"
+                class="text-xs font-bold text-slate-400 hover:text-white px-1.5 py-0.5 rounded cursor-pointer"
+                title="Fold ud / sammen"
+            >
+                <span x-text="open ? '–' : '+'"></span>
+            </button>
         </div>
 
-        {{-- BREVTYPE-SORTERING / FILTER + AKTIV TYPE + ANTAL SKABELONER ØVERST TIL HØJRE --}}
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-            {{-- Viser hvilken brevtype den aktuelt valgte skabelon hører til --}}
-            <div class="inline-flex items-center gap-1.5 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Aktiv type:</span>
-                <span class="text-xs font-extrabold text-indigo-700">
+        {{-- Indhold --}}
+        <div x-show="open" class="p-3 bg-slate-50 space-y-2.5">
+            {{-- Aktiv brevtype-indikator --}}
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px]">
+                <span class="font-bold uppercase tracking-wider text-indigo-400">Aktiv type:</span>
+                <span class="font-extrabold text-indigo-700 truncate">
                     {{ $this->aktivBrevTypeNavn ?? 'Ingen kategori' }}
                 </span>
             </div>
 
-            <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1 shadow-2xs">
-                <label for="top-brevtype-sort" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                    Filter:
-                </label>
+            {{-- Filter på brevtype --}}
+            <div>
                 <select
                     id="top-brevtype-sort"
                     wire:model.live="selectedBrevTypeFilter"
-                    class="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer pr-1"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:border-indigo-500 cursor-pointer"
                 >
                     <option value="">Alle brevtyper</option>
                     <option value="none">Uden kategori</option>
@@ -55,22 +103,52 @@
                 </select>
             </div>
 
-            <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Skabeloner</span>
-                <span class="inline-flex items-center justify-center min-w-[24px] h-5 px-2 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">
-                    {{ $this->antalSkabeloner }}
-                </span>
+            {{-- Hurtig søgning i listen --}}
+            <div>
+                <input
+                    type="text"
+                    x-model="search"
+                    placeholder="Søg i skabeloner..."
+                    class="w-full border border-slate-200 rounded-xl px-3 py-1.5 text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                >
             </div>
 
-            @if ($this->antalBeskyttedeSkabeloner > 0)
-                <div
-                    title="Antal beskyttede skabeloner"
-                    class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-600"
-                >
-                    <span>🔒</span>
-                    <span>{{ $this->antalBeskyttedeSkabeloner }}</span>
-                </div>
-            @endif
+            {{-- Vertikal liste over skabeloner --}}
+            <div class="max-h-72 overflow-y-auto space-y-1 pr-0.5">
+                @forelse ($breveList as $brevItem)
+                    @php
+                        $isActive = $brevId === $brevItem['id'];
+                        $isProtected = !empty($brevItem['beskyttet']);
+                        $typeNavn = $brevItem['brev_type']['navn'] ?? null;
+                    @endphp
+                    <button
+                        type="button"
+                        wire:click="selectBrevTab({{ $brevItem['id'] }})"
+                        x-show="search === '' || {{ json_encode(mb_strtolower($brevItem['titel'] . ' ' . ($typeNavn ?? ''))) }}.includes(search.toLowerCase())"
+                        class="w-full text-left px-3 py-2 rounded-xl text-xs transition cursor-pointer flex items-center justify-between gap-2 border {{ $isActive ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs font-bold' : 'bg-white text-slate-700 border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 font-semibold' }}"
+                    >
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0 {{ $isActive ? 'bg-emerald-300' : 'bg-slate-300' }}"></span>
+                            <span class="truncate">{{ $brevItem['titel'] }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            @if ($typeNavn)
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md {{ $isActive ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600' }}">
+                                    {{ $typeNavn }}
+                                </span>
+                            @endif
+                            @if ($isProtected)
+                                <span title="Beskyttet skabelon" class="text-[11px] leading-none">🔒</span>
+                            @endif
+                        </div>
+                    </button>
+                @empty
+                    <div class="text-xs text-slate-400 italic text-center py-4">
+                        Ingen skabeloner matcher filteret.
+                    </div>
+                @endforelse
+            </div>
         </div>
     </div>
 
