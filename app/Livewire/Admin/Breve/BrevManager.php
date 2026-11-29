@@ -1092,6 +1092,112 @@ class BrevManager extends Component
         }
     }
 
+    public function loadServerBackups(): void
+    {
+        $disk = Storage::disk('local');
+        $dir = 'brev_backups';
+
+        if (!$disk->exists($dir)) {
+            $disk->makeDirectory($dir);
+        }
+
+        $files = collect($disk->files($dir))
+            ->filter(fn (string $path) => Str::endsWith($path, '.json'))
+            ->map(function (string $path) use ($disk) {
+                return [
+                    'filename'      => basename($path),
+                    'last_modified' => date('d.m.Y H:i', $disk->lastModified($path)),
+                    'timestamp'     => $disk->lastModified($path),
+                    'size_kb'       => round($disk->size($path) / 1024, 1),
+                ];
+            })
+            ->sortByDesc('timestamp')
+            ->values()
+            ->toArray();
+
+        $this->serverBackups = $files;
+
+        if (!empty($files)) {
+            $filenames = array_column($files, 'filename');
+            if (!$this->selectedStorageBackup || !in_array($this->selectedStorageBackup, $filenames, true)) {
+                $this->selectedStorageBackup = $files[0]['filename'];
+            }
+        } else {
+            $this->selectedStorageBackup = null;
+        }
+    }
+
+    public function importFromStorage(): void
+    {
+        if (empty($this->selectedStorageBackup)) {
+            app(ToastService::class)->warning($this, 'Ingen backup-fil valgt.');
+            return;
+        }
+
+        $path = 'brev_backups/' . basename($this->selectedStorageBackup);
+
+        if (!Storage::disk('local')->exists($path)) {
+            app(ToastService::class)->error($this, 'Backup-filen blev ikke fundet på serveren.');
+            return;
+        }
+
+        $decoded = json_decode((string) Storage::disk('local')->get($path), true);
+        $records = $decoded['breve'] ?? (is_array($decoded) ? $decoded : []);
+
+        if (empty($records)) {
+            app(ToastService::class)->warning($this, 'Backup-filen indeholder ingen skabeloner.');
+            return;
+        }
+
+        $imported = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        foreach ($records as $row) {
+            $titel = trim((string) ($row['titel'] ?? ''));
+            if ($titel === '') {
+                continue;
+            }
+
+            $brevTypeId = $row['brevtype_id'] ?? null;
+            if (!empty($row['brev_type_navn'])) {
+                $type = BrevType::firstOrCreate(['navn' => trim((string) $row['brev_type_navn'])]);
+                $brevTypeId = $type->id;
+            }
+
+            unset($row['brev_type_navn'], $row['id'], $row['created_at'], $row['updated_at']);
+            $row['brevtype_id'] = $brevTypeId;
+
+            $existing = Brev::where('titel', $titel)->first();
+
+            if ($existing) {
+                if ($this->overwriteOnStorageImport) {
+                    $existing->update($row);
+                    $updated++;
+                } else {
+                    $skipped++;
+                }
+            } else {
+                Brev::create($row);
+                $imported++;
+            }
+        }
+
+        $this->loadBrevTyper();
+        $this->loadBreveList();
+
+        if ($this->brevId) {
+            $this->selectBrevTab($this->brevId);
+        } elseif (!empty($this->breveList)) {
+            $this->selectBrevTab((int) $this->breveList[0]['id']);
+        }
+
+        app(ToastService::class)->success(
+            $this,
+            "Import gennemført: {$imported} oprettet, {$updated} opdateret, {$skipped} sprunget over."
+        );
+    }
+    
     public function render()
     {
         return view('livewire.admin.breve.brev-manager');
