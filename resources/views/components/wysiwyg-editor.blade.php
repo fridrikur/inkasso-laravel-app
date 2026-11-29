@@ -17,93 +17,100 @@
     'height' => '420px',
 ])
 
-<div {{ $attributes->merge(['class' => 'flex flex-col relative']) }} x-data="{
-    showHtml: false,
-    htmlContent: '',
-    syncToLivewire() {
-        if (this.$refs.editor) {
-            $wire.set('{{ $wireModel }}', this.$refs.editor.innerHTML, false);
-        }
-    },
-    format(command) {
-        if (@js((bool) $beskyttet)) {
-            alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet og kan ikke formateres.');
-            return;
-        }
-        if (!this.$refs.editor) return;
-        this.$refs.editor.focus();
-        document.execCommand(command, false, null);
-        this.syncToLivewire();
-    },
-    toggleHtmlCode() {
-        if (@js((bool) $beskyttet)) {
-            alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
-            return;
-        }
-        if (!this.$refs.editor) return;
-        if (this.showHtml) {
+@php
+    $isProtected = (bool) $beskyttet;
+@endphp
+
+<div
+    {{ $attributes->merge(['class' => 'flex flex-col relative']) }}
+    x-data="{
+        showHtml: false,
+        htmlContent: '',
+        isProtected: @js($isProtected),
+        syncToLivewire() {
+            if (!this.$refs.editor) return;
+            $wire.set(@js($wireModel), this.$refs.editor.innerHTML, false);
+        },
+        format(command) {
+            if (this.isProtected) {
+                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet og kan ikke formateres.');
+                return;
+            }
+            if (!this.$refs.editor) return;
+            this.$refs.editor.focus();
+            document.execCommand(command, false, null);
+            this.syncToLivewire();
+        },
+        toggleHtmlCode() {
+            if (this.isProtected) {
+                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                return;
+            }
+            if (!this.$refs.editor) return;
+            if (this.showHtml) {
+                this.$refs.editor.innerHTML = this.htmlContent;
+                this.syncToLivewire();
+            } else {
+                this.htmlContent = this.$refs.editor.innerHTML;
+            }
+            this.showHtml = !this.showHtml;
+        },
+        updateFromTextarea() {
+            if (!this.$refs.editor) return;
             this.$refs.editor.innerHTML = this.htmlContent;
             this.syncToLivewire();
-        } else {
-            this.htmlContent = this.$refs.editor.innerHTML;
-        }
-        this.showHtml = !this.showHtml;
-    },
-    updateFromTextarea() {
-        if (!this.$refs.editor) return;
-        this.$refs.editor.innerHTML = this.htmlContent;
-        this.syncToLivewire();
-    },
-    handleDrop(event) {
-        if (@js((bool) $beskyttet) || this.showHtml || !this.$refs.editor) {
-            return;
-        }
+        },
+        handleDrop(event) {
+            if (this.isProtected || this.showHtml || !this.$refs.editor) {
+                return;
+            }
 
-        const token = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
-        if (!token) {
-            return;
-        }
+            const token = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
+            if (!token) {
+                return;
+            }
 
-        event.preventDefault();
-        event.stopPropagation();
+            event.preventDefault();
+            event.stopPropagation();
 
-        const editor = this.$refs.editor;
-        editor.focus();
+            const editor = this.$refs.editor;
+            editor.focus();
 
-        if (document.caretRangeFromPoint) {
-            const range = document.caretRangeFromPoint(event.clientX, event.clientY);
-            if (range) {
-                const sel = window.getSelection();
+            if (document.caretRangeFromPoint) {
+                const range = document.caretRangeFromPoint(event.clientX, event.clientY);
+                if (range) {
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0) {
+                const range = sel.getRangeAt(0);
+                range.deleteContents();
+                const node = document.createTextNode(token);
+                range.insertNode(node);
+                range.setStartAfter(node);
+                range.collapse(true);
                 sel.removeAllRanges();
                 sel.addRange(range);
+            } else {
+                editor.innerHTML = (editor.innerHTML || '') + token;
             }
-        }
 
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0) {
-            const range = sel.getRangeAt(0);
-            range.deleteContents();
-            const node = document.createTextNode(token);
-            range.insertNode(node);
-            range.setStartAfter(node);
-            range.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(range);
-        } else {
-            editor.innerHTML = (editor.innerHTML || '') + token;
+            this.syncToLivewire();
         }
-
-        this.syncToLivewire();
-    }
-}">
+    }"
+>
     {{-- WYSIWYG Værktøjslinje --}}
     <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
         <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl">
-            <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $beskyttet ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
-            <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $beskyttet ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
-            <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $beskyttet ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
+            <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
+            <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
+            <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
             <div class="h-4 w-px bg-slate-300 mx-1"></div>
-            <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $beskyttet ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
+            <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
 
             <button
                 type="button"
@@ -117,7 +124,7 @@
         </div>
 
         <div>
-            @if($beskyttet)
+            @if($isProtected)
                 <span class="text-xs text-rose-600 font-bold px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 flex items-center gap-1 shadow-xs animate-pulse">
                     🚫 SKRIVEBESKYTTET (ADGANG NÆGTET)
                 </span>
@@ -129,20 +136,20 @@
     <div
         x-show="!showHtml"
         x-ref="editor"
-        contenteditable="{{ $beskyttet ? 'false' : 'true' }}"
-        @if(!$beskyttet)
+        contenteditable="{{ $isProtected ? 'false' : 'true' }}"
+        @if(!$isProtected)
             @input="syncToLivewire()"
             @dragover.prevent
             @drop="handleDrop($event)"
         @endif
-        @if($beskyttet)
+        @if($isProtected)
             @click="alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet mod ændringer.');"
         @endif
-        class="outline-none border border-slate-200 rounded-b-xl p-4 overflow-y-auto transition-all {{ $beskyttet ? 'bg-slate-100 text-slate-500 cursor-not-allowed select-none opacity-90' : 'bg-slate-50/50' }}"
+        class="outline-none border border-slate-200 rounded-b-xl p-4 overflow-y-auto transition-all {{ $isProtected ? 'bg-slate-100 text-slate-500 cursor-not-allowed select-none opacity-90' : 'bg-slate-50/50' }}"
         style="
             height: {{ $height }};
             font-family: {{ $fontFamily }};
-            color: {{ $beskyttet ? '#64748b' : $fontColor }};
+            color: {{ $isProtected ? '#64748b' : $fontColor }};
             font-size: {{ $bodyFontSize ?: 9.5 }}pt;
             line-height: {{ $linjeafstand }};
             margin-top: {{ $bodyMarginTop }}cm;
