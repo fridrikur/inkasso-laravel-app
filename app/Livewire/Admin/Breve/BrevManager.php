@@ -12,6 +12,8 @@ use App\Models\BrevFilter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use App\Models\BrevType;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class BrevManager extends Component
 {
@@ -100,7 +102,9 @@ class BrevManager extends Component
     public string $confirmButtonText = 'Bekræft';
     public string $confirmVariant = 'danger'; // 'danger' eller 'primary'
 
-    
+    public array $serverBackups = [];
+    public ?string $selectedStorageBackup = null;
+    public bool $overwriteOnStorageImport = false;
 
     public function getAllowedFontColorsProperty(): array
     {
@@ -1044,6 +1048,13 @@ class BrevManager extends Component
         ToastService::success('Eksporterede ' . count($items) . ' skabeloner til "' . $filename . '".');
     }
     
+    
+    public function cancelConfirmModal(): void
+    {
+        $this->showConfirmModal = false;
+        $this->confirmAction = '';
+    }
+
     public function openConfirmModal(string $action): void
     {
         if ($action === 'nulstil_marginer') {
@@ -1052,6 +1063,18 @@ class BrevManager extends Component
             $this->confirmMessage = 'Er du sikker på, at du vil nulstille marginer til 0 på ALLE brevskabeloner?';
             $this->confirmButtonText = 'Nulstil alle';
             $this->confirmVariant = 'danger';
+            $this->showConfirmModal = true;
+            return;
+        }
+
+        if ($action === 'export_storage') {
+            $this->confirmAction = 'export_storage';
+            $this->confirmTitle = 'Bekræft Storage Export';
+            $this->confirmMessage = $this->exportScope === 'protected'
+                ? 'Er du sikker på, at du vil eksportere alle beskyttede brevskabeloner til Storage?'
+                : 'Er du sikker på, at du vil eksportere alle brevskabeloner til Storage?';
+            $this->confirmButtonText = 'Eksporter nu';
+            $this->confirmVariant = 'primary';
             $this->showConfirmModal = true;
             return;
         }
@@ -1074,12 +1097,6 @@ class BrevManager extends Component
         }
     }
 
-    public function cancelConfirmModal(): void
-    {
-        $this->showConfirmModal = false;
-        $this->confirmAction = '';
-    }
-
     public function executeConfirmModal(): void
     {
         $action = $this->confirmAction;
@@ -1087,6 +1104,8 @@ class BrevManager extends Component
 
         if ($action === 'nulstil_marginer') {
             $this->nulstilAlleMarginer();
+        } elseif ($action === 'export_storage') {
+            $this->exportToStorage();
         } elseif ($action === 'import_storage') {
             $this->importFromStorage();
         }
