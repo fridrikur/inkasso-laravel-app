@@ -1174,13 +1174,13 @@
             <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export & Import</h3>
+                        <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export &amp; Import</h3>
                         <p class="text-[11px] text-slate-500">Gem og gendan brevskabeloner direkte på serverens Storage.</p>
                     </div>
                     <button type="button" wire:click="closeBackupModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
                 </div>
 
-                {{-- STORAGE EXPORT --}}
+                {{-- 1. STORAGE EXPORT --}}
                 <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                     <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Storage Export (Gem på server)</div>
 
@@ -1209,13 +1209,7 @@
                     <div class="flex justify-end">
                         <button
                             type="button"
-                            @click.prevent="askConfirm({
-                                title: 'Bekræft Storage Export',
-                                message: 'Er du sikker på, at du vil gemme en ny backup-fil på serverens Storage?',
-                                confirmText: 'Eksporter nu',
-                                variant: 'primary',
-                                onConfirm: () => $wire.exportToStorage()
-                            })"
+                            wire:click="openConfirmModal('export_storage')"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
                             💾 Eksporter til Storage
@@ -1223,7 +1217,7 @@
                     </div>
                 </div>
 
-                {{-- STORAGE IMPORT --}}
+                {{-- 2. STORAGE IMPORT --}}
                 <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Storage Import (Gendan fra server)</div>
@@ -1254,18 +1248,16 @@
                         </label>
 
                         <div class="flex justify-end gap-2 pt-1">
-                            <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                            <button
+                                type="button"
+                                wire:click="closeBackupModal"
+                                class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                            >
                                 Luk
                             </button>
                             <button
                                 type="button"
-                                @click.prevent="askConfirm({
-                                    title: 'Bekræft Storage Import',
-                                    message: 'Er du sikker på, at du vil importere skabeloner fra den valgte Storage-backup?',
-                                    confirmText: 'Importer nu',
-                                    variant: 'primary',
-                                    onConfirm: () => $wire.importFromStorage()
-                                })"
+                                wire:click="openConfirmModal('import_storage')"
                                 class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                             >
                                 ⬆️ Importer fra Storage
@@ -1276,7 +1268,11 @@
                             Ingen Storage-backups fundet endnu. Klik "Eksporter til Storage" for at oprette den første.
                         </div>
                         <div class="flex justify-end">
-                            <button type="button" wire:click="closeBackupModal" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                            <button
+                                type="button"
+                                wire:click="closeBackupModal"
+                                class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                            >
                                 Luk
                             </button>
                         </div>
