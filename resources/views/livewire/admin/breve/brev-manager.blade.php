@@ -1209,7 +1209,13 @@
                     <div class="flex justify-end">
                         <button
                             type="button"
-                            wire:click="exportToStorage"
+                            @click.prevent="askConfirm({
+                                title: 'Bekræft Storage Export',
+                                message: 'Er du sikker på, at du vil gemme en ny backup-fil på serverens Storage?',
+                                confirmText: 'Eksporter nu',
+                                variant: 'primary',
+                                onConfirm: () => $wire.exportToStorage()
+                            })"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
                             💾 Eksporter til Storage
