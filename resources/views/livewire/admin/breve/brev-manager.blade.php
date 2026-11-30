@@ -1212,7 +1212,7 @@
                             wire:click="openConfirmModal('export_storage')"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center gap-1.5"
                         >
-                            💾 Eksporter til Storage
+                            💾 Eksporter breve
                         </button>
                     </div>
                 </div>
@@ -1220,7 +1220,7 @@
                 {{-- 2. STORAGE IMPORT --}}
                 <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Storage Import (Gendan fra server)</div>
+                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">2. Gendan fra server</div>
                         <button
                             type="button"
                             wire:click="loadServerBackups"
