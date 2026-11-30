@@ -1114,7 +1114,7 @@
 
     {{-- MODALER (Opret, Omdøb, Slet) --}}
     @if($showCreateModal)
-        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="closeCreateModal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-slate-900">Opret ny brevskabelon</h3>
@@ -1133,7 +1133,7 @@
     @endif
 
     @if($showRenameModal)
-        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="closeRenameModal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-slate-900">Omdøb skabelon</h3>
@@ -1152,7 +1152,7 @@
     @endif
 
     @if($showDeleteBrevModal)
-        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="cancelDeleteBrev" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-rose-600">Slet skabelon</h3>
@@ -1170,11 +1170,11 @@
     @endif
 
     @if($showBackupModal)
-    <div class="fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
+        <div class="fixed inset-0 z-[80] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+            <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">🛡️ Breve Backup: Export &amp; Import</h3>
+                        <h3 class="text-base font-bold text-slate-900">🛡️ Breve Backup: Export & Import</h3>
                         <p class="text-[11px] text-slate-500">Gem og gendan brevskabeloner direkte på serverens Storage.</p>
                     </div>
                     <button type="button" wire:click="closeBackupModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
@@ -1214,6 +1214,35 @@
                         >
                             💾 Eksporter breve
                         </button>
+                    </div>
+
+                    {{-- Enkelt brevskabelon inde i eksport-boksen --}}
+                    <div class="pt-3 mt-3 border-t border-slate-200 space-y-2.5">
+                        <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            Eller eksporter én enkelt skabelon
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <select
+                                wire:model.live="exportSingleBrevId"
+                                class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
+                            >
+                                <option value="">— Vælg brevskabelon —</option>
+                                @foreach ($breveList as $brevItem)
+                                    <option value="{{ $brevItem['id'] }}">
+                                        {{ $brevItem['titel'] }}{{ !empty($brevItem['beskyttet']) ? ' 🔒' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            <button
+                                type="button"
+                                wire:click="openConfirmModal('export_single_brev')"
+                                class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5 shrink-0"
+                            >
+                                📄 Eksporter valgt
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1265,7 +1294,7 @@
                         </div>
                     @else
                         <div class="text-xs text-slate-400 italic py-3 text-center">
-                            Ingen Storage-backups fundet endnu. Klik "Eksporter til Storage" for at oprette den første.
+                            Ingen Storage-backups fundet endnu. Klik "Eksporter breve" for at oprette den første.
                         </div>
                         <div class="flex justify-end">
                             <button
@@ -1283,8 +1312,8 @@
     @endif
 
     {{-- ADMIN-MODAL: BREVTYPER --}}
-    @if($showBrevTyperModal)
-        <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    @if($showDeleteBrevModal)
+        <div class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="closeBrevTyperModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>

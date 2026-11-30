@@ -106,6 +106,8 @@ class BrevManager extends Component
     public ?string $selectedStorageBackup = null;
     public bool $overwriteOnStorageImport = false;
 
+    public ?int $exportSingleBrevId = null;
+
     public function getAllowedFontColorsProperty(): array
     {
         return [
@@ -563,8 +565,11 @@ class BrevManager extends Component
     public function openBackupModal(): void
     {
         $this->exportScope = 'all';
+        $this->exportSingleBrevId = $this->brevId
+            ?? (!empty($this->breveList) ? (int) $this->breveList[0]['id'] : null);
         $this->importJsonFile = null;
         $this->overwriteExistingBreve = false;
+        $this->loadServerBackups();
         $this->showBackupModal = true;
     }
 
@@ -617,7 +622,6 @@ class BrevManager extends Component
                 $data = $brev->toArray();
                 unset($data['id'], $data['created_at'], $data['updated_at'], $data['brev_type']);
 
-                // Gem brevtypen på navn så skabelonen kan matches på tværs af miljøer
                 $data['brevtype_navn'] = $brev->brevType?->navn;
 
                 $filter = $filtersByBrevId->get($brev->id);
@@ -1076,35 +1080,69 @@ class BrevManager extends Component
         $updated = 0;
         $skipped = 0;
 
-        foreach ($records as $row) {
-            $titel = trim((string) ($row['titel'] ?? ''));
-            if ($titel === '') {
-                continue;
-            }
-
-            $brevTypeId = $row['brevtype_id'] ?? null;
-            if (!empty($row['brev_type_navn'])) {
-                $type = BrevType::firstOrCreate(['navn' => trim((string) $row['brev_type_navn'])]);
-                $brevTypeId = $type->id;
-            }
-
-            unset($row['brev_type_navn'], $row['id'], $row['created_at'], $row['updated_at']);
-            $row['brevtype_id'] = $brevTypeId;
-
-            $existing = Brev::where('titel', $titel)->first();
-
-            if ($existing) {
-                if ($this->overwriteOnStorageImport) {
-                    $existing->update($row);
-                    $updated++;
-                } else {
-                    $skipped++;
+        DB::transaction(function () use ($records, &$imported, &$updated, &$skipped) {
+            foreach ($records as $row) {
+                if (!is_array($row)) {
+                    continue;
                 }
-            } else {
-                Brev::create($row);
-                $imported++;
+
+                $titel = trim((string) ($row['titel'] ?? ''));
+                if ($titel === '') {
+                    continue;
+                }
+
+                $filterData = is_array($row['filter'] ?? null) ? $row['filter'] : null;
+                $brevTypeNavn = trim((string) ($row['brev_type_navn'] ?? $row['brevtype_navn'] ?? ''));
+
+                $brevTypeId = $row['brevtype_id'] ?? null;
+                if ($brevTypeNavn !== '') {
+                    $type = BrevType::firstOrCreate(['navn' => $brevTypeNavn]);
+                    $brevTypeId = $type->id;
+                }
+
+                unset($row['brev_type_navn'], $row['brevtype_navn'], $row['filter'], $row['id'], $row['created_at'], $row['updated_at']);
+                $row['titel'] = $titel;
+                $row['brevtype_id'] = $brevTypeId;
+
+                if (isset($row['font_color'])) {
+                    $row['font_color'] = $this->sanitizeFontColor($row['font_color']);
+                }
+
+                $existing = Brev::where('titel', $titel)->first();
+
+                if ($existing) {
+                    if ($this->overwriteOnStorageImport) {
+                        $existing->update($row);
+                        $targetBrevId = $existing->id;
+                        $updated++;
+                    } else {
+                        $skipped++;
+                        continue;
+                    }
+                } else {
+                    $row['brevpos'] = $row['brevpos'] ?? (((int) Brev::max('brevpos')) + 1);
+                    $row['brevtype'] = $row['brevtype'] ?? '0';
+                    $nyBrev = Brev::create($row);
+                    $targetBrevId = $nyBrev->id;
+                    $imported++;
+                }
+
+                if ($filterData && $targetBrevId) {
+                    BrevFilter::updateOrCreate(
+                        ['brevID' => $targetBrevId],
+                        [
+                            'adresse'   => (bool) ($filterData['adresse'] ?? true),
+                            'dato'      => (bool) ($filterData['dato'] ?? true),
+                            'navn'      => (bool) ($filterData['navn'] ?? true),
+                            'sagsnr'    => (bool) ($filterData['sagsnr'] ?? true),
+                            'emne'      => (bool) ($filterData['emne'] ?? true),
+                            'skjulalle' => (bool) ($filterData['skjulalle'] ?? false),
+                            'visalle'   => (bool) ($filterData['visalle'] ?? false),
+                        ]
+                    );
+                }
             }
-        }
+        });
 
         $this->loadBrevTyperList();
         $this->loadBreveList();
@@ -1166,6 +1204,24 @@ class BrevManager extends Component
             $this->confirmVariant = 'primary';
             $this->showConfirmModal = true;
         }
+
+        if ($action === 'export_single_brev') {
+            if (!$this->exportSingleBrevId) {
+                $this->dispatch('toast', [
+                    'type' => 'warning',
+                    'message' => 'Vælg en brevskabelon, der skal eksporteres.',
+                ]);
+                return;
+            }
+
+            $brevTitel = Brev::find($this->exportSingleBrevId)?->titel ?? 'valgt skabelon';
+            $this->confirmAction = 'export_single_brev';
+            $this->confirmTitle = 'Bekræft enkelt eksport';
+            $this->confirmMessage = 'Er du sikker på, at du vil eksportere skabelonen "' . $brevTitel . '" til Storage?';
+            $this->confirmButtonText = 'Eksporter skabelon';
+            $this->confirmVariant = 'primary';
+            $this->showConfirmModal = true;
+        }
     }
 
     public function executeConfirmModal(): void
@@ -1179,6 +1235,9 @@ class BrevManager extends Component
             $this->exportToStorage();
         } elseif ($action === 'import_storage') {
             $this->importFromStorage();
+        }
+        elseif ($action === 'export_single_brev') {
+            $this->exportSingleBrevToStorage();
         }
     }
 
@@ -1215,6 +1274,46 @@ class BrevManager extends Component
         } else {
             $this->selectedStorageBackup = null;
         }
+    }
+
+    public function exportSingleBrevToStorage(): void
+    {
+        if (!$this->exportSingleBrevId) {
+            app(ToastService::class)->warning('Ingen brevskabelon valgt til eksport.');
+            return;
+        }
+
+        $brev = Brev::with('brevType')->find($this->exportSingleBrevId);
+
+        if (!$brev) {
+            app(ToastService::class)->error('Den valgte brevskabelon blev ikke fundet.');
+            return;
+        }
+
+        $data = $brev->toArray();
+        $data['brev_type_navn'] = $brev->brevType?->navn;
+        unset($data['id'], $data['created_at'], $data['updated_at'], $data['brev_type']);
+
+        $slug = Str::slug((string) $brev->titel) ?: 'skabelon';
+        $filename = 'brev_single_' . $slug . '_' . now()->format('Y-m-d_His') . '.json';
+
+        Storage::disk('local')->put(
+            'brev_backups/' . $filename,
+            json_encode([
+                'exported_at' => now()->toIso8601String(),
+                'scope'       => 'single',
+                'brev_id'     => $brev->id,
+                'count'       => 1,
+                'breve'       => [$data],
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+        );
+
+        $this->loadServerBackups();
+        $this->selectedStorageBackup = $filename;
+
+        $msg = 'Eksporterede "' . $brev->titel . '" til "' . $filename . '".';
+        app(ToastService::class)->success($msg);
+        $this->dispatch('toast', ['type' => 'success', 'message' => $msg]);
     }
 
     public function render()
