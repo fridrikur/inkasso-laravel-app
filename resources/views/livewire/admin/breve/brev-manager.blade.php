@@ -1174,7 +1174,7 @@
             <div wire:click.away="closeBackupModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
-                        <h3 class="text-base font-bold text-slate-900">🛡️ Storage Backup: Export &amp; Import</h3>
+                        <h3 class="text-base font-bold text-slate-900">🛡️ Breve Backup: Export &amp; Import</h3>
                         <p class="text-[11px] text-slate-500">Gem og gendan brevskabeloner direkte på serverens Storage.</p>
                     </div>
                     <button type="button" wire:click="closeBackupModal" class="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer">✕</button>
