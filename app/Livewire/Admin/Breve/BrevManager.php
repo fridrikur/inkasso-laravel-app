@@ -108,6 +108,9 @@ class BrevManager extends Component
 
     public ?int $exportSingleBrevId = null;
 
+    public array $availableBackupBreve = [];
+    public string $selectedSingleImportTitel = '';
+
     public function getAllowedFontColorsProperty(): array
     {
         return [
@@ -1222,6 +1225,23 @@ class BrevManager extends Component
             $this->confirmVariant = 'primary';
             $this->showConfirmModal = true;
         }
+        if ($action === 'import_single_brev_storage') {
+            if (empty($this->selectedStorageBackup) || empty($this->selectedSingleImportTitel)) {
+                $this->dispatch('toast', [
+                    'type' => 'warning',
+                    'message' => 'Vælg både en backup-fil og en skabelon før import.',
+                ]);
+                return;
+            }
+
+            $this->confirmAction = 'import_single_brev_storage';
+            $this->confirmTitle = 'Bekræft import af enkelt skabelon';
+            $this->confirmMessage = 'Vil du importere skabelonen "' . $this->selectedSingleImportTitel . '" fra "' . $this->selectedStorageBackup . '"?';
+            $this->confirmButtonText = 'Importer skabelon';
+            $this->confirmVariant = 'primary';
+            $this->showConfirmModal = true;
+            return;
+        }
     }
 
     public function executeConfirmModal(): void
@@ -1238,6 +1258,9 @@ class BrevManager extends Component
         }
         elseif ($action === 'export_single_brev') {
             $this->exportSingleBrevToStorage();
+        }
+        elseif ($action === 'import_single_brev_storage') {
+            $this->importSingleBrevFromStorage();
         }
     }
 
@@ -1312,6 +1335,159 @@ class BrevManager extends Component
         $this->selectedStorageBackup = $filename;
 
         $msg = 'Eksporterede "' . $brev->titel . '" til "' . $filename . '".';
+        app(ToastService::class)->success($msg);
+        $this->dispatch('toast', ['type' => 'success', 'message' => $msg]);
+    }
+
+    public function updatedSelectedStorageBackup(): void
+    {
+        $this->loadBackupBreveOptions();
+    }
+
+    public function loadBackupBreveOptions(): void
+    {
+        $this->availableBackupBreve = [];
+        $this->selectedSingleImportTitel = '';
+
+        if (empty($this->selectedStorageBackup)) {
+            return;
+        }
+
+        $path = 'brev_backups/' . basename($this->selectedStorageBackup);
+
+        if (!Storage::disk('local')->exists($path)) {
+            return;
+        }
+
+        $decoded = json_decode((string) Storage::disk('local')->get($path), true);
+        $records = $decoded['breve'] ?? (is_array($decoded) ? $decoded : []);
+
+        $titler = [];
+        foreach ($records as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $titel = trim((string) ($row['titel'] ?? ''));
+            if ($titel !== '') {
+                $titler[$titel] = $titel;
+            }
+        }
+
+        $this->availableBackupBreve = array_values($titler);
+        if (!empty($this->availableBackupBreve)) {
+            $this->selectedSingleImportTitel = $this->availableBackupBreve[0];
+        }
+    }
+
+    public function importSingleBrevFromStorage(): void
+    {
+        if (empty($this->selectedStorageBackup)) {
+            app(ToastService::class)->warning('Ingen backup-fil valgt.');
+            return;
+        }
+
+        if (trim($this->selectedSingleImportTitel) === '') {
+            app(ToastService::class)->warning('Vælg den brevskabelon, der skal importeres.');
+            return;
+        }
+
+        $path = 'brev_backups/' . basename($this->selectedStorageBackup);
+
+        if (!Storage::disk('local')->exists($path)) {
+            app(ToastService::class)->error('Backup-filen blev ikke fundet på serveren.');
+            return;
+        }
+
+        $decoded = json_decode((string) Storage::disk('local')->get($path), true);
+        $records = $decoded['breve'] ?? (is_array($decoded) ? $decoded : []);
+
+        $targetTitel = trim($this->selectedSingleImportTitel);
+        $matchedRow = null;
+
+        foreach ($records as $row) {
+            if (is_array($row) && trim((string) ($row['titel'] ?? '')) === $targetTitel) {
+                $matchedRow = $row;
+                break;
+            }
+        }
+
+        if (!$matchedRow) {
+            app(ToastService::class)->error('Skabelonen "' . $targetTitel . '" blev ikke fundet i backup-filen.');
+            return;
+        }
+
+        $statusText = '';
+
+        DB::transaction(function () use ($matchedRow, $targetTitel, &$statusText) {
+            $filterData = is_array($matchedRow['filter'] ?? null) ? $matchedRow['filter'] : null;
+            $brevTypeNavn = trim((string) ($matchedRow['brev_type_navn'] ?? $matchedRow['brevtype_navn'] ?? ''));
+
+            $brevTypeId = $matchedRow['brevtype_id'] ?? null;
+            if ($brevTypeNavn !== '') {
+                $type = BrevType::firstOrCreate(['navn' => $brevTypeNavn]);
+                $brevTypeId = $type->id;
+            }
+
+            unset(
+                $matchedRow['brev_type_navn'],
+                $matchedRow['brevtype_navn'],
+                $matchedRow['filter'],
+                $matchedRow['id'],
+                $matchedRow['created_at'],
+                $matchedRow['updated_at']
+            );
+
+            $matchedRow['titel'] = $targetTitel;
+            $matchedRow['brevtype_id'] = $brevTypeId;
+
+            if (isset($matchedRow['font_color'])) {
+                $matchedRow['font_color'] = $this->sanitizeFontColor($matchedRow['font_color']);
+            }
+
+            $existing = Brev::where('titel', $targetTitel)->first();
+
+            if ($existing) {
+                if (!$this->overwriteOnStorageImport) {
+                    $statusText = 'sprunget over (findes allerede — slå overskriv til for at erstatte)';
+                    return;
+                }
+
+                $existing->update($matchedRow);
+                $targetBrevId = $existing->id;
+                $statusText = 'opdateret';
+            } else {
+                $matchedRow['brevpos'] = $matchedRow['brevpos'] ?? (((int) Brev::max('brevpos')) + 1);
+                $matchedRow['brevtype'] = $matchedRow['brevtype'] ?? '0';
+                $nyBrev = Brev::create($matchedRow);
+                $targetBrevId = $nyBrev->id;
+                $statusText = 'oprettet';
+            }
+
+            if ($filterData && $targetBrevId) {
+                BrevFilter::updateOrCreate(
+                    ['brevID' => $targetBrevId],
+                    [
+                        'adresse'   => (bool) ($filterData['adresse'] ?? true),
+                        'dato'      => (bool) ($filterData['dato'] ?? true),
+                        'navn'      => (bool) ($filterData['navn'] ?? true),
+                        'sagsnr'    => (bool) ($filterData['sagsnr'] ?? true),
+                        'emne'      => (bool) ($filterData['emne'] ?? true),
+                        'skjulalle' => (bool) ($filterData['skjulalle'] ?? false),
+                        'visalle'   => (bool) ($filterData['visalle'] ?? false),
+                    ]
+                );
+            }
+        });
+
+        $this->loadBrevTyperList();
+        $this->loadBreveList();
+
+        $importeretBrev = Brev::where('titel', $targetTitel)->first();
+        if ($importeretBrev) {
+            $this->selectBrevTab((int) $importeretBrev->id);
+        }
+
+        $msg = 'Skabelon "' . $targetTitel . '" ' . $statusText . '.';
         app(ToastService::class)->success($msg);
         $this->dispatch('toast', ['type' => 'success', 'message' => $msg]);
     }

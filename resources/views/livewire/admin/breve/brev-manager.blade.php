@@ -1271,6 +1271,33 @@
                             @endforeach
                         </select>
 
+                        @if(!empty($availableBackupBreve))
+                        <div class="pt-3 mt-3 border-t border-slate-200 space-y-2">
+                            <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                Eller importer kun én skabelon fra valgt fil
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <select
+                                    wire:model.live="selectedSingleImportTitel"
+                                    class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
+                                >
+                                    @foreach ($availableBackupBreve as $titelOption)
+                                        <option value="{{ $titelOption }}">{{ $titelOption }}</option>
+                                    @endforeach
+                                </select>
+
+                                <button
+                                    type="button"
+                                    wire:click="openConfirmModal('import_single_brev_storage')"
+                                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5 shrink-0"
+                                >
+                                    📄 Importer valgt
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+
                         <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                             <input type="checkbox" wire:model.live="overwriteOnStorageImport" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                             <span>Overskriv eksisterende skabeloner med samme titel</span>
