@@ -120,7 +120,7 @@
         "
         @mouseup.window="stopDrag()"
         :style="`left: ${x}px; top: ${y}px; position: fixed;`"
-        class="w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden select-none"
+        class="w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl z-40 overflow-hidden select-none"
     >
         {{-- Trækbar header --}}
         <div
@@ -281,11 +281,23 @@
                         @endif
                     </div>
 
-                    {{-- SKABELONNAVN LIGE VED SIDEN AF OMDØB & GEM --}}
+                    {{-- SKABELONNAVN, BREVTYPE, OMDØB & GEM --}}
                     <div class="flex flex-wrap items-center gap-2.5 shrink-0">
                         <span class="text-sm font-extrabold text-amber-300 bg-slate-800 border border-amber-400/40 px-3 py-1 rounded-lg">
                             📄 {{ $this->aktivBrevTitel }}
                         </span>
+
+                        <select
+                            id="skabelon-brevtype"
+                            wire:model.live="brevtype_id"
+                            aria-label="Brevtype"
+                            class="h-[34px] border border-slate-600 rounded-lg px-2.5 text-xs font-bold bg-slate-800 text-white focus:outline-none focus:border-indigo-400 transition cursor-pointer hover:bg-slate-700"
+                        >
+                            <option value="">— Ingen kategori —</option>
+                            @foreach ($brevTyperList as $typeItem)
+                                <option value="{{ $typeItem['id'] }}">{{ $typeItem['navn'] }}</option>
+                            @endforeach
+                        </select>
 
                         <button
                             type="button"
@@ -311,7 +323,7 @@
                     x-show="scrolledDown"
                     x-transition.opacity.duration.150ms
                     style="display: none;"
-                    class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-4xl flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-950/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-slate-700"
+                    class="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-5xl flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-950/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-slate-700"
                 >
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 animate-pulse"></span>
@@ -332,11 +344,22 @@
                         @endif
                     </div>
 
-                    {{-- SKABELONNAVN LIGE VED SIDEN AF OMDØB & GEM --}}
-                    <div class="flex items-center gap-2.5 shrink-0">
-                        <span class="text-xs sm:text-sm font-extrabold text-amber-300 bg-slate-900 border border-amber-400/40 px-3 py-1 rounded-lg max-w-[260px] truncate">
+                    {{-- SKABELONNAVN, BREVTYPE, OMDØB & GEM --}}
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <span class="text-xs sm:text-sm font-extrabold text-amber-300 bg-slate-900 border border-amber-400/40 px-3 py-1 rounded-lg max-w-[220px] truncate">
                             📄 {{ $this->aktivBrevTitel }}
                         </span>
+
+                        <select
+                            wire:model.live="brevtype_id"
+                            aria-label="Brevtype"
+                            class="h-[34px] border border-slate-600 rounded-lg px-2.5 text-xs font-bold bg-slate-900 text-white focus:outline-none focus:border-indigo-400 transition cursor-pointer hover:bg-slate-800"
+                        >
+                            <option value="">— Ingen kategori —</option>
+                            @foreach ($brevTyperList as $typeItem)
+                                <option value="{{ $typeItem['id'] }}">{{ $typeItem['navn'] }}</option>
+                            @endforeach
+                        </select>
 
                         <button
                             type="button"
@@ -613,7 +636,7 @@
             </div>
         </div>
 
-        {{-- OVERSKRIFT, BESKYTTET, BREVTYPE OG BREVHOVED-KNAP --}}
+        {{-- OVERSKRIFT, BESKYTTET OG BREVHOVED-KNAP --}}
         <div class="flex flex-wrap items-center justify-between gap-3 pb-2 pt-2">
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Skabelonens layout og indhold:</label>
 
@@ -623,23 +646,6 @@
                     <input type="checkbox" wire:model.live="beskyttet" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer">
                     <span class="text-xs font-bold text-slate-700 whitespace-nowrap">🔒 Beskyttet</span>
                 </label>
-
-                {{-- Brevtype Dropdown --}}
-                <div class="flex items-center gap-2 shrink-0">
-                    <label for="skabelon-brevtype" class="text-xs font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-                        Brevtype:
-                    </label>
-                    <select
-                        id="skabelon-brevtype"
-                        wire:model.live="brevtype_id"
-                        class="min-w-[170px] h-[38px] border border-slate-200 rounded-xl px-3 text-xs font-bold bg-white text-slate-800 focus:outline-none focus:border-indigo-500 transition cursor-pointer hover:bg-slate-50"
-                    >
-                        <option value="">— Ingen kategori —</option>
-                        @foreach ($brevTyperList as $typeItem)
-                            <option value="{{ $typeItem['id'] }}">{{ $typeItem['navn'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
 
                 {{-- Brevhoved Indstillinger (Dropdown) --}}
                 <div class="relative shrink-0" x-data="{ openHeaderMenu: false }">
@@ -1082,7 +1088,7 @@
         "
         @mouseup.window="dragging = false"
         :style="`left: ${x}px; top: ${y}px; position: fixed;`"
-        class="w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden select-none"
+        class="w-72 bg-white border border-slate-200 rounded-2xl shadow-2xl z-40 overflow-hidden select-none"
     >
         <div
             @mousedown="
@@ -1261,7 +1267,7 @@
 
                     @if(!empty($serverBackups))
                         <select
-                            wire:model="selectedStorageBackup"
+                            wire:model.live="selectedStorageBackup"
                             class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
                         >
                             @foreach ($serverBackups as $backup)
@@ -1272,31 +1278,31 @@
                         </select>
 
                         @if(!empty($availableBackupBreve))
-                        <div class="pt-3 mt-3 border-t border-slate-200 space-y-2">
-                            <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                                Eller importer kun én skabelon fra valgt fil
-                            </div>
+                            <div class="pt-3 mt-3 border-t border-slate-200 space-y-2">
+                                <div class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                    Eller importer kun én skabelon fra valgt fil
+                                </div>
 
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <select
-                                    wire:model.live="selectedSingleImportTitel"
-                                    class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
-                                >
-                                    @foreach ($availableBackupBreve as $titelOption)
-                                        <option value="{{ $titelOption }}">{{ $titelOption }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <select
+                                        wire:model.live="selectedSingleImportTitel"
+                                        class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500 font-semibold text-slate-900"
+                                    >
+                                        @foreach ($availableBackupBreve as $titelOption)
+                                            <option value="{{ $titelOption }}">{{ $titelOption }}</option>
+                                        @endforeach
+                                    </select>
 
-                                <button
-                                    type="button"
-                                    wire:click="openConfirmModal('import_single_brev_storage')"
-                                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5 shrink-0"
-                                >
-                                    📄 Importer valgt
-                                </button>
+                                    <button
+                                        type="button"
+                                        wire:click="openConfirmModal('import_single_brev_storage')"
+                                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5 shrink-0"
+                                    >
+                                        📄 Importer valgt
+                                    </button>
+                                </div>
                             </div>
-                        </div>
-                    @endif
+                        @endif
 
                         <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                             <input type="checkbox" wire:model.live="overwriteOnStorageImport" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
@@ -1339,7 +1345,7 @@
     @endif
 
     {{-- ADMIN-MODAL: BREVTYPER --}}
-    @if($showDeleteBrevModal)
+    @if($showBrevTyperModal)
         <div class="fixed inset-0 z-[70] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
             <div wire:click.away="closeBrevTyperModal" class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 border border-slate-100">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1435,42 +1441,43 @@
             </div>
         </div>
     @endif
+
     @if($showConfirmModal)
         <div class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4 text-slate-900">
-            <button
-                type="button"
-                wire:click="cancelConfirmModal"
-                class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer"
-            >
-                &times;
-            </button>
-
-            <h3 class="text-lg font-bold {{ $confirmVariant === 'danger' ? 'text-rose-600' : 'text-slate-900' }}">
-                {{ $confirmTitle }}
-            </h3>
-
-            <p class="text-xs text-slate-600 leading-relaxed">
-                {{ $confirmMessage }}
-            </p>
-
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4 text-slate-900">
                 <button
                     type="button"
                     wire:click="cancelConfirmModal"
-                    class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                    class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer"
                 >
-                    Annuller
+                    ×
                 </button>
-                <button
-                    type="button"
-                    wire:click="executeConfirmModal"
-                    class="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition cursor-pointer {{ $confirmVariant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500' }}"
-                >
-                    {{ $confirmButtonText }}
-                </button>
+
+                <h3 class="text-lg font-bold {{ $confirmVariant === 'danger' ? 'text-rose-600' : 'text-slate-900' }}">
+                    {{ $confirmTitle }}
+                </h3>
+
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    {{ $confirmMessage }}
+                </p>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                        type="button"
+                        wire:click="cancelConfirmModal"
+                        class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                    >
+                        Annuller
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="executeConfirmModal"
+                        class="px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition cursor-pointer {{ $confirmVariant === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-500' }}"
+                    >
+                        {{ $confirmButtonText }}
+                    </button>
+                </div>
             </div>
         </div>
-    </div>
-@endif
+    @endif
 </div>
