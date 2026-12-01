@@ -733,199 +733,209 @@ class DataImporter extends Component
     {
         set_time_limit(120);
 
-        $relativeFile = ltrim((string) $this->brevFile, '/\\');
-        $filePath = storage_path($relativeFile);
+        $relativeFile = ltrim((string) ($this->brevFile ?? ''), '/\\');
+        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
 
         if ($relativeFile === '' || !file_exists($filePath)) {
-            $appFallback = storage_path('app/' . $relativeFile);
-            if ($relativeFile !== '' && file_exists($appFallback)) {
+            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
+            if ($appFallback !== '' && file_exists($appFallback)) {
                 $filePath = $appFallback;
             } else {
-                \Illuminate\Support\Facades\Log::warning('runBrevImport: Fil ikke fundet i storage/', [
+                $msg = "Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.";
+                \Illuminate\Support\Facades\Log::warning('runBrevImport: Fil ikke fundet', [
                     'brevFile' => $this->brevFile,
                     'checked'  => $filePath,
+                    'fallback' => $appFallback,
                 ]);
-                app(\App\Services\ToastService::class)->error("Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.");
+
+                if (property_exists($this, 'systemFlashType')) {
+                    $this->systemFlashType = 'error';
+                }
+                if (property_exists($this, 'systemFlashMessage')) {
+                    $this->systemFlashMessage = $msg;
+                }
+                session()->flash('error', $msg);
+                app(\App\Services\ToastService::class)->error($msg);
                 return;
             }
         }
 
         try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            DB::statement('SET NAMES utf8mb4;');
+            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            \Illuminate\Support\Facades\DB::statement('SET NAMES utf8mb4;');
 
-            // 1. Kør SQL-filen fra storage/
+            // 1. Kør SQL-filen fra storage/ (den sletter/opretter tabellen på gammel manér)
             $sql = file_get_contents($filePath);
-            DB::unprepared($sql);
+            \Illuminate\Support\Facades\DB::unprepared($sql);
 
             // Relation til brev_typer
-            if (!Schema::hasColumn('breve', 'brevtype_id')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'brevtype_id')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->unsignedBigInteger('brevtype_id')->nullable()->index();
                 });
             }
 
             // Nye margin-kolonner med korrekte navne og standardværdier
-            if (!Schema::hasColumn('breve', 'navn_top_margin')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'navn_top_margin')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('navn_top_margin', 8, 2)->default(5.45);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'dato_margin_top')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'dato_margin_top')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('dato_margin_top', 8, 2)->default(7.57);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'emne_top_margin')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'emne_top_margin')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('emne_top_margin', 8, 2)->default(8.91);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'sub_emne')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'sub_emne')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('sub_emne')->nullable();
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'sub_emne_top_margin')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'sub_emne_top_margin')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('sub_emne_top_margin', 8, 2)->default(0.05);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'body_margin_top')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'body_margin_top')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('body_margin_top', 8, 2)->default(2.00);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'linjeafstand')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'linjeafstand')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->float('linjeafstand')->default(1.5);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'beskyttet')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'beskyttet')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->tinyInteger('beskyttet')->default(0);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'navn_font_size')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'navn_font_size')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('navn_font_size', 5, 2)->default(9.5);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'emne_font_size')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'emne_font_size')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('emne_font_size', 5, 2)->default(10.5);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'body_font_size')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'body_font_size')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('body_font_size', 5, 2)->default(9.5);
                 });
             }
 
             // 2. Brevhoved-synlighed og redigerbare firmaoplysninger med standardværdier
-            if (!Schema::hasColumn('breve', 'visfirmabrevhoved')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'visfirmabrevhoved')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->boolean('visfirmabrevhoved')->default(false);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_navn')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_navn')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_navn')->default('DANSK KONSULENT GRUPPE A/S');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_adresse')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_adresse')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_adresse')->default('SCT. HANSGADE 9, 1 SAL, 4100 RINGSTED');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_telefon')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_telefon')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_telefon')->default('+45 22 22 68 94');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_mail')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_mail')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_mail')->default('DKG@DKG-APS.DK');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_web')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_web')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_web')->default('WWW.DKG-APS.DK');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_cvr')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_cvr')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('firma_cvr')->default('21 24 72 86');
                 });
             }
 
             // 3. "Heal" tabellen med timestamps, hvis de mangler
-            if (!Schema::hasColumn('breve', 'created_at')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'created_at')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->timestamp('created_at')->nullable();
                     $table->timestamp('updated_at')->nullable();
                 });
 
-                DB::table('breve')->whereNull('created_at')->update([
+                \Illuminate\Support\Facades\DB::table('breve')->whereNull('created_at')->update([
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
             }
 
-            if (!Schema::hasColumn('breve', 'font_family')) {
-                Schema::table('breve', function (Blueprint $table) {
-                    $table->string('font_family')->default("Century Schoolbook, Georgia, serif");
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'font_family')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->string('font_family')->default('Century Schoolbook, Georgia, serif');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'font_color')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'font_color')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->string('font_color', 20)->default('#000000');
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'brevhoved_top_margin')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'brevhoved_top_margin')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('brevhoved_top_margin', 8, 2)->default(1.50);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_font_size')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_font_size')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('firma_font_size', 5, 2)->default(8.5);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'firma_left_margin')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_left_margin')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->decimal('firma_left_margin', 8, 2)->default(11.80);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'margin_left')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'margin_left')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->integer('margin_left')->default(0);
                 });
             }
 
-            if (!Schema::hasColumn('breve', 'margin_right')) {
-                Schema::table('breve', function (Blueprint $table) {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'margin_right')) {
+                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
                     $table->integer('margin_right')->default(0);
                 });
             }
@@ -941,11 +951,11 @@ class DataImporter extends Component
 
             $tekstKolonner = array_values(array_filter(
                 ['tekst', 'emne', 'sub_emne'],
-                fn ($col) => Schema::hasColumn('breve', $col)
+                fn ($col) => \Illuminate\Support\Facades\Schema::hasColumn('breve', $col)
             ));
 
             if (!empty($tekstKolonner)) {
-                $alleBreve = DB::table('breve')->select(array_merge(['id'], $tekstKolonner))->get();
+                $alleBreve = \Illuminate\Support\Facades\DB::table('breve')->select(array_merge(['id'], $tekstKolonner))->get();
 
                 foreach ($alleBreve as $brevRow) {
                     $updates = [];
@@ -966,23 +976,39 @@ class DataImporter extends Component
                     }
 
                     if (!empty($updates)) {
-                        DB::table('breve')
+                        \Illuminate\Support\Facades\DB::table('breve')
                             ->where('id', $brevRow->id)
                             ->update($updates);
                     }
                 }
             }
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
-            app(\App\Services\ToastService::class)->success('🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!');
+            $successMsg = '🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!';
+            if (property_exists($this, 'systemFlashType')) {
+                $this->systemFlashType = 'success';
+            }
+            if (property_exists($this, 'systemFlashMessage')) {
+                $this->systemFlashMessage = $successMsg;
+            }
+            session()->flash('success', $successMsg);
+            app(\App\Services\ToastService::class)->success($successMsg);
         } catch (\Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             \Illuminate\Support\Facades\Log::error('runBrevImport fejlede: ' . $e->getMessage(), [
-                'file' => $filePath ?? $this->brevFile,
+                'file' => $filePath,
             ]);
 
-            app(\App\Services\ToastService::class)->error('Fejl ved import af breve: ' . $e->getMessage());
+            $errorMsg = 'Fejl ved import af breve: ' . $e->getMessage();
+            if (property_exists($this, 'systemFlashType')) {
+                $this->systemFlashType = 'error';
+            }
+            if (property_exists($this, 'systemFlashMessage')) {
+                $this->systemFlashMessage = $errorMsg;
+            }
+            session()->flash('error', $errorMsg);
+            app(\App\Services\ToastService::class)->error($errorMsg);
         }
     }
     
