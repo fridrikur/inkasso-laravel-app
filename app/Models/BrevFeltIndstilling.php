@@ -26,7 +26,7 @@ class BrevFeltIndstilling extends Model
      */
     public static function synkroniserFelter(): void
     {
-        $sagerFelter = (new Sager())->getFillable();
+        $sagerFelter = array_diff((new Sager())->getFillable(), ['email']);
         
         $debitorFelter = [];
         if (class_exists(Debitorer::class)) {
@@ -34,7 +34,6 @@ class BrevFeltIndstilling extends Model
             $debitorFelter = array_map(fn($f) => str_starts_with($f, 'debitor_') ? $f : 'debitor_' . $f, $debitorFelter);
         }
 
-        // 'aktiv' er fjernet fra system-listen herunder
         $systemFelter = [
             'today', 'firmanavn', 'debitor_navn', 'debitor_adresse', 
             'debitor_postnr', 'debitor_postnummer', 'debitor_by', 'debitor_email', 
@@ -48,11 +47,14 @@ class BrevFeltIndstilling extends Model
                 ['felt_navn' => $felt],
                 [
                     'visnings_navn' => ucfirst(str_replace('_', ' ', $felt)),
-                    // 'aktiv' er nu fjernet fra System-arrayet herunder, så den falder i "Sag"
                     'kategori' => str_starts_with($felt, 'debitor') ? 'Debitor' : (in_array($felt, ['today', 'firmanavn']) ? 'System' : 'Sag'),
-                    'aktiv' => true // Standard aktiv ved oprettelse
+                    'aktiv' => true,
                 ]
             );
         }
+
+        // Sørg for at debitor_email altid er aktiv og gammelt 'email'-felt er deaktiveret
+        self::where('felt_navn', 'debitor_email')->update(['aktiv' => true]);
+        self::where('felt_navn', 'email')->update(['aktiv' => false]);
     }
 }
