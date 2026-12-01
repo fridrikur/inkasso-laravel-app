@@ -845,6 +845,8 @@ class BrevManager extends Component
                 '{Statistik}' => '{restgaeld_dkg}',
                 '{statistik}' => '{restgaeld_dkg}',
                 '{restgaeld}'  => '{ialt}',
+                '{email}'     => '{debitor_email}',
+                '{Email}'     => '{debitor_email}',
             ];
 
             $oprettet = 0;

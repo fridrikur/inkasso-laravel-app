@@ -1062,6 +1062,8 @@ public function importBreveBackup()
             '{Statistik}' => '{restgaeld_dkg}',
             '{statistik}' => '{restgaeld_dkg}',
             '{restgaeld}'  => '{ialt}',
+            '{email}'     => '{debitor_email}',
+            '{Email}'     => '{debitor_email}',
         ];
 
         $existingColumns = Schema::getColumnListing('breve');
