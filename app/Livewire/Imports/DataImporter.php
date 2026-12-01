@@ -733,22 +733,28 @@ class DataImporter extends Component
     {
         set_time_limit(120);
 
-        // Tjek om filen findes i storage/app/ eller storage/
-        $filePath = storage_path('app/' . $this->brevFile);
-        if (!file_exists($filePath)) {
-            $filePath = storage_path($this->brevFile);
-        }
+        $relativeFile = ltrim((string) $this->brevFile, '/\\');
+        $filePath = storage_path($relativeFile);
 
-        if (!file_exists($filePath)) {
-            app(\App\Services\ToastService::class)->error("Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.");
-            return;
+        if ($relativeFile === '' || !file_exists($filePath)) {
+            $appFallback = storage_path('app/' . $relativeFile);
+            if ($relativeFile !== '' && file_exists($appFallback)) {
+                $filePath = $appFallback;
+            } else {
+                \Illuminate\Support\Facades\Log::warning('runBrevImport: Fil ikke fundet i storage/', [
+                    'brevFile' => $this->brevFile,
+                    'checked'  => $filePath,
+                ]);
+                app(\App\Services\ToastService::class)->error("Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.");
+                return;
+            }
         }
 
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             DB::statement('SET NAMES utf8mb4;');
 
-            // 1. Kør SQL-filen (den sletter/opretter tabellen på gammel manér)
+            // 1. Kør SQL-filen fra storage/
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
 
@@ -929,6 +935,8 @@ class DataImporter extends Component
                 '{Statistik}' => '{restgaeld_dkg}',
                 '{statistik}' => '{restgaeld_dkg}',
                 '{restgaeld}'  => '{ialt}',
+                '{email}'     => '{debitor_email}',
+                '{Email}'     => '{debitor_email}',
             ];
 
             $tekstKolonner = array_values(array_filter(
@@ -970,213 +978,216 @@ class DataImporter extends Component
             app(\App\Services\ToastService::class)->success('🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!');
         } catch (\Throwable $e) {
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            \Illuminate\Support\Facades\Log::error('runBrevImport fejlede: ' . $e->getMessage(), [
+                'file' => $filePath ?? $this->brevFile,
+            ]);
 
             app(\App\Services\ToastService::class)->error('Fejl ved import af breve: ' . $e->getMessage());
         }
     }
     
     public function exportBreve()
-{
-    if (!Schema::hasTable('breve')) {
-        session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
-        return;
-    }
-
-    $query = DB::table('breve');
-
-    if ($this->brevExportScope === 'protected') {
-        $query->where('beskyttet', 1);
-    }
-
-    $breveRows = $query->orderBy('id')->get();
-
-    if ($breveRows->isEmpty()) {
-        $msg = $this->brevExportScope === 'protected'
-            ? 'Der blev ikke fundet nogen beskyttede breve at eksportere.'
-            : 'Der blev ikke fundet nogen breve at eksportere.';
-        session()->flash('error', $msg);
-        return;
-    }
-
-    $hasBrevFilter = Schema::hasTable('brev_filter');
-    $filtersByBrevId = [];
-
-    if ($hasBrevFilter) {
-        $brevIds = $breveRows->pluck('id')->all();
-        $filtersByBrevId = DB::table('brev_filter')
-            ->whereIn('brev_id', $brevIds)
-            ->get()
-            ->groupBy('brev_id')
-            ->map(fn ($items) => $items->map(fn ($item) => (array) $item)->all())
-            ->all();
-    }
-
-    $payload = [
-        'exported_at' => now()->toIso8601String(),
-        'scope' => $this->brevExportScope,
-        'count' => $breveRows->count(),
-        'breve' => $breveRows->map(function ($row) use ($filtersByBrevId) {
-            $arr = (array) $row;
-            $arr['_filters'] = $filtersByBrevId[$row->id] ?? [];
-            return $arr;
-        })->all(),
-    ];
-
-    $suffix = $this->brevExportScope === 'protected' ? 'beskyttede-breve' : 'alle-breve';
-    $filename = $suffix . '-' . now()->format('Y-m-d-His') . '.json';
-
-    return response()->streamDownload(
-        function () use ($payload) {
-            echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-        },
-        $filename,
-        ['Content-Type' => 'application/json; charset=UTF-8']
-    );
-}
-
-public function importBreveBackup()
-{
-    $this->validate([
-        'brevBackupFile' => 'required|file|mimes:json,txt|max:10240',
-    ]);
-
-    if (!Schema::hasTable('breve')) {
-        session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
-        return;
-    }
-
-    try {
-        $raw = file_get_contents($this->brevBackupFile->getRealPath());
-        $decoded = json_decode($raw, true);
-
-        $breveList = is_array($decoded) && isset($decoded['breve']) && is_array($decoded['breve'])
-            ? $decoded['breve']
-            : (is_array($decoded) ? $decoded : null);
-
-        if (!$breveList) {
-            session()->flash('error', 'Ugyldig JSON-fil: Kunne ikke finde nogen breve i filen.');
+    {
+        if (!Schema::hasTable('breve')) {
+            session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
             return;
         }
 
-        $feltMapping = [
-            '{Statistik}' => '{restgaeld_dkg}',
-            '{statistik}' => '{restgaeld_dkg}',
-            '{restgaeld}'  => '{ialt}',
-            '{email}'     => '{debitor_email}',
-            '{Email}'     => '{debitor_email}',
+        $query = DB::table('breve');
+
+        if ($this->brevExportScope === 'protected') {
+            $query->where('beskyttet', 1);
+        }
+
+        $breveRows = $query->orderBy('id')->get();
+
+        if ($breveRows->isEmpty()) {
+            $msg = $this->brevExportScope === 'protected'
+                ? 'Der blev ikke fundet nogen beskyttede breve at eksportere.'
+                : 'Der blev ikke fundet nogen breve at eksportere.';
+            session()->flash('error', $msg);
+            return;
+        }
+
+        $hasBrevFilter = Schema::hasTable('brev_filter');
+        $filtersByBrevId = [];
+
+        if ($hasBrevFilter) {
+            $brevIds = $breveRows->pluck('id')->all();
+            $filtersByBrevId = DB::table('brev_filter')
+                ->whereIn('brev_id', $brevIds)
+                ->get()
+                ->groupBy('brev_id')
+                ->map(fn ($items) => $items->map(fn ($item) => (array) $item)->all())
+                ->all();
+        }
+
+        $payload = [
+            'exported_at' => now()->toIso8601String(),
+            'scope' => $this->brevExportScope,
+            'count' => $breveRows->count(),
+            'breve' => $breveRows->map(function ($row) use ($filtersByBrevId) {
+                $arr = (array) $row;
+                $arr['_filters'] = $filtersByBrevId[$row->id] ?? [];
+                return $arr;
+            })->all(),
         ];
 
-        $existingColumns = Schema::getColumnListing('breve');
-        $hasBrevFilter = Schema::hasTable('brev_filter');
-        $filterColumns = $hasBrevFilter ? Schema::getColumnListing('brev_filter') : [];
+        $suffix = $this->brevExportScope === 'protected' ? 'beskyttede-breve' : 'alle-breve';
+        $filename = $suffix . '-' . now()->format('Y-m-d-His') . '.json';
 
-        $imported = 0;
-        $updated = 0;
-        $skipped = 0;
+        return response()->streamDownload(
+            function () use ($payload) {
+                echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            },
+            $filename,
+            ['Content-Type' => 'application/json; charset=UTF-8']
+        );
+    }
 
-        DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+    public function importBreveBackup()
+    {
+        $this->validate([
+            'brevBackupFile' => 'required|file|mimes:json,txt|max:10240',
+        ]);
 
-        DB::transaction(function () use (
-            $breveList,
-            $existingColumns,
-            $hasBrevFilter,
-            $filterColumns,
-            $feltMapping,
-            &$imported,
-            &$updated,
-            &$skipped
-        ) {
-            foreach ($breveList as $item) {
-                if (!is_array($item)) {
-                    continue;
-                }
+        if (!Schema::hasTable('breve')) {
+            session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
+            return;
+        }
 
-                $filters = $item['_filters'] ?? [];
-                unset($item['_filters']);
+        try {
+            $raw = file_get_contents($this->brevBackupFile->getRealPath());
+            $decoded = json_decode($raw, true);
 
-                foreach (['tekst', 'emne', 'sub_emne'] as $textCol) {
-                    if (isset($item[$textCol]) && is_string($item[$textCol])) {
-                        $item[$textCol] = str_replace(
-                            array_keys($feltMapping),
-                            array_values($feltMapping),
-                            $item[$textCol]
-                        );
-                    }
-                }
+            $breveList = is_array($decoded) && isset($decoded['breve']) && is_array($decoded['breve'])
+                ? $decoded['breve']
+                : (is_array($decoded) ? $decoded : null);
 
-                $filteredData = array_intersect_key($item, array_flip($existingColumns));
-                $filteredData['updated_at'] = now();
+            if (!$breveList) {
+                session()->flash('error', 'Ugyldig JSON-fil: Kunne ikke finde nogen breve i filen.');
+                return;
+            }
 
-                $targetBrevId = null;
-                $existing = null;
+            $feltMapping = [
+                '{Statistik}' => '{restgaeld_dkg}',
+                '{statistik}' => '{restgaeld_dkg}',
+                '{restgaeld}'  => '{ialt}',
+                '{email}'     => '{debitor_email}',
+                '{Email}'     => '{debitor_email}',
+            ];
 
-                if (!empty($filteredData['id'])) {
-                    $existing = DB::table('breve')->where('id', $filteredData['id'])->first();
-                }
+            $existingColumns = Schema::getColumnListing('breve');
+            $hasBrevFilter = Schema::hasTable('brev_filter');
+            $filterColumns = $hasBrevFilter ? Schema::getColumnListing('brev_filter') : [];
 
-                if (!$existing && !empty($filteredData['titel'])) {
-                    $existing = DB::table('breve')->where('titel', $filteredData['titel'])->first();
-                }
+            $imported = 0;
+            $updated = 0;
+            $skipped = 0;
 
-                if ($existing) {
-                    if ($this->overwriteExistingBreveOnImport) {
-                        $updateData = $filteredData;
-                        unset($updateData['id']);
-                        DB::table('breve')->where('id', $existing->id)->update($updateData);
-                        $targetBrevId = $existing->id;
-                        $updated++;
-                    } else {
-                        $skipped++;
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+
+            DB::transaction(function () use (
+                $breveList,
+                $existingColumns,
+                $hasBrevFilter,
+                $filterColumns,
+                $feltMapping,
+                &$imported,
+                &$updated,
+                &$skipped
+            ) {
+                foreach ($breveList as $item) {
+                    if (!is_array($item)) {
                         continue;
                     }
-                } else {
-                    if (!isset($filteredData['created_at'])) {
-                        $filteredData['created_at'] = now();
-                    }
-                    $targetBrevId = DB::table('breve')->insertGetId($filteredData);
-                    $imported++;
-                }
 
-                if ($hasBrevFilter && $targetBrevId && !empty($filters) && is_array($filters)) {
-                    foreach ($filters as $filterRow) {
-                        if (!is_array($filterRow)) {
+                    $filters = $item['_filters'] ?? [];
+                    unset($item['_filters']);
+
+                    foreach (['tekst', 'emne', 'sub_emne'] as $textCol) {
+                        if (isset($item[$textCol]) && is_string($item[$textCol])) {
+                            $item[$textCol] = str_replace(
+                                array_keys($feltMapping),
+                                array_values($feltMapping),
+                                $item[$textCol]
+                            );
+                        }
+                    }
+
+                    $filteredData = array_intersect_key($item, array_flip($existingColumns));
+                    $filteredData['updated_at'] = now();
+
+                    $targetBrevId = null;
+                    $existing = null;
+
+                    if (!empty($filteredData['id'])) {
+                        $existing = DB::table('breve')->where('id', $filteredData['id'])->first();
+                    }
+
+                    if (!$existing && !empty($filteredData['titel'])) {
+                        $existing = DB::table('breve')->where('titel', $filteredData['titel'])->first();
+                    }
+
+                    if ($existing) {
+                        if ($this->overwriteExistingBreveOnImport) {
+                            $updateData = $filteredData;
+                            unset($updateData['id']);
+                            DB::table('breve')->where('id', $existing->id)->update($updateData);
+                            $targetBrevId = $existing->id;
+                            $updated++;
+                        } else {
+                            $skipped++;
                             continue;
                         }
-                        $cleanFilter = array_intersect_key($filterRow, array_flip($filterColumns));
-                        unset($cleanFilter['id']);
-                        $cleanFilter['brev_id'] = $targetBrevId;
-                        $cleanFilter['updated_at'] = now();
+                    } else {
+                        if (!isset($filteredData['created_at'])) {
+                            $filteredData['created_at'] = now();
+                        }
+                        $targetBrevId = DB::table('breve')->insertGetId($filteredData);
+                        $imported++;
+                    }
 
-                        if (isset($cleanFilter['felt_navn'])) {
-                            $existsFilter = DB::table('brev_filter')
-                                ->where('brev_id', $targetBrevId)
-                                ->where('felt_navn', $cleanFilter['felt_navn'])
-                                ->first();
+                    if ($hasBrevFilter && $targetBrevId && !empty($filters) && is_array($filters)) {
+                        foreach ($filters as $filterRow) {
+                            if (!is_array($filterRow)) {
+                                continue;
+                            }
+                            $cleanFilter = array_intersect_key($filterRow, array_flip($filterColumns));
+                            unset($cleanFilter['id']);
+                            $cleanFilter['brev_id'] = $targetBrevId;
+                            $cleanFilter['updated_at'] = now();
 
-                            if ($existsFilter) {
-                                DB::table('brev_filter')->where('id', $existsFilter->id)->update($cleanFilter);
-                            } else {
-                                $cleanFilter['created_at'] = now();
-                                DB::table('brev_filter')->insert($cleanFilter);
+                            if (isset($cleanFilter['felt_navn'])) {
+                                $existsFilter = DB::table('brev_filter')
+                                    ->where('brev_id', $targetBrevId)
+                                    ->where('felt_navn', $cleanFilter['felt_navn'])
+                                    ->first();
+
+                                if ($existsFilter) {
+                                    DB::table('brev_filter')->where('id', $existsFilter->id)->update($cleanFilter);
+                                } else {
+                                    $cleanFilter['created_at'] = now();
+                                    DB::table('brev_filter')->insert($cleanFilter);
+                                }
                             }
                         }
                     }
                 }
-            }
-        });
+            });
 
-        DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
-        $this->brevBackupFile = null;
-        session()->flash(
-            'success',
-            "🎉 Brev-backup indlæst: {$imported} nye oprettet, {$updated} opdateret, {$skipped} sprunget over."
-        );
-    } catch (\Throwable $e) {
-        DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-        session()->flash('error', 'Fejl ved import af brev-backup: ' . $e->getMessage());
+            $this->brevBackupFile = null;
+            session()->flash(
+                'success',
+                "🎉 Brev-backup indlæst: {$imported} nye oprettet, {$updated} opdateret, {$skipped} sprunget over."
+            );
+        } catch (\Throwable $e) {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            session()->flash('error', 'Fejl ved import af brev-backup: ' . $e->getMessage());
+        }
     }
-}
     public function render()
     {
         return view('imports.data-importer', [
