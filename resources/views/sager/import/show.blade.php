@@ -196,9 +196,9 @@
                                             @click="openPreview({{ json_encode([
                                                 'id' => $sag->id,
                                                 'sagsnr' => $sag->sagsnr,
-                                                'hovedstol' => number_format($sag->hovedstol ?? 0, 2, ',', '.'),
-                                                'restance' => number_format($sag->restgaeld_dkg ?? 0, 2, ',', '.'),
-                                                'ydelse' => number_format($sag->n_mdlydelse ?? 0, 2, ',', '.'),
+                                                'hovedstol' => $sag->formatBelob($sag->hovedstol),
+                                                'restance' => $sag->formatBelob($sag->restgaeld_dkg),
+                                                'ydelse' => $sag->formatBelob($sag->n_mdlydelse),
                                                 'stelnr' => $sag->stelnr ?? '-',
                                                 'fakturanr' => $sag->fakturanr ?? '-',
                                                 'created_at' => $sag->created_at?->format('d/m-Y H:i') ?? '-',
@@ -299,67 +299,69 @@
                 </div>
 
                 {{-- MODAL INDHOLD --}}
-                <div class="px-6 space-y-6 text-xs" x-if="activeSag">
-                    
-                    {{-- ØKONOMI NØGLETAL --}}
-                    <div class="grid grid-cols-3 gap-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 text-center">
-                        <div>
-                            <div class="text-[10px] font-bold text-indigo-900/60 uppercase">Hovedstol</div>
-                            <div class="text-sm font-bold text-indigo-950 font-mono mt-0.5" x-text="(activeSag?.hovedstol || '0,00') + ' kr.'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] font-bold text-rose-800/60 uppercase">Restance</div>
-                            <div class="text-sm font-bold text-rose-700 font-mono mt-0.5" x-text="(activeSag?.restance || '0,00') + ' kr.'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] font-bold text-slate-600 uppercase">Ydelse</div>
-                            <div class="text-sm font-bold text-slate-800 font-mono mt-0.5" x-text="(activeSag?.ydelse || '0,00') + ' kr.'"></div>
-                        </div>
-                    </div>
-
-                    {{-- SAGSDATA --}}
-                    <div class="space-y-2">
-                        <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Sagsdetaljer</h4>
-                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3 font-mono text-[11px]">
+                <template x-if="activeSag">
+                    <div class="px-6 space-y-6 text-xs">
+                        
+                        {{-- ØKONOMI NØGLETAL --}}
+                        <div class="grid grid-cols-3 gap-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 text-center">
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-sans">Stelnummer (VIN)</span>
-                                <span class="font-bold text-slate-800" x-text="activeSag?.stelnr"></span>
+                                <div class="text-[10px] font-bold text-indigo-900/60 uppercase">Hovedstol</div>
+                                <div class="text-sm font-bold text-indigo-950 font-mono mt-0.5" x-text="(activeSag?.hovedstol || '0,00') + ' kr.'"></div>
                             </div>
                             <div>
-                                <span class="text-slate-400 block text-[10px] uppercase font-sans">Fakturanummer</span>
-                                <span class="font-bold text-slate-800" x-text="activeSag?.fakturanr"></span>
+                                <div class="text-[10px] font-bold text-rose-800/60 uppercase">Restance</div>
+                                <div class="text-sm font-bold text-rose-700 font-mono mt-0.5" x-text="(activeSag?.restance || '0,00') + ' kr.'"></div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] font-bold text-slate-600 uppercase">Ydelse</div>
+                                <div class="text-sm font-bold text-slate-800 font-mono mt-0.5" x-text="(activeSag?.ydelse || '0,00') + ' kr.'"></div>
                             </div>
                         </div>
-                    </div>
 
-                    {{-- DEBITORER --}}
-                    <div class="space-y-2">
-                        <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Tilknyttede Debitorer</h4>
-                        <template x-for="deb in activeSag?.debitorer || []">
-                            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
-                                <div class="flex justify-between items-center">
-                                    <div class="font-bold text-slate-900 text-xs flex items-center gap-2">
-                                        <span>👤</span>
-                                        <span x-text="deb.navn || 'Uden navn'"></span>
-                                    </div>
-                                    <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 font-bold text-[10px] rounded-md font-mono" x-text="deb.pnr ? 'CPR: ' + deb.pnr : 'Ingen CPR'"></span>
+                        {{-- SAGSDATA --}}
+                        <div class="space-y-2">
+                            <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Sagsdetaljer</h4>
+                            <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3 font-mono text-[11px]">
+                                <div>
+                                    <span class="text-slate-400 block text-[10px] uppercase font-sans">Stelnummer (VIN)</span>
+                                    <span class="font-bold text-slate-800" x-text="activeSag?.stelnr"></span>
                                 </div>
-
-                                <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600 border-t border-slate-200/60 pt-2">
-                                    <div>
-                                        <span class="text-slate-400">Adresse:</span>
-                                        <span class="font-medium" x-text="(deb.adresse || '-') + (deb.postnr ? ', ' + deb.postnr : '')"></span>
-                                    </div>
-                                    <div>
-                                        <span class="text-slate-400">Kontakt:</span>
-                                        <span class="font-medium" x-text="deb.tlf || deb.email || '-'"></span>
-                                    </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[10px] uppercase font-sans">Fakturanummer</span>
+                                    <span class="font-bold text-slate-800" x-text="activeSag?.fakturanr"></span>
                                 </div>
                             </div>
-                        </template>
-                    </div>
+                        </div>
 
-                </div>
+                        {{-- DEBITORER --}}
+                        <div class="space-y-2">
+                            <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Tilknyttede Debitorer</h4>
+                            <template x-for="deb in activeSag?.debitorer || []" :key="deb.pnr || deb.navn">
+                                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 space-y-2">
+                                    <div class="flex justify-between items-center">
+                                        <div class="font-bold text-slate-900 text-xs flex items-center gap-2">
+                                            <span>👤</span>
+                                            <span x-text="deb.navn || 'Uden navn'"></span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-indigo-100 text-indigo-700 font-bold text-[10px] rounded-md font-mono" x-text="deb.pnr ? 'CPR: ' + deb.pnr : 'Ingen CPR'"></span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600 border-t border-slate-200/60 pt-2">
+                                        <div>
+                                            <span class="text-slate-400">Adresse:</span>
+                                            <span class="font-medium" x-text="(deb.adresse || '-') + (deb.postnr ? ', ' + deb.postnr : '')"></span>
+                                        </div>
+                                        <div>
+                                            <span class="text-slate-400">Kontakt:</span>
+                                            <span class="font-medium" x-text="deb.tlf || deb.email || '-'"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                    </div>
+                </template>
 
                 {{-- MODAL FOOTER --}}
                 <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-between">

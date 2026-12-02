@@ -411,6 +411,23 @@ class Sager extends Model
         return $query;
     }
 
+    public function getHovedstolAttribute($value)
+    {
+        if (empty($value)) {
+            return 0.0;
+        }
+
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+
+        // Rens dansk format (fjern tusindtals-punktum og skift komma til punktum)
+        $clean = str_replace('.', '', $value);
+        $clean = str_replace(',', '.', $clean);
+
+        return (float) $clean;
+    }
+
     public function getStatusAttribute()
     {
         return $this->status()->first();
@@ -453,6 +470,16 @@ class Sager extends Model
         }
 
         return is_numeric($clean) ? (float) $clean : 0.0;
+    }
+
+    public function getRestgaeldDkgAttribute($value): float
+    {
+        return $this->parseCurrencyValue($value);
+    }
+
+    public function getNMdlydelseAttribute($value): float
+    {
+        return $this->parseCurrencyValue($value);
     }
 
     public function formatBelob(mixed $value): string
