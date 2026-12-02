@@ -1668,4 +1668,14 @@ class SagEditor extends Component
             'type'    => 'success'
         ]);
     }
+
+    public function parseNumber(mixed $value): float
+    {
+        return app(BelobService::class)->parse($value);
+    }
+
+    public function formatNumber(mixed $value, int $decimals = 2): string
+    {
+        return app(BelobService::class)->format($value, $decimals);
+    }
 }
