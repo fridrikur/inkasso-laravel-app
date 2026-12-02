@@ -29,6 +29,11 @@ class ImportExecuteController extends Controller
      */
     public function previewMapping(Kreditorer $kreditor, Request $request)
     {
+        if (! $kreditor->allowsCaseImport()) {
+            return redirect()->back()
+                ->with('error', "Sagsimport er ikke tilladt for {$kreditor->navn}.");
+        }
+
         $filePath = $this->resolveUploadedFilePath($request);
 
         if (! $filePath || ! Storage::exists($filePath)) {
@@ -67,6 +72,10 @@ class ImportExecuteController extends Controller
      */
     public function run(Kreditorer $kreditor, Request $request)
     {
+        if (! $kreditor->allowsCaseImport()) {
+            return redirect()->back()
+                ->with('error', "Sagsimport er ikke tilladt for {$kreditor->navn}.");
+        }
         $filePath = $request->input('file_path');
         $duplicateAction = $request->input('duplicate_action', 'keep'); // keep, replace, skip
         $userMapping = $request->input('mapping', []); // [col_index => field_name]

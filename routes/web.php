@@ -116,6 +116,7 @@ use App\Livewire\Imports\DataImporter;
 use App\Livewire\Admin\SystemSecuritySetup;
 use App\Livewire\Admin\OnboardingWizard; 
 use App\Livewire\Admin\Breve\BrevFeltManager;
+use App\Livewire\Sager\SelectKreditorForImport;
 
 Route::get('/internal/force-logout', function (Illuminate\Http\Request $request) {
     $roleTarget = session('active_role_target', 'Medarbejder');
@@ -306,12 +307,11 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::get('/sager/search', SagSearch::class)->name('sager.search');
         Route::get('/admin/sager/import-log', ImportLogIndex::class)->name('sager.import.log');
         
-        // ... (Resten af dine admin ruter fortsætter herufrit)        
         Route::post('/sager/import/{kreditor}/mapping', [ImportExecuteController::class, 'previewMapping'])
             ->name('sager.import.mapping');
 
-        Route::get('/sager/import/{kreditor?}', [ImportExecuteController::class, 'index'])
-            ->name('sager.import');
+        Route::get('/sager/import', SelectKreditorForImport::class)
+        ->name('sager.import');
 
         Route::post('/sager/import/{kreditor?}/run', [ImportExecuteController::class, 'run'])
             ->name('sager.import.run');
