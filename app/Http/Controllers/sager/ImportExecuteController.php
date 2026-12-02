@@ -26,7 +26,10 @@ class ImportExecuteController extends Controller
         $filePath = $request->input('file_path');
 
         if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('temp-imports');
+            $uploaded = $request->file('file');
+            $filename = Str::slug(pathinfo($uploaded->getClientOriginalName(), PATHINFO_FILENAME))
+                . '-' . time() . '.' . $uploaded->getClientOriginalExtension();
+            $filePath = $uploaded->storeAs('temp-imports', $filename);
         }
 
         if (!$filePath || !Storage::exists($filePath)) {
@@ -36,7 +39,7 @@ class ImportExecuteController extends Controller
 
         $duplicateAction = $request->input('duplicate_action', 'keep');
         $fullPath = Storage::path($filePath);
-        
+
         $headers = $this->extractHeaders($fullPath);
         $dataRows = $this->extractDataRows($fullPath);
         $totalRows = count($dataRows);
@@ -123,7 +126,7 @@ class ImportExecuteController extends Controller
                 $extraCsvData = [];
 
                 foreach ($row as $colIndex => $cellValue) {
-                    $cellValueTrimmed = trim((string)$cellValue);
+                    $cellValueTrimmed = trim((string) $cellValue);
                     $fieldName = $userMapping[$colIndex] ?? null;
 
                     if (!empty($fieldName)) {
@@ -139,7 +142,7 @@ class ImportExecuteController extends Controller
 
                 $sagsnr = $mappedData['sagsnr'] ?? null;
                 if ($sagsnr) {
-                    $sagsnr = preg_replace('/\.0+$/', '', (string)$sagsnr);
+                    $sagsnr = preg_replace('/\.0+$/', '', (string) $sagsnr);
                     $mappedData['sagsnr'] = $sagsnr;
                 }
 
@@ -152,7 +155,7 @@ class ImportExecuteController extends Controller
                     continue;
                 }
 
-                // 🟢 Sammenflet Aktiv (Bil Mærke) og Reg.nr hvis begge er angivet
+                // Sammenflet Aktiv (Bil Mærke) og Reg.nr hvis begge er angivet
                 if (!empty($mappedData['reg_nr'])) {
                     $bilMaerke = $mappedData['aktiv'] ?? '';
                     $regNr = $mappedData['reg_nr'];
@@ -215,12 +218,12 @@ class ImportExecuteController extends Controller
                 $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
                 $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
 
-                // 🟢 Håndter KTR (Kontrakttype) via pivot sager_ktr
+                // Håndter KTR (Kontrakttype) via pivot sager_ktr
                 if (!empty($mappedData['ktr'])) {
                     $this->handleKtrImport($sag, $mappedData['ktr']);
                 }
 
-                // 🟢 Opret den præsentable import-boble i Klientinformation
+                // Opret den præsentable import-boble i Klientinformation
                 $this->createKlientinfoImportBubble($sag, $extraCsvData);
             }
 
@@ -237,11 +240,9 @@ class ImportExecuteController extends Controller
 
             DB::commit();
 
-            Storage::delete($filePath);
-
+            // Filen bevares i temp-imports, så "Forsøg import igen" stadig kan tilgå den
             $session->refresh();
             $session->load('kreditor');
-
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Import execute error: " . $e->getMessage());
@@ -265,7 +266,7 @@ class ImportExecuteController extends Controller
     }
 
     /**
-     * 🟢 OPBYGGER OG INDSÆTTER EN PRÆSENTABEL IMPORT-BOBLE I KLIENTINFORMATION
+     * OPBYGGER OG INDSÆTTER EN PRÆSENTABEL IMPORT-BOBLE I KLIENTINFORMATION
      */
     private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): void
     {
@@ -282,12 +283,10 @@ class ImportExecuteController extends Controller
         }
 
         try {
-            // Opret eller hent Klientinformation-dialogen
             $dialog = $sag->dialogs()->firstOrCreate([
                 'type' => 'klientinformation',
             ]);
 
-            // Indsæt beskeden i dialogstrømmen med den aktuelle brugers ID
             $dialog->messages()->create([
                 'sender_id' => auth()->id() ?? 1,
                 'tekst'     => trim($bubbleText),
@@ -312,7 +311,7 @@ class ImportExecuteController extends Controller
             }
 
             if ($cpr) {
-                $cpr = preg_replace('/\.0+$/', '', trim((string)$cpr));
+                $cpr = preg_replace('/\.0+$/', '', trim((string) $cpr));
                 if (strlen($cpr) === 9) {
                     $cpr = '0' . $cpr;
                 }
@@ -322,11 +321,11 @@ class ImportExecuteController extends Controller
                 'pnr'     => $cpr,
                 'navn'    => $navn,
                 'adresse' => $mappedData["{$prefix}_adresse"] ?? null,
-                'postnr'  => !empty($mappedData["{$prefix}_postnr"]) ? preg_replace('/\.0+$/', '', trim((string)$mappedData["{$prefix}_postnr"])) : null,
+                'postnr'  => !empty($mappedData["{$prefix}_postnr"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_postnr"])) : null,
                 'email'   => $mappedData["{$prefix}_email"] ?? null,
-                'tlf'     => !empty($mappedData["{$prefix}_tlf"]) ? preg_replace('/\.0+$/', '', trim((string)$mappedData["{$prefix}_tlf"])) : null,
-                'mobil'   => !empty($mappedData["{$prefix}_mobil"]) ? preg_replace('/\.0+$/', '', trim((string)$mappedData["{$prefix}_mobil"])) : null,
-            ], fn($val) => $val !== null && $val !== '');
+                'tlf'     => !empty($mappedData["{$prefix}_tlf"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_tlf"])) : null,
+                'mobil'   => !empty($mappedData["{$prefix}_mobil"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_mobil"])) : null,
+            ], fn ($val) => $val !== null && $val !== '');
 
             if (empty($debitorData) || !class_exists(Debitorer::class)) {
                 return;
@@ -369,13 +368,13 @@ class ImportExecuteController extends Controller
             $worksheet = $spreadsheet->getActiveSheet();
             $allRows = $worksheet->toArray(null, true, true, false);
             return !empty($allRows) ? array_shift($allRows) : [];
-        } else {
-            $delimiter = $this->detectDelimiter($fullPath);
-            $file = fopen($fullPath, 'r');
-            $data = fgetcsv($file, 2048, $delimiter);
-            fclose($file);
-            return $data ?: [];
         }
+
+        $delimiter = $this->detectDelimiter($fullPath);
+        $file = fopen($fullPath, 'r');
+        $data = fgetcsv($file, 2048, $delimiter);
+        fclose($file);
+        return $data ?: [];
     }
 
     private function extractDataRows(string $fullPath): array
@@ -388,21 +387,21 @@ class ImportExecuteController extends Controller
             $spreadsheet = IOFactory::load($fullPath);
             $worksheet = $spreadsheet->getActiveSheet();
             $allRows = $worksheet->toArray(null, true, true, false);
-            array_shift($allRows); // Fjern overskrifter
-            return array_filter($allRows, fn($row) => !empty(array_filter($row, fn($cell) => $cell !== null && trim((string)$cell) !== '')));
-        } else {
-            $delimiter = $this->detectDelimiter($fullPath);
-            $file = fopen($fullPath, 'r');
-            fgetcsv($file, 2048, $delimiter); // Fjern overskrifter
-            $rows = [];
-            while (($data = fgetcsv($file, 2048, $delimiter)) !== false) {
-                if (!empty(array_filter($data, fn($cell) => trim((string)$cell) !== ''))) {
-                    $rows[] = $data;
-                }
-            }
-            fclose($file);
-            return $rows;
+            array_shift($allRows);
+            return array_filter($allRows, fn ($row) => !empty(array_filter($row, fn ($cell) => $cell !== null && trim((string) $cell) !== '')));
         }
+
+        $delimiter = $this->detectDelimiter($fullPath);
+        $file = fopen($fullPath, 'r');
+        fgetcsv($file, 2048, $delimiter);
+        $rows = [];
+        while (($data = fgetcsv($file, 2048, $delimiter)) !== false) {
+            if (!empty(array_filter($data, fn ($cell) => trim((string) $cell) !== ''))) {
+                $rows[] = $data;
+            }
+        }
+        fclose($file);
+        return $rows;
     }
 
     private function detectDelimiter(string $filePath): string
@@ -443,7 +442,7 @@ class ImportExecuteController extends Controller
         ];
 
         foreach ($headers as $index => $header) {
-            $normalized = mb_strtolower(trim((string)$header));
+            $normalized = mb_strtolower(trim((string) $header));
             foreach ($knownAliases as $dbField => $aliases) {
                 if (in_array($normalized, $aliases) && !isset($mapping[$dbField])) {
                     $mapping[$dbField] = $index;
@@ -456,10 +455,43 @@ class ImportExecuteController extends Controller
     private function formatNumericFields(array &$data): void
     {
         foreach (['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'] as $field) {
-            if (isset($data[$field]) && is_string($data[$field])) {
-                $val = str_replace('.', '', $data[$field]);
+            if (!isset($data[$field])) {
+                continue;
+            }
+
+            if (is_int($data[$field]) || is_float($data[$field])) {
+                $data[$field] = (float) $data[$field];
+                continue;
+            }
+
+            if (!is_string($data[$field])) {
+                $data[$field] = null;
+                continue;
+            }
+
+            $clean = trim($data[$field]);
+            if ($clean === '') {
+                $data[$field] = null;
+                continue;
+            }
+
+            if (str_contains($clean, ',')) {
+                $val = str_replace('.', '', $clean);
                 $val = str_replace(',', '.', $val);
                 $data[$field] = is_numeric($val) ? (float) $val : null;
+            } elseif (substr_count($clean, '.') > 1) {
+                $val = str_replace('.', '', $clean);
+                $data[$field] = is_numeric($val) ? (float) $val : null;
+            } elseif (str_contains($clean, '.')) {
+                [$intPart, $decPart] = explode('.', $clean, 2);
+                if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
+                    $combined = $intPart . $decPart;
+                    $data[$field] = is_numeric($combined) ? (float) $combined : null;
+                } else {
+                    $data[$field] = is_numeric($clean) ? (float) $clean : null;
+                }
+            } else {
+                $data[$field] = is_numeric($clean) ? (float) $clean : null;
             }
         }
     }
@@ -499,7 +531,6 @@ class ImportExecuteController extends Controller
 
             return redirect()->route('sager.import.log')
                 ->with('success', "Import session #{$session->id} blev rullet tilbage, og de tilknyttede sager er blevet slettet.");
-
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Rollback error for session #{$session->id}: " . $e->getMessage());
@@ -511,7 +542,11 @@ class ImportExecuteController extends Controller
 
     public function retrySession(ImportSession $session)
     {
-        if (!Storage::exists($session->file_path)) {
+        if (!$session->file_path || !Storage::exists($session->file_path)) {
+            Log::warning("Retry session #{$session->id}: fil ikke fundet", [
+                'file_path' => $session->file_path,
+            ]);
+
             return redirect()->route('sager.import.session', $session)
                 ->with('error', 'Den oprindelige importfil findes desværre ikke længere på serveren.');
         }
@@ -567,7 +602,6 @@ class ImportExecuteController extends Controller
 
     /**
      * Finder eller opretter KTR (Kontrakttype) og tilknytter via pivot-tabellen sager_ktr.
-     * Håndterer fleksibel søgning (f.eks. "privatleasing" -> "privat leasing").
      */
     private function handleKtrImport(Sager $sag, ?string $ktrValue): void
     {
@@ -576,17 +610,13 @@ class ImportExecuteController extends Controller
         }
 
         $rawKtrValue = trim($ktrValue);
-        
-        // Normaliseret streng uden mellemrum, bindestreger og i lowercase (f.eks. "privatleasing")
         $normalizedInput = mb_strtolower(preg_replace('/[\s\-]+/', '', $rawKtrValue));
 
         try {
-            // 1. Eksakt søgning på tekst eller forkortelse
             $ktr = \App\Models\KTR::where('tekst', $rawKtrValue)
                 ->orWhere('forkortelse', $rawKtrValue)
                 ->first();
 
-            // 2. Hvis ikke fundet, søg fleksibelt i databasen ved at fjerne mellemrum og bindestreger
             if (!$ktr) {
                 $allKtr = \App\Models\KTR::all();
 
@@ -598,14 +628,12 @@ class ImportExecuteController extends Controller
                 });
             }
 
-            // 3. Hvis den stadig ikke findes i databasen, oprettes den med den oprindelige tekst fra CSV
             if (!$ktr) {
                 $ktr = \App\Models\KTR::create([
                     'tekst' => $rawKtrValue,
                 ]);
             }
 
-            // 4. Tilknyt til sagen via pivot-relationen ktr()
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
             }

@@ -73,6 +73,21 @@
             </div>
         </div>
 
+        {{-- FLASH-BESKEDER (ERROR / SUCCESS) --}}
+        @if (session()->has('error'))
+            <div class="p-4 bg-rose-50 border border-rose-300 text-rose-900 rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
+                <span class="text-base">⚠️</span>
+                <div class="flex-1">{{ session('error') }}</div>
+            </div>
+        @endif
+
+        @if (session()->has('success'))
+            <div class="p-4 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
+                <span class="text-base">🎉</span>
+                <div class="flex-1">{{ session('success') }}</div>
+            </div>
+        @endif
+        
         {{-- STATS / NØGLETAL --}}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             
