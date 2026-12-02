@@ -1214,6 +1214,85 @@ class DataImporter extends Component
             session()->flash('error', 'Fejl ved import af brev-backup: ' . $e->getMessage());
         }
     }
+    
+    public function runKreditorerImport()
+    {
+        set_time_limit(120);
+
+        $relativeFile = ltrim((string) ($this->kreditorFile ?? ''), '/\\');
+        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
+
+        if ($relativeFile === '' || ! file_exists($filePath)) {
+            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
+            if ($appFallback !== '' && file_exists($appFallback)) {
+                $filePath = $appFallback;
+            } else {
+                $msg = "Kunne ikke finde filen '{$this->kreditorFile}' i storage-mappen.";
+                \Illuminate\Support\Facades\Log::warning('runKreditorerImport: Fil ikke fundet', [
+                    'kreditorFile' => $this->kreditorFile,
+                    'checked'      => $filePath,
+                    'fallback'     => $appFallback,
+                ]);
+
+                $this->systemFlashType = 'error';
+                $this->systemFlashMessage = $msg;
+                session()->flash('error', $msg);
+                app(\App\Services\ToastService::class)->error($msg);
+
+                return;
+            }
+        }
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            DB::statement('SET NAMES utf8mb4;');
+
+            $sql = file_get_contents($filePath);
+            DB::unprepared($sql);
+
+            if (Schema::hasTable('kreditors')) {
+                if (! Schema::hasColumn('kreditors', 'created_at')) {
+                    Schema::table('kreditors', function (Blueprint $table) {
+                        $table->timestamp('created_at')->nullable();
+                        $table->timestamp('updated_at')->nullable();
+                    });
+
+                    DB::table('kreditors')->whereNull('created_at')->update([
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                if (! Schema::hasColumn('kreditors', 'import_enabled')) {
+                    Schema::table('kreditors', function (Blueprint $table) {
+                        $table->boolean('import_enabled')->default(false);
+                    });
+                }
+            }
+
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+
+            $count = Schema::hasTable('kreditors') ? DB::table('kreditors')->count() : 0;
+            $successMsg = "🎉 Kreditorer importeret fra {$this->kreditorFile} ({$count} kreditorer i tabellen).";
+
+            $this->systemFlashType = 'success';
+            $this->systemFlashMessage = $successMsg;
+            session()->flash('success', $successMsg);
+            app(\App\Services\ToastService::class)->success($successMsg);
+        } catch (Throwable $e) {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            \Illuminate\Support\Facades\Log::error('runKreditorerImport fejlede: ' . $e->getMessage(), [
+                'file' => $filePath,
+            ]);
+
+            $errorMsg = 'Fejl ved import af kreditorer: ' . $e->getMessage();
+            $this->systemFlashType = 'error';
+            $this->systemFlashMessage = $errorMsg;
+            session()->flash('error', $errorMsg);
+            app(\App\Services\ToastService::class)->error($errorMsg);
+        }
+    }
+    
     public function render()
     {
         return view('imports.data-importer', [
