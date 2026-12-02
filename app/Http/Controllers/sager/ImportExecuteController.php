@@ -342,18 +342,7 @@ class ImportExecuteController extends Controller
 
         $sagData = array_intersect_key($mappedData, array_flip($sagFields));
         $this->formatNumericFields($sagData);
-    dd([
-        'raw_cell'      => $mappedData['hovedstol'] ?? null,
-        'after_service' => $sagData['hovedstol'] ?? null,
-    ]);
-
-        Log::info('Import hovedstol debug', [
-            'sagsnr'        => $sagsnr,
-            'raw_hovedstol' => $mappedData['hovedstol'] ?? null,
-            'sagData_hovedstol' => $sagData['hovedstol'] ?? null,
-            'raw_ydelse'    => $mappedData['n_mdlydelse'] ?? null,
-            'sagData_ydelse'=> $sagData['n_mdlydelse'] ?? null,
-        ]);
+    
         $sagData['modtaget'] = $sagData['modtaget'] ?? now();
 
         $existingSag = Sager::where('sagsnr', $sagsnr)->first();
