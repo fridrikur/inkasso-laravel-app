@@ -1247,20 +1247,19 @@ class DataImporter extends Component
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             DB::statement('SET NAMES utf8mb4;');
 
+            // Undgå 1050 Table 'kreditor' already exists ved genkørsel af phpMyAdmin-dump
+            DB::statement('DROP TABLE IF EXISTS `kreditor`;');
+
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
 
-            if (Schema::hasTable('kreditors')) {
+            // Synkronisér data fra gammel 'kreditor'-tabel (firmanavn, kreditorID) over i 'kreditors' (navn, lotusID)
+            if (Schema::hasTable('kreditor') && Schema::hasTable('kreditors')) {
                 if (! Schema::hasColumn('kreditors', 'created_at')) {
                     Schema::table('kreditors', function (Blueprint $table) {
                         $table->timestamp('created_at')->nullable();
                         $table->timestamp('updated_at')->nullable();
                     });
-
-                    DB::table('kreditors')->whereNull('created_at')->update([
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
                 }
 
                 if (! Schema::hasColumn('kreditors', 'import_enabled')) {
@@ -1268,12 +1267,46 @@ class DataImporter extends Component
                         $table->boolean('import_enabled')->default(false);
                     });
                 }
+
+                $rows = DB::table('kreditor')->get();
+                foreach ($rows as $row) {
+                    $navn = trim((string) ($row->firmanavn ?? ''));
+                    $lotusId = $row->kreditorID ?? null;
+
+                    if ($navn === '' && $lotusId === null) {
+                        continue;
+                    }
+
+                    $existing = null;
+                    if ($lotusId !== null) {
+                        $existing = DB::table('kreditors')->where('lotusID', $lotusId)->first();
+                    }
+                    if (! $existing && $navn !== '') {
+                        $existing = DB::table('kreditors')->where('navn', $navn)->first();
+                    }
+
+                    if ($existing) {
+                        DB::table('kreditors')->where('id', $existing->id)->update([
+                            'navn'       => $navn !== '' ? $navn : $existing->navn,
+                            'lotusID'    => $lotusId ?? $existing->lotusID,
+                            'updated_at' => now(),
+                        ]);
+                    } else {
+                        DB::table('kreditors')->insert([
+                            'navn'           => $navn,
+                            'lotusID'        => $lotusId,
+                            'import_enabled' => false,
+                            'created_at'     => now(),
+                            'updated_at'     => now(),
+                        ]);
+                    }
+                }
             }
 
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
             $count = Schema::hasTable('kreditors') ? DB::table('kreditors')->count() : 0;
-            $successMsg = "🎉 Kreditorer importeret fra {$this->kreditorFile} ({$count} kreditorer i tabellen).";
+            $successMsg = "🎉 Kreditorer importeret fra {$this->kreditorFile} ({$count} kreditorer i kreditors-tabellen).";
 
             $this->systemFlashType = 'success';
             $this->systemFlashMessage = $successMsg;
@@ -1292,7 +1325,7 @@ class DataImporter extends Component
             app(\App\Services\ToastService::class)->error($errorMsg);
         }
     }
-    
+
     public function render()
     {
         return view('imports.data-importer', [
