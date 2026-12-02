@@ -178,13 +178,13 @@
                                         @endif
                                     </td>
                                     <td class="py-3 px-4 text-right font-mono font-semibold text-slate-900">
-                                        {{ number_format($sag->hovedstol ?? 0, 2, ',', '.') }} kr.
+                                        {{ $sag->formatBelob($sag->hovedstol) }} kr.
                                     </td>
                                     <td class="py-3 px-4 text-right font-mono text-rose-600 font-medium">
-                                        {{ number_format($sag->restgaeld_dkg ?? 0, 2, ',', '.') }} kr.
+                                        {{ $sag->formatBelob($sag->restgaeld_dkg) }} kr.
                                     </td>
                                     <td class="py-3 px-4 text-right font-mono text-slate-600">
-                                        {{ number_format($sag->n_mdlydelse ?? 0, 2, ',', '.') }} kr.
+                                        {{ $sag->formatBelob($sag->n_mdlydelse) }} kr.
                                     </td>
                                     <td class="py-3 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
                                         {{ $sag->created_at?->format('d/m-Y H:i') ?? '-' }}

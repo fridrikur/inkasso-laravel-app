@@ -411,23 +411,6 @@ class Sager extends Model
         return $query;
     }
 
-    public function getHovedstolAttribute($value)
-    {
-        if (empty($value)) {
-            return 0.0;
-        }
-
-        if (is_numeric($value)) {
-            return (float) $value;
-        }
-
-        // Rens dansk format (fjern tusindtals-punktum og skift komma til punktum)
-        $clean = str_replace('.', '', $value);
-        $clean = str_replace(',', '.', $clean);
-
-        return (float) $clean;
-    }
-
     public function getStatusAttribute()
     {
         return $this->status()->first();
@@ -444,4 +427,67 @@ class Sager extends Model
     {
         return $this->konsulent->first();
     }
+
+    protected function parseCurrencyValue(mixed $value): float
+    {
+        if ($value === null || $value === '') {
+            return 0.0;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
+
+        $clean = trim((string) $value);
+        if ($clean === '') {
+            return 0.0;
+        }
+
+        if (is_numeric($clean)) {
+            return (float) $clean;
+        }
+
+        if (str_contains($clean, ',')) {
+            $clean = str_replace('.', '', $clean);
+            $clean = str_replace(',', '.', $clean);
+        }
+
+        return is_numeric($clean) ? (float) $clean : 0.0;
+    }
+
+    public function formatBelob(mixed $value): string
+    {
+        return number_format($this->parseCurrencyValue($value), 2, ',', '.');
+    }
+
+    protected function parseBelob(mixed $value): float
+{
+    if (empty($value) && $value !== 0 && $value !== '0') {
+        return 0.0;
+    }
+
+    if (is_numeric($value)) {
+        return (float) $value;
+    }
+
+    $clean = str_replace('.', '', (string) $value);
+    $clean = str_replace(',', '.', $clean);
+
+    return is_numeric($clean) ? (float) $clean : 0.0;
+}
+
+public function getHovedstolAttribute($value): float
+{
+    return $this->parseBelob($value);
+}
+
+public function getRestgaeldDkgAttribute($value): float
+{
+    return $this->parseBelob($value);
+}
+
+public function getNMdlydelseAttribute($value): float
+{
+    return $this->parseBelob($value);
+}
 }
