@@ -40,6 +40,7 @@ use App\Models\Dokument;
 use Carbon\Carbon;
 use App\Services\ToastService;
 use App\Models\HovedKonsulent;
+use App\Services\BelobService;
 
 class SagEditor extends Component
 {
@@ -266,166 +267,108 @@ class SagEditor extends Component
     }
 
     public function mount($sag = null, $isSearchMode = false)
-{
-    $this->loading = true;
+    {
+        $this->loading = true;
 
-    // 🟢 Hvis sagen er slettet (ligger i papirkurven), skal den ikke kunne redigeres
-    if ($sag instanceof Sager && $sag->trashed()) {
-        abort(403, 'Denne sag er i papirkurven og kan ikke redigeres.');
-    }
-
-    // 🟢 Hvis sagen findes, sæt den, ellers opret en ny tom instans
-    if ($sag instanceof Sager && $sag->exists) {
-        $this->sag = $sag;
-    } else {
-        $this->sag = new Sager();
-    }
-
-    // 🟢 Kun load relationer hvis sagen rent faktisk findes i databasen!
-    if ($this->sag->exists) {
-        $this->sag->load([
-            'kreditor',
-            'sagsbehandler',
-            'debitor'
-        ]);
-    }
-
-    $this->isEditMode = $this->sag->exists;
-
-    // 🟢 ALT LÅSE- OG REDIGERINGSLOGIK KUN FOR EKSISTERENDE SAGER
-    if ($this->isEditMode) {
-        $lock = SagLock::where('sag_id', $this->sag->id)->first();
-
-        if ($lock) {
-            if ($lock->user_id === auth()->id()) {
-                $this->hasLock = true;
-                $this->isLockedByOther = false;
-            } else {
-                $this->hasLock = false;
-                $this->isLockedByOther = true;
-                $this->lock = [
-                    'user_name' => $lock->user?->name ?? 'Ukendt',
-                ];
-            }
-        } else {
-            $this->hasLock = false;
-            $this->isLockedByOther = false;
+        // 🟢 Hvis sagen er slettet (ligger i papirkurven), skal den ikke kunne redigeres
+        if ($sag instanceof Sager && $sag->trashed()) {
+            abort(403, 'Denne sag er i papirkurven og kan ikke redigeres.');
         }
 
-        $kreditor = $this->sag->kreditor->first();
-        if ($kreditor) {
-            $this->hydrateFromKreditor($kreditor);
-            $this->selectOptions['sagsbehandler'] = \App\Models\Sagsbehandler::forKreditor($kreditor->id) ?? [];
+        // 🟢 Hvis sagen findes, sæt den, ellers opret en ny tom instans
+        if ($sag instanceof Sager && $sag->exists) {
+            $this->sag = $sag;
         } else {
+            $this->sag = new Sager();
+        }
+
+        // 🟢 Kun load relationer hvis sagen rent faktisk findes i databasen!
+        if ($this->sag->exists) {
+            $this->sag->load([
+                'kreditor',
+                'sagsbehandler',
+                'debitor'
+            ]);
+        }
+
+        $this->isEditMode = $this->sag->exists;
+
+        // 🟢 ALT LÅSE- OG REDIGERINGSLOGIK KUN FOR EKSISTERENDE SAGER
+        if ($this->isEditMode) {
+            $lock = SagLock::where('sag_id', $this->sag->id)->first();
+
+            if ($lock) {
+                if ($lock->user_id === auth()->id()) {
+                    $this->hasLock = true;
+                    $this->isLockedByOther = false;
+                } else {
+                    $this->hasLock = false;
+                    $this->isLockedByOther = true;
+                    $this->lock = [
+                        'user_name' => $lock->user?->name ?? 'Ukendt',
+                    ];
+                }
+            } else {
+                $this->hasLock = false;
+                $this->isLockedByOther = false;
+            }
+
+            $kreditor = $this->sag->kreditor->first();
+            if ($kreditor) {
+                $this->hydrateFromKreditor($kreditor);
+                $this->selectOptions['sagsbehandler'] = \App\Models\Sagsbehandler::forKreditor($kreditor->id) ?? [];
+            } else {
+                $this->selectOptions['sagsbehandler'] = [];
+            }
+
+            $this->acquireLock();
+            $this->refreshBadge();
+
+            SagActivity::updateOrCreate(
+                [
+                    'sag_id' => $this->sag->id,
+                    'user_id' => auth()->id(),
+                ],
+                [
+                    'last_viewed_at' => now(),
+                    'heartbeat_at' => now(),
+                    'is_editing' => true,
+                ]
+            );
+
+            $this->syncLockState();
+            $this->loadMyTakeoverRequest();
+
+            $myLock = SagLock::where('sag_id', $this->sag->id)
+                ->where('user_id', auth()->id())
+                ->first();
+
+            if ($myLock?->currentsag_locked) {
+                $this->currentsagLocked = true;
+            }
+        } else {
+            // Logik for NY sag (ingen låse, intet tjek på SagLock)
+            $this->form->konsulent = null;
+            $this->loadKonsulentOptions();
             $this->selectOptions['sagsbehandler'] = [];
         }
 
-        $this->acquireLock();
-        $this->refreshBadge();
+        // Fælles initialisering for både nye og eksisterende sager
+        $this->loadFormRelations();
+        $this->loadSelectOptions();
 
-        SagActivity::updateOrCreate(
-            [
-                'sag_id' => $this->sag->id,
-                'user_id' => auth()->id(),
-            ],
-            [
-                'last_viewed_at' => now(),
-                'heartbeat_at' => now(),
-                'is_editing' => true,
-            ]
-        );
+        // 🟢 Beregn og formater alle tal ved opstart
+        $this->calculateTotals();
+        $this->databaseValuePostnr();
 
-        $this->syncLockState();
-        $this->loadMyTakeoverRequest();
+        $this->kreditorSuggestions = [];
+        $this->showKreditorDropdown = false;
+        $this->isSearchMode = $isSearchMode;
 
-        $myLock = SagLock::where('sag_id', $this->sag->id)
-            ->where('user_id', auth()->id())
-            ->first();
-
-        if ($myLock?->currentsag_locked) {
-            $this->currentsagLocked = true;
-        }
-    } else {
-        // Logik for NY sag (ingen låse, intet tjek på SagLock)
-        $this->form->konsulent = null;
-        $this->loadKonsulentOptions();
-        $this->selectOptions['sagsbehandler'] = [];
+        $this->loading = false;
+        $this->pendingRequests = collect();
     }
-
-    // Fælles initialisering for både nye og eksisterende sager
-    $this->loadFormRelations();
-    $this->loadSelectOptions();
-
-    // 🟢 Beregn og formater alle tal ved opstart
-    $this->calculateTotals();
-    $this->databaseValuePostnr();
-
-    $this->kreditorSuggestions = [];
-    $this->showKreditorDropdown = false;
-    $this->isSearchMode = $isSearchMode;
-
-    $this->loading = false;
-    $this->pendingRequests = collect();
-}
     
-
-    public function parseNumber(string|float|int|null $value): float
-    {
-        if ($value === null || $value === '') {
-            return 0.0;
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-
-        $clean = trim((string) $value);
-        if ($clean === '') {
-            return 0.0;
-        }
-
-        // 1. Dansk format med komma: "1.200,50" -> "1200.50"
-        if (str_contains($clean, ',')) {
-            $normalized = str_replace('.', '', $clean);
-            $normalized = str_replace(',', '.', $normalized);
-
-            return is_numeric($normalized) ? (float) $normalized : 0.0;
-        }
-
-        // 2. Flere punktummer: "1.234.567" -> tusindtalspunktummer fjernes
-        if (substr_count($clean, '.') > 1) {
-            $normalized = str_replace('.', '', $clean);
-
-            return is_numeric($normalized) ? (float) $normalized : 0.0;
-        }
-
-        // 3. Ét punktum uden komma: tusindtal hvis præcis 3 cifre efter '.', ellers decimal
-        if (str_contains($clean, '.')) {
-            [$intPart, $decPart] = explode('.', $clean, 2);
-
-            if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
-                $combined = $intPart . $decPart;
-
-                return is_numeric($combined) ? (float) $combined : 0.0;
-            }
-
-            return is_numeric($clean) ? (float) $clean : 0.0;
-        }
-
-        return is_numeric($clean) ? (float) $clean : 0.0;
-    }
-
-    public function formatNumber(mixed $value): string
-    {
-        if ($value === null || $value === '') {
-            return '0,00';
-        }
-
-        $number = $this->parseNumber($value);
-
-        return number_format($number, 2, ',', '.');
-    }
-
     public function formatOnBlur(string $field): void
     {
         if (!property_exists($this->form, $field)) {

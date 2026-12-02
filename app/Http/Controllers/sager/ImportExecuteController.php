@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use App\Services\BelobService;
 
 class ImportExecuteController extends Controller
 {
@@ -454,48 +455,8 @@ class ImportExecuteController extends Controller
 
     private function formatNumericFields(array &$data): void
     {
-        foreach (['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'] as $field) {
-            if (!isset($data[$field])) {
-                continue;
-            }
-
-            if (is_int($data[$field]) || is_float($data[$field])) {
-                $data[$field] = (float) $data[$field];
-                continue;
-            }
-
-            if (!is_string($data[$field])) {
-                $data[$field] = null;
-                continue;
-            }
-
-            // Fjern valuta, kr., almindelige og usynlige mellemrum (f.eks. NBSP)
-            $clean = preg_replace('/[^\d,.\-]/u', '', trim($data[$field]));
-            if ($clean === null || $clean === '') {
-                $data[$field] = null;
-                continue;
-            }
-
-            if (str_contains($clean, ',')) {
-                // Dansk format: "106.289,01" -> "106289.01"
-                $val = str_replace('.', '', $clean);
-                $val = str_replace(',', '.', $val);
-                $data[$field] = is_numeric($val) ? (float) $val : null;
-            } elseif (substr_count($clean, '.') > 1) {
-                $val = str_replace('.', '', $clean);
-                $data[$field] = is_numeric($val) ? (float) $val : null;
-            } elseif (str_contains($clean, '.')) {
-                [$intPart, $decPart] = explode('.', $clean, 2);
-                if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
-                    $combined = $intPart . $decPart;
-                    $data[$field] = is_numeric($combined) ? (float) $combined : null;
-                } else {
-                    $data[$field] = is_numeric($clean) ? (float) $clean : null;
-                }
-            } else {
-                $data[$field] = is_numeric($clean) ? (float) $clean : null;
-            }
-        }
+        $fields = ['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'];
+        app(BelobService::class)->parseArrayFields($data, $fields, nullWhenEmpty: true);
     }
 
     public function rollback(ImportSession $session)

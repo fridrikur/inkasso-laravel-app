@@ -11,6 +11,7 @@ use App\Models\Debitorer;
 use App\Models\Tokens;
 use App\Models\Dialog;
 use Illuminate\Database\Eloquent\Builder;
+use App\Services\BelobService;
 
 class Sager extends Model
 {
@@ -411,21 +412,6 @@ class Sager extends Model
         return $query;
     }
 
-    public function getHovedstolAttribute($value): float
-    {
-        return $this->parseBelob($value);
-    }
-
-    public function getRestgaeldDkgAttribute($value): float
-    {
-        return $this->parseBelob($value);
-    }
-
-    public function getNMdlydelseAttribute($value): float
-    {
-        return $this->parseBelob($value);
-    }
-
     public function getStatusAttribute()
     {
         return $this->status()->first();
@@ -470,11 +456,6 @@ class Sager extends Model
         return is_numeric($clean) ? (float) $clean : 0.0;
     }
 
-    public function formatBelob(mixed $value): string
-    {
-        return number_format($this->parseCurrencyValue($value), 2, ',', '.');
-    }
-
     protected function parseBelob(mixed $value): float
     {
         if ($value === null || $value === '') {
@@ -485,8 +466,8 @@ class Sager extends Model
             return (float) $value;
         }
 
-        $clean = trim((string) $value);
-        if ($clean === '') {
+        $clean = preg_replace('/[^\d,.\-]/u', '', trim((string) $value));
+        if ($clean === null || $clean === '') {
             return 0.0;
         }
 
@@ -544,5 +525,25 @@ class Sager extends Model
         }
 
         data_set($this->form, $field, number_format($num, 2, ',', '.'));
+    }
+
+    public function getHovedstolAttribute($value): float
+    {
+        return app(BelobService::class)->parse($value);
+    }
+
+    public function getRestgaeldDkgAttribute($value): float
+    {
+        return app(BelobService::class)->parse($value);
+    }
+
+    public function getNMdlydelseAttribute($value): float
+    {
+        return app(BelobService::class)->parse($value);
+    }
+
+    public function formatBelob(mixed $value): string
+    {
+        return app(BelobService::class)->format($value);
     }
 }
