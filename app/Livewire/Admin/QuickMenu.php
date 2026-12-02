@@ -98,8 +98,8 @@ class QuickMenu extends Component
     public function render()
     {
         return view('livewire.admin.quick-menu', [
-            'kreditors' => $this->showQuickMenu 
-                ? Kreditorer::withCount('sager')->get() 
+            'kreditors' => $this->showQuickMenu
+                ? Kreditorer::importAllowed()->withCount('sager')->orderBy('navn')->get()
                 : collect(),
         ]);
     }
