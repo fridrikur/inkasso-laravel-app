@@ -310,7 +310,10 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::post('/sager/import/{kreditor}/mapping', [ImportExecuteController::class, 'previewMapping'])
             ->name('sager.import.mapping');
 
-        Route::post('/sager/import/{kreditor}/run', [ImportExecuteController::class, 'run'])
+        Route::get('/sager/import/{kreditor?}', [ImportExecuteController::class, 'index'])
+            ->name('sager.import');
+
+        Route::post('/sager/import/{kreditor?}/run', [ImportExecuteController::class, 'run'])
             ->name('sager.import.run');
 
         Route::get('/sager/import/session/{session}/retry', [ImportExecuteController::class, 'retrySession'])
