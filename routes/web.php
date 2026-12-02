@@ -425,31 +425,28 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         });
         // 1. Admin login view
         Route::prefix('sager/import')
-            ->name('sager.import.')
-            ->middleware(['auth', 'verified'])
-            ->group(function () {
-                Route::get('/{kreditor}', [ImportFormController::class, 'show'])->name('form');
-                Route::post('/upload/{kreditor}', [ImportUploadController::class, 'upload'])->name('upload');
-                Route::get('/preview/{kreditor}', [ImportPreviewController::class, 'show'])->name('preview');
-                Route::post('/execute/{kreditor}', [ImportExecuteController::class, 'run'])->name('execute');
-                Route::get('/session/{session}', [ImportSessionController::class, 'show'])->name('session');
-                Route::post('/session/{session}/rollback', [ImportExecuteController::class, 'rollback'])->name('session.rollback');
-            });
-
-            // Tilføj denne i din rute-fil, hvis den ikke findes
-            Route::get('/sager/import', function() {
-                // F.eks. send videre til den første kreditor eller en vælger-side
-                $kreditor = \App\Models\Kreditorer::first(); 
-                return redirect()->route('sager.import.form', $kreditor?->id ?? 1);
-            })->name('sager.import');
-
-        Route::get('/admin/doctor-norton', SagDoctorDashboard::class)->name('sager.doctor');
-        Route::get('/breve/rediger', BrevManager::class)->name('admin.breve.rediger');
-
-        Route::get('/breve/filter', [BrevFilterController::class, 'index'])->name('breve.filter');
-        Route::post('/breve/filter/{brevID}', [BrevFilterController::class, 'update'])->name('breve.filter.update');
-        Route::post('/breve/sortering', [BrevFilterController::class, 'updateSorting'])->name('breve.sortering.update');
+    ->name('sager.import.')
+    ->middleware(['auth', 'verified'])
+    ->group(function () {
+        Route::get('/{kreditor}', [ImportFormController::class, 'show'])->name('form');
+        Route::post('/upload/{kreditor}', [ImportUploadController::class, 'upload'])->name('upload');
+        Route::get('/preview/{kreditor}', [ImportPreviewController::class, 'show'])->name('preview');
+        Route::post('/execute/{kreditor}', [ImportExecuteController::class, 'run'])->name('execute');
+        Route::get('/session/{session}', [ImportSessionController::class, 'show'])->name('session');
+        Route::post('/session/{session}/rollback', [ImportExecuteController::class, 'rollback'])->name('session.rollback');
     });
+
+    Route::get('/sager/import', SelectKreditorForImport::class)
+        ->middleware(['auth', 'verified'])
+        ->name('sager.import');
+
+            Route::get('/admin/doctor-norton', SagDoctorDashboard::class)->name('sager.doctor');
+            Route::get('/breve/rediger', BrevManager::class)->name('admin.breve.rediger');
+
+            Route::get('/breve/filter', [BrevFilterController::class, 'index'])->name('breve.filter');
+            Route::post('/breve/filter/{brevID}', [BrevFilterController::class, 'update'])->name('breve.filter.update');
+            Route::post('/breve/sortering', [BrevFilterController::class, 'updateSorting'])->name('breve.sortering.update');
+        });
 
 /*
 |--------------------------------------------------------------------------
