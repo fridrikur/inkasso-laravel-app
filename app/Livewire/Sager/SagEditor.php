@@ -371,33 +371,61 @@ class SagEditor extends Component
 
     public function parseNumber(string|float|int|null $value): float
     {
-        if ($value === null) return 0;
-        if (is_numeric($value)) return (float) $value;
+        if ($value === null || $value === '') {
+            return 0.0;
+        }
 
-        $normalized = str_replace('.', '', $value);
-        $normalized = str_replace(',', '.', $normalized);
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
+        }
 
-        return (float) $normalized;
+        $clean = trim((string) $value);
+        if ($clean === '') {
+            return 0.0;
+        }
+
+        // 1. Dansk format med komma: "1.200,50" -> "1200.50"
+        if (str_contains($clean, ',')) {
+            $normalized = str_replace('.', '', $clean);
+            $normalized = str_replace(',', '.', $normalized);
+
+            return is_numeric($normalized) ? (float) $normalized : 0.0;
+        }
+
+        // 2. Flere punktummer: "1.234.567" -> tusindtalspunktummer fjernes
+        if (substr_count($clean, '.') > 1) {
+            $normalized = str_replace('.', '', $clean);
+
+            return is_numeric($normalized) ? (float) $normalized : 0.0;
+        }
+
+        // 3. Ét punktum uden komma: tusindtal hvis præcis 3 cifre efter '.', ellers decimal
+        if (str_contains($clean, '.')) {
+            [$intPart, $decPart] = explode('.', $clean, 2);
+
+            if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
+                $combined = $intPart . $decPart;
+
+                return is_numeric($combined) ? (float) $combined : 0.0;
+            }
+
+            return is_numeric($clean) ? (float) $clean : 0.0;
+        }
+
+        return is_numeric($clean) ? (float) $clean : 0.0;
     }
 
     public function formatNumber(mixed $value): string
     {
-        if ($value === null || $value === '') return '0,00';
-
-        if (is_string($value)) {
-            $normalized = str_replace('.', '', $value);
-            $normalized = str_replace(',', '.', $normalized);
-            $number = (float) $normalized;
-        } elseif (is_numeric($value)) {
-            $number = (float) $value;
-        } else {
-            $number = 0;
+        if ($value === null || $value === '') {
+            return '0,00';
         }
+
+        $number = $this->parseNumber($value);
 
         return number_format($number, 2, ',', '.');
     }
 
-    
     public function formatOnBlur(string $field): void
     {
         if (!property_exists($this->form, $field)) {

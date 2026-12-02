@@ -518,4 +518,31 @@ class Sager extends Model
 
         return is_numeric($clean) ? (float) $clean : 0.0;
     }
+
+    public function formatOnBlur(string $field): void
+    {
+        $raw = data_get($this->form, $field);
+
+        if ($raw === null || trim((string) $raw) === '') {
+            data_set($this->form, $field, '');
+            return;
+        }
+
+        $clean = trim((string) $raw);
+
+        if (str_contains($clean, ',')) {
+            $num = (float) str_replace(['.', ','], ['', '.'], $clean);
+        } elseif (substr_count($clean, '.') > 1) {
+            $num = (float) str_replace('.', '', $clean);
+        } elseif (str_contains($clean, '.')) {
+            [$intPart, $decPart] = explode('.', $clean, 2);
+            $num = (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0')
+                ? (float) ($intPart . $decPart)
+                : (float) $clean;
+        } else {
+            $num = (float) $clean;
+        }
+
+        data_set($this->form, $field, number_format($num, 2, ',', '.'));
+    }
 }
