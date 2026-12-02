@@ -13,6 +13,7 @@ use Throwable;
 use Illuminate\Support\Facades\Artisan;
 use Database\Seeders\DropdownDataSeeder;
 use Illuminate\Database\Schema\Blueprint;
+use App\Models\Kreditorer;
 
 class DataImporter extends Component
 {
@@ -1419,6 +1420,17 @@ class DataImporter extends Component
             session()->flash('error', $errorMsg);
             app(\App\Services\ToastService::class)->error($errorMsg);
         }
+    }
+    
+    public function toggleKreditorImport(int $kreditorId): void
+    {
+        $kreditor = Kreditorer::findOrFail($kreditorId);
+        $enabled = $kreditor->toggleCaseImport();
+
+        $statusText = $enabled ? 'tilladt' : 'blokeret';
+        $msg = "Import af sager er nu {$statusText} for {$kreditor->navn}.";
+
+        app(\App\Services\ToastService::class)->success($msg);
     }
     
     public function render()

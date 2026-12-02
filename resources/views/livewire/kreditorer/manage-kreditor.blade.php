@@ -370,6 +370,24 @@
 
         </div>
 
+        <button
+            type="button"
+            wire:click="toggleKreditorImport({{ $kreditor->id }})"
+            wire:loading.attr="disabled"
+            wire:target="toggleKreditorImport({{ $kreditor->id }})"
+            role="switch"
+            aria-checked="{{ $kreditor->allowsCaseImport() ? 'true' : 'false' }}"
+            class="inline-flex items-center gap-2.5 cursor-pointer disabled:opacity-50 group"
+        >
+            <span class="relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 {{ $kreditor->allowsCaseImport() ? 'bg-emerald-600' : 'bg-slate-300' }}">
+                <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 {{ $kreditor->allowsCaseImport() ? 'translate-x-4' : 'translate-x-0' }}"></span>
+            </span>
+
+            <span class="text-xs font-semibold {{ $kreditor->allowsCaseImport() ? 'text-emerald-700' : 'text-slate-500' }}">
+                {{ $kreditor->allowsCaseImport() ? 'Import tilladt' : 'Import fra' }}
+            </span>
+        </button>
+
     </div>
 
     {{-- ================================================================= --}}
