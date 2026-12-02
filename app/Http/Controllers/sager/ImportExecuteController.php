@@ -469,13 +469,15 @@ class ImportExecuteController extends Controller
                 continue;
             }
 
-            $clean = trim($data[$field]);
-            if ($clean === '') {
+            // Fjern valuta, kr., almindelige og usynlige mellemrum (f.eks. NBSP)
+            $clean = preg_replace('/[^\d,.\-]/u', '', trim($data[$field]));
+            if ($clean === null || $clean === '') {
                 $data[$field] = null;
                 continue;
             }
 
             if (str_contains($clean, ',')) {
+                // Dansk format: "106.289,01" -> "106289.01"
                 $val = str_replace('.', '', $clean);
                 $val = str_replace(',', '.', $val);
                 $data[$field] = is_numeric($val) ? (float) $val : null;
