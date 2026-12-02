@@ -311,11 +311,14 @@ class ManageKreditor extends Component
         $kreditor = Kreditorer::findOrFail($kreditorId);
         $enabled = $kreditor->toggleCaseImport();
 
+        $this->loadKreditorData();
+
         $statusText = $enabled ? 'tilladt' : 'blokeret';
         $msg = "Import af sager er nu {$statusText} for {$kreditor->navn}.";
 
         app(\App\Services\ToastService::class)->success($msg);
     }
+    
     public function render()
     {
         return view('livewire.kreditorer.manage-kreditor');
