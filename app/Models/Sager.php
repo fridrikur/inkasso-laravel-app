@@ -2,16 +2,13 @@
 
 namespace App\Models;
 
+use App\Services\BelobService;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
-use App\Models\Kreditorer;
-use App\Models\Debitorer;
-use App\Models\Tokens;
-use App\Models\Dialog;
-use Illuminate\Database\Eloquent\Builder;
-use App\Services\BelobService;
 
 class Sager extends Model
 {
@@ -43,7 +40,7 @@ class Sager extends Model
         'kort_bemaerkning',
         'kode',
         'dato',
-        'kreditor_oprettet'
+        'kreditor_oprettet',
     ];
 
     protected $casts = [
@@ -57,7 +54,7 @@ class Sager extends Model
         'dato' => 'datetime',
     ];
 
-    protected static ?\Illuminate\Support\Collection $fieldSettingsCache = null;
+    protected static ?Collection $fieldSettingsCache = null;
 
     /* =========================================================================
      * RELATIONER
@@ -141,25 +138,134 @@ class Sager extends Model
     public function users()
     {
         return $this->belongsToMany(
-            \App\Models\User::class,
+            User::class,
             'sag_user_status',
             'sag_id',
             'user_id'
         )
-        ->withPivot('read_at')
-        ->withTimestamps();
+            ->withPivot('read_at')
+            ->withTimestamps();
     }
 
     /* =========================================================================
-     * FIELD SETTINGS & HELPERS
+     * BOOTED & GLOBAL SCOPES
      * ========================================================================= */
 
-    public static function getFieldSettings(): \Illuminate\Support\Collection
+    protected static function booted()
     {
-        return static::$fieldSettingsCache ??=
-            SagerFieldSetting::query()
-                ->get()
-                ->keyBy('field_name');
+        parent::booted();
+
+        static::forceDeleted(function (Sager $sag) {
+            $sag->detachAllAndDeleteChildren();
+        });
+
+        // Afgræns kun til Kreditor-rollen, så admins og medarbejdere ikke begrænses
+        static::addGlobalScope('kreditor', function (Builder $query) {
+            if (! auth()->check()) {
+                return;
+            }
+
+            $user = auth()->user();
+
+            if ($user->hasRole('Kreditor')) {
+                $kreditorId = $user->kreditorer()->value('kreditors.id');
+
+                if ($kreditorId) {
+                    $query->whereHas('kreditor', function (Builder $q) use ($kreditorId) {
+                        $q->whereKey($kreditorId);
+                    });
+                }
+            }
+        });
+    }
+
+    protected function detachAllAndDeleteChildren(): void
+    {
+        $this->debitor()->detach();
+        $this->kreditor()->detach();
+        $this->sagsbehandler()->detach();
+        $this->konsulent()->detach();
+        $this->tokens()->detach();
+
+        $this->status()->detach();
+        $this->ktr()->detach();
+        $this->bemaerkning()->detach();
+        $this->afslutning()->detach();
+        $this->udlaeg()->detach();
+
+        $this->dialogs()->delete();
+        $this->dokumenter()->delete();
+        $this->activities()->delete();
+    }
+
+    /* =========================================================================
+     * BELØB (VIA BelobService)
+     * ========================================================================= */
+
+    protected static function belob(): BelobService
+    {
+        return app(BelobService::class);
+    }
+
+    public function formatBelob(mixed $value, int $decimals = 2): string
+    {
+        return static::belob()->format($value, $decimals);
+    }
+
+    public function getHovedstolAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getRenterAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getGebyrAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getIaltAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getStartgebyrAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getRestgaeldDkgAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getIndbetaltAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getNMdlydelseAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    public function getRestgaeldKreditorAttribute($value): float
+    {
+        return static::belob()->parse($value);
+    }
+
+    /* =========================================================================
+     * ACCESSORS & HELPERS
+     * ========================================================================= */
+
+    public static function getFieldSettings(): Collection
+    {
+        return static::$fieldSettingsCache ??= SagerFieldSetting::query()
+            ->get()
+            ->keyBy('field_name');
     }
 
     public static function alias(string $field): string
@@ -200,68 +306,90 @@ class Sager extends Model
         return $this->sagsnr ?? $this->id;
     }
 
+    public function getStatusAttribute()
+    {
+        return $this->status()->first();
+    }
+
+    public function getFirstSagsbehandlerAttribute()
+    {
+        return $this->sagsbehandler->first();
+    }
+
+    public function getFirstKonsulentAttribute()
+    {
+        return $this->konsulent->first();
+    }
+
     protected function normalize(?string $value): string
     {
         $value = mb_strtolower(trim((string) $value));
         $value = str_replace(['–', '—'], '-', $value);
 
-        return trim(
-            preg_replace('/\s+/', ' ', $value)
-        );
-    }
-
-    public function scopeUnreadForUser($query, $user)
-    {
-        return $query->whereHas('users', function ($q) use ($user) {
-            $q->where('user_id', $user->id)
-              ->whereNull('read_at');
-        });
+        return trim(preg_replace('/\s+/', ' ', $value));
     }
 
     /* =========================================================================
-     * BOOTED & GLOBAL SCOPES
+     * SCOPES
      * ========================================================================= */
 
-    protected static function booted()
+    public function scopeUnreadForUser(Builder $query, $user): Builder
     {
-        parent::booted();
-
-        static::forceDeleted(function ($sag) {
-            $sag->debitor()->detach();
-            $sag->kreditor()->detach();
-            $sag->sagsbehandler()->detach();
-            $sag->konsulent()->detach();
-            $sag->tokens()->detach();
-
-            $sag->status()->detach();
-            $sag->ktr()->detach();
-            $sag->bemaerkning()->detach();
-            $sag->afslutning()->detach();
-            $sag->udlaeg()->detach();
-            
-            $sag->dialogs()->delete();
-            $sag->dokumenter()->delete();
-            $sag->activities()->delete();
+        return $query->whereHas('users', function (Builder $q) use ($user) {
+            $q->where('user_id', $user->id)
+                ->whereNull('read_at');
         });
+    }
 
-        // 🟢 AFGRÆNS KUN TIL KREDITOR ROLLER FOR AT UNDGÅ SQL-FEJL OG BEGRÆNSNING AF ADMINS
-        static::addGlobalScope('kreditor', function ($query) {
-            if (! auth()->check()) {
-                return;
-            }
+    public function scopeGdprExpired(Builder $query): Builder
+    {
+        return $query->whereNotNull('afsluttet')
+            ->where('afsluttet', '<=', now()->subYears(5));
+    }
 
-            $user = auth()->user();
+    public function scopeGdprExpiringSoon(Builder $query): Builder
+    {
+        return $query->whereNotNull('afsluttet')
+            ->whereBetween('afsluttet', [
+                now()->subYears(5),
+                now()->subYears(4),
+            ]);
+    }
 
-            if ($user->hasRole('Kreditor')) {
-                $kreditorId = $user->kreditorer()->value('kreditors.id');
+    public function scopeEligibleForRetention(Builder $query): Builder
+    {
+        return $this->scopeGdprExpired($query);
+    }
 
-                if ($kreditorId) {
-                    $query->whereHas('kreditor', function ($q) use ($kreditorId) {
-                        $q->whereKey($kreditorId);
-                    });
-                }
-            }
-        });
+    public function scopeExpiringSoon(Builder $query): Builder
+    {
+        return $this->scopeGdprExpiringSoon($query);
+    }
+
+    public function scopeFilter(Builder $query, array $filters): Builder
+    {
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function (Builder $q) use ($search) {
+                $q->where('sagsnr', 'like', "%{$search}%")
+                    ->orWhere('stelnr', 'like', "%{$search}%")
+                    ->orWhere('kort_bemaerkning', 'like', "%{$search}%");
+            });
+        }
+
+        if (! empty($filters['status_id'])) {
+            $query->whereHas('status', function (Builder $q) use ($filters) {
+                $q->where('statuses.id', $filters['status_id']);
+            });
+        }
+
+        if (! empty($filters['kreditor_id'])) {
+            $query->whereHas('kreditor', function (Builder $q) use ($filters) {
+                $q->where('kreditors.id', $filters['kreditor_id']);
+            });
+        }
+
+        return $query;
     }
 
     /* =========================================================================
@@ -333,16 +461,7 @@ class Sager extends Model
 
     public function anonymize(): void
     {
-        // Hvis relationerne hedder debitor, kreditor, sagsbehandler, konsulent, tokens osv.:
-        $this->debitor()->detach();
-        $this->kreditor()->detach();
-        $this->sagsbehandler()->detach();
-        $this->konsulent()->detach();
-        $this->tokens()->detach();
-
-        $this->dialogs()->delete();
-        $this->dokumenter()->delete();
-        $this->activities()->delete();
+        $this->detachAllAndDeleteChildren();
 
         $this->sagsnr = 'ANONYMISERET-' . $this->id;
         $this->stelnr = null;
@@ -356,194 +475,5 @@ class Sager extends Model
     public function anonymizeRelations(): void
     {
         $this->anonymize();
-    }
-
-    public function scopeGdprExpired($query)
-    {
-        return $query->whereNotNull('afsluttet')
-            ->where('afsluttet', '<=', now()->subYears(5));
-    }
-
-    public function scopeGdprExpiringSoon($query)
-    {
-        return $query->whereNotNull('afsluttet')
-            ->whereBetween('afsluttet', [
-                now()->subYears(5),
-                now()->subYears(4),
-            ]);
-    }
-
-    public function scopeEligibleForRetention($query)
-    {
-        return $this->scopeGdprExpired($query);
-    }
-
-    public function scopeExpiringSoon($query)
-    {
-        return $this->scopeGdprExpiringSoon($query);
-    }
-
-    public function scopeFilter(Builder $query, array $filters): Builder
-    {
-        // 1. Filtrer på søgeord (f.eks. sagsnummer eller bemærkning)
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('sagsnr', 'like', "%{$search}%")
-                  ->orWhere('stelnr', 'like', "%{$search}%")
-                  ->orWhere('kort_bemaerkning', 'like', "%{$search}%");
-            });
-        }
-
-        // 2. Filtrer på status (hvis valgt i filtrene)
-        if (!empty($filters['status_id'])) {
-            $query->whereHas('status', function ($q) use ($filters) {
-                $q->where('statuses.id', $filters['status_id']);
-            });
-        }
-
-        // 3. Filtrer på kreditor (hvis valgt i filtrene)
-        if (!empty($filters['kreditor_id'])) {
-            $query->whereHas('kreditor', function ($q) use ($filters) {
-                $q->where('kreditors.id', $filters['kreditor_id']);
-            });
-        }
-
-        return $query;
-    }
-
-    public function getStatusAttribute()
-    {
-        return $this->status()->first();
-    }
-
-    // Henter automatisk den første sagsbehandler uden rå PHP i Blade
-    public function getFirstSagsbehandlerAttribute()
-    {
-        return $this->sagsbehandler->first();
-    }
-
-    // Henter automatisk den første konsulent knyttet til sagen
-    public function getFirstKonsulentAttribute()
-    {
-        return $this->konsulent->first();
-    }
-
-    protected function parseCurrencyValue(mixed $value): float
-    {
-        if ($value === null || $value === '') {
-            return 0.0;
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-
-        $clean = trim((string) $value);
-        if ($clean === '') {
-            return 0.0;
-        }
-
-        if (is_numeric($clean)) {
-            return (float) $clean;
-        }
-
-        if (str_contains($clean, ',')) {
-            $clean = str_replace('.', '', $clean);
-            $clean = str_replace(',', '.', $clean);
-        }
-
-        return is_numeric($clean) ? (float) $clean : 0.0;
-    }
-
-    protected function parseBelob(mixed $value): float
-    {
-        if ($value === null || $value === '') {
-            return 0.0;
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-
-        $clean = preg_replace('/[^\d,.\-]/u', '', trim((string) $value));
-        if ($clean === null || $clean === '') {
-            return 0.0;
-        }
-
-        // 1. Dansk format med komma: "1.200,50" -> "1200.50"
-        if (str_contains($clean, ',')) {
-            $clean = str_replace('.', '', $clean);
-            $clean = str_replace(',', '.', $clean);
-            return is_numeric($clean) ? (float) $clean : 0.0;
-        }
-
-        // 2. Flere punktummer: "1.234.567" -> tusindtalspunktummer fjernes
-        if (substr_count($clean, '.') > 1) {
-            $clean = str_replace('.', '', $clean);
-            return is_numeric($clean) ? (float) $clean : 0.0;
-        }
-
-        // 3. Ét punktum uden komma: tjek om det ligner tusindtal (præcis 3 cifre efter '.') eller decimal
-        if (str_contains($clean, '.')) {
-            [$intPart, $decPart] = explode('.', $clean, 2);
-
-            // Kun tusindtal hvis der er præcis 3 cifre efter punktummet og intPart ikke er 0
-            if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
-                return is_numeric($intPart . $decPart) ? (float) ($intPart . $decPart) : 0.0;
-            }
-
-            // Ellers behandles punktummet som decimaltegn (f.eks. "1.2000" -> 1.2 -> 1,20)
-            return is_numeric($clean) ? (float) $clean : 0.0;
-        }
-
-        return is_numeric($clean) ? (float) $clean : 0.0;
-    }
-
-    public function formatOnBlur(string $field): void
-    {
-        $raw = data_get($this->form, $field);
-
-        if ($raw === null || trim((string) $raw) === '') {
-            data_set($this->form, $field, '');
-            return;
-        }
-
-        $clean = trim((string) $raw);
-
-        if (str_contains($clean, ',')) {
-            $num = (float) str_replace(['.', ','], ['', '.'], $clean);
-        } elseif (substr_count($clean, '.') > 1) {
-            $num = (float) str_replace('.', '', $clean);
-        } elseif (str_contains($clean, '.')) {
-            [$intPart, $decPart] = explode('.', $clean, 2);
-            $num = (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0')
-                ? (float) ($intPart . $decPart)
-                : (float) $clean;
-        } else {
-            $num = (float) $clean;
-        }
-
-        data_set($this->form, $field, number_format($num, 2, ',', '.'));
-    }
-
-    public function getHovedstolAttribute($value): float
-    {
-        return app(BelobService::class)->parse($value);
-    }
-
-    public function getRestgaeldDkgAttribute($value): float
-    {
-        return app(BelobService::class)->parse($value);
-    }
-
-    public function getNMdlydelseAttribute($value): float
-    {
-        return app(BelobService::class)->parse($value);
-    }
-
-    public function formatBelob(mixed $value): string
-    {
-        return app(BelobService::class)->format($value);
     }
 }

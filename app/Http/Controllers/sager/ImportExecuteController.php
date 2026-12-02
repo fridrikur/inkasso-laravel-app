@@ -3,50 +3,46 @@
 namespace App\Http\Controllers\sager;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Kreditorer;
-use App\Models\Sager;
 use App\Models\Debitorer;
-use App\Models\ImportSession;
 use App\Models\ImportMappingTemplate;
-use Illuminate\Support\Facades\Storage;
+use App\Models\ImportSession;
+use App\Models\Kreditorer;
+use App\Models\KTR;
+use App\Models\Sager;
+use App\Services\BelobService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use App\Services\BelobService;
 
 class ImportExecuteController extends Controller
 {
+    public function __construct(
+        private readonly BelobService $belobService
+    ) {}
+
     /**
      * TRIN 1: Vis mapping-siden med total antal sager til loading-indikatoren
      */
     public function previewMapping(Kreditorer $kreditor, Request $request)
     {
-        $filePath = $request->input('file_path');
+        $filePath = $this->resolveUploadedFilePath($request);
 
-        if ($request->hasFile('file')) {
-            $uploaded = $request->file('file');
-            $filename = Str::slug(pathinfo($uploaded->getClientOriginalName(), PATHINFO_FILENAME))
-                . '-' . time() . '.' . $uploaded->getClientOriginalExtension();
-            $filePath = $uploaded->storeAs('temp-imports', $filename);
-        }
-
-        if (!$filePath || !Storage::exists($filePath)) {
+        if (! $filePath || ! Storage::exists($filePath)) {
             return redirect()->route('sager.import.form', $kreditor)
                 ->with('error', 'Filen til import kunne ikke findes.');
         }
 
-        $duplicateAction = $request->input('duplicate_action', 'keep');
         $fullPath = Storage::path($filePath);
-
-        $headers = $this->extractHeaders($fullPath);
-        $dataRows = $this->extractDataRows($fullPath);
+        [$headers, $dataRows] = $this->loadHeadersAndRows($fullPath);
         $totalRows = count($dataRows);
 
         if (empty($headers) || $totalRows === 0) {
             Storage::delete($filePath);
+
             return redirect()->route('sager.import.form', $kreditor)
                 ->with('error', 'Filen indeholder ingen overskrifter eller sagsrækker.');
         }
@@ -55,15 +51,13 @@ class ImportExecuteController extends Controller
             ->orWhereNull('kreditor_id')
             ->get();
 
-        $autoMapping = $this->mapHeadersToColumns($headers);
-
         return view('sager.import.mapping', [
             'kreditor'        => $kreditor,
             'filePath'        => $filePath,
-            'duplicateAction' => $duplicateAction,
+            'duplicateAction' => $request->input('duplicate_action', 'keep'),
             'headers'         => $headers,
             'totalRows'       => $totalRows,
-            'autoMapping'     => $autoMapping,
+            'autoMapping'     => $this->mapHeadersToColumns($headers),
             'templates'       => $templates,
         ]);
     }
@@ -75,35 +69,23 @@ class ImportExecuteController extends Controller
     {
         $filePath = $request->input('file_path');
         $duplicateAction = $request->input('duplicate_action', 'keep'); // keep, replace, skip
-        $userMapping = $request->input('mapping', []); // Formats: [col_index => field_name]
+        $userMapping = $request->input('mapping', []); // [col_index => field_name]
 
-        if (!$filePath || !Storage::exists($filePath)) {
+        if (! $filePath || ! Storage::exists($filePath)) {
             return redirect()->route('sager.import.form', $kreditor)
                 ->with('error', 'Filen til import kunne ikke findes.');
         }
 
-        // Tjek om sagsnr er mapped
-        if (!in_array('sagsnr', $userMapping)) {
+        if (! in_array('sagsnr', $userMapping, true)) {
             return redirect()->back()
                 ->with('error', 'Du skal vælge hvilken kolonne der indeholder Sagsnummer / Kontraktnr.');
         }
 
-        // Gem skabelon hvis valgt
-        if ($request->boolean('save_template') && $request->filled('template_name')) {
-            $templateMapping = array_flip(array_filter($userMapping));
-
-            ImportMappingTemplate::create([
-                'kreditor_id' => $kreditor->id,
-                'navn'        => $request->input('template_name'),
-                'mapping'     => $templateMapping,
-            ]);
-        }
+        $this->saveTemplateIfRequested($kreditor, $request, $userMapping);
 
         $fullPath = Storage::path($filePath);
-        $headers = $this->extractHeaders($fullPath);
-        $dataRows = $this->extractDataRows($fullPath);
+        [$headers, $dataRows] = $this->loadHeadersAndRows($fullPath);
 
-        // OPRET IMPORT SESSION RECORD
         $session = ImportSession::create([
             'kreditor_id' => $kreditor->id,
             'file_path'   => $filePath,
@@ -111,131 +93,38 @@ class ImportExecuteController extends Controller
             'failed'      => 0,
         ]);
 
-        $insertedCount = 0;
-        $updatedCount = 0;
-        $skippedCount = 0;
+        $stats = [
+            'inserted' => 0,
+            'updated'  => 0,
+            'skipped'  => 0,
+        ];
         $failedRows = [];
 
         DB::beginTransaction();
 
         try {
             foreach ($dataRows as $rowIndex => $row) {
-                $rowNumber = $rowIndex + 2;
-
-                // Byg $mappedData ud fra Admin's valgte parring samt opsaml ekstra (unmappede) kolonner
-                $mappedData = [];
-                $extraCsvData = [];
-
-                foreach ($row as $colIndex => $cellValue) {
-                    $cellValueTrimmed = trim((string) $cellValue);
-                    $fieldName = $userMapping[$colIndex] ?? null;
-
-                    if (!empty($fieldName)) {
-                        $mappedData[$fieldName] = $cellValueTrimmed;
-                    } else {
-                        // Kolonne uden fast model-felt: Tilføjes til ekstra data, hvis der er indhold
-                        $headerName = $headers[$colIndex] ?? null;
-                        if ($headerName && $cellValueTrimmed !== '') {
-                            $extraCsvData[$headerName] = $cellValueTrimmed;
-                        }
-                    }
-                }
-
-                $sagsnr = $mappedData['sagsnr'] ?? null;
-                if ($sagsnr) {
-                    $sagsnr = preg_replace('/\.0+$/', '', (string) $sagsnr);
-                    $mappedData['sagsnr'] = $sagsnr;
-                }
-
-                if (empty($sagsnr)) {
-                    $failedRows[] = [
-                        'row'    => $rowNumber,
-                        'sagsnr' => '-',
-                        'reason' => 'Sagsnummer mangler i rækken',
-                    ];
-                    continue;
-                }
-
-                // Sammenflet Aktiv (Bil Mærke) og Reg.nr hvis begge er angivet
-                if (!empty($mappedData['reg_nr'])) {
-                    $bilMaerke = $mappedData['aktiv'] ?? '';
-                    $regNr = $mappedData['reg_nr'];
-
-                    if (!empty($bilMaerke)) {
-                        $mappedData['aktiv'] = "{$bilMaerke} (Reg.nr: {$regNr})";
-                    } else {
-                        $mappedData['aktiv'] = "Reg.nr: {$regNr}";
-                    }
-                }
-
-                // Udskil felter til Sager-modellen (inkl. aktiv og kort_bemaerkning)
-                $sagFields = [
-                    'sagsnr', 'hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter',
-                    'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv'
-                ];
-
-                $sagData = array_intersect_key($mappedData, array_flip($sagFields));
-                $this->formatNumericFields($sagData);
-                $sagData['modtaget'] = $sagData['modtaget'] ?? now();
-
-                // Tjek for eksisterende sag med samme sagsnummer
-                $existingSag = Sager::where('sagsnr', $sagsnr)->first();
-                $sag = null;
-
-                if ($existingSag) {
-                    if ($duplicateAction === 'skip') {
-                        $skippedCount++;
-                        continue;
-                    }
-
-                    if ($duplicateAction === 'replace') {
-                        $existingSag->update($sagData);
-
-                        if (method_exists($existingSag, 'importSessions')) {
-                            $existingSag->importSessions()->syncWithoutDetaching([$session->id]);
-                        }
-
-                        $sag = $existingSag;
-                        $updatedCount++;
-                    }
-                }
-
-                // Hvis det er en ny sag eller duplicateAction = 'keep'
-                if (!$sag) {
-                    $sag = Sager::create($sagData);
-
-                    if (method_exists($sag, 'kreditor')) {
-                        $sag->kreditor()->syncWithoutDetaching([$kreditor->id]);
-                    }
-
-                    if (method_exists($sag, 'importSessions')) {
-                        $sag->importSessions()->syncWithoutDetaching([$session->id]);
-                    }
-
-                    $insertedCount++;
-                }
-
-                // Opret/opdater debitorer
-                $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
-                $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
-
-                // Håndter KTR (Kontrakttype) via pivot sager_ktr
-                if (!empty($mappedData['ktr'])) {
-                    $this->handleKtrImport($sag, $mappedData['ktr']);
-                }
-
-                // Opret den præsentable import-boble i Klientinformation
-                $this->createKlientinfoImportBubble($sag, $extraCsvData);
+                $this->processImportRow(
+                    kreditor: $kreditor,
+                    session: $session,
+                    headers: $headers,
+                    row: $row,
+                    rowNumber: $rowIndex + 2,
+                    userMapping: $userMapping,
+                    duplicateAction: $duplicateAction,
+                    stats: $stats,
+                    failedRows: $failedRows
+                );
             }
 
             $session->update([
-                'inserted' => $insertedCount,
+                'inserted' => $stats['inserted'],
                 'failed'   => count($failedRows),
                 'status'   => 'completed',
                 'meta'     => array_merge($session->meta ?? [], [
                     'failed_rows'   => $failedRows,
-                    'skipped_count' => $skippedCount,
-                    'updated_count' => $updatedCount,
+                    'skipped_count' => $stats['skipped'],
+                    'updated_count' => $stats['updated'],
                 ]),
             ]);
 
@@ -246,7 +135,7 @@ class ImportExecuteController extends Controller
             $session->load('kreditor');
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error("Import execute error: " . $e->getMessage());
+            Log::error('Import execute error: ' . $e->getMessage());
 
             $session->update([
                 'status' => 'failed',
@@ -259,16 +148,254 @@ class ImportExecuteController extends Controller
         return view('sager.import.completed', [
             'kreditor'     => $kreditor,
             'session'      => $session,
-            'inserted'     => $insertedCount,
-            'updated'      => $updatedCount,
-            'skippedCount' => $skippedCount,
+            'inserted'     => $stats['inserted'],
+            'updated'      => $stats['updated'],
+            'skippedCount' => $stats['skipped'],
             'failedRows'   => $failedRows,
         ]);
     }
 
-    /**
-     * OPBYGGER OG INDSÆTTER EN PRÆSENTABEL IMPORT-BOBLE I KLIENTINFORMATION
-     */
+    public function rollback(ImportSession $session)
+    {
+        if ($session->status === 'rolled_back') {
+            return redirect()->back()->with('error', 'Denne import er allerede rullet tilbage.');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            if (method_exists($session, 'sager')) {
+                foreach ($session->sager as $sag) {
+                    if (method_exists($sag, 'kreditor')) {
+                        $sag->kreditor()->detach();
+                    }
+                    if (method_exists($sag, 'importSessions')) {
+                        $sag->importSessions()->detach();
+                    }
+                    if (method_exists($sag, 'debitor')) {
+                        $sag->debitor()->detach();
+                    }
+
+                    $sag->delete();
+                }
+            }
+
+            $session->update([
+                'status' => 'rolled_back',
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('sager.import.log')
+                ->with('success', "Import session #{$session->id} blev rullet tilbage, og de tilknyttede sager er blevet slettet.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Rollback error for session #{$session->id}: " . $e->getMessage());
+
+            return redirect()->back()
+                ->with('error', 'Der opstod en fejl under tilbagerulning: ' . $e->getMessage());
+        }
+    }
+
+    public function retrySession(ImportSession $session)
+    {
+        if (! $session->file_path || ! Storage::exists($session->file_path)) {
+            Log::warning("Retry session #{$session->id}: fil ikke fundet", [
+                'file_path' => $session->file_path,
+            ]);
+
+            return redirect()->route('sager.import.session', $session)
+                ->with('error', 'Den oprindelige importfil findes desværre ikke længere på serveren.');
+        }
+
+        $fullPath = Storage::path($session->file_path);
+        [$headers, $dataRows] = $this->loadHeadersAndRows($fullPath);
+        $totalRows = count($dataRows);
+
+        if (empty($headers) || $totalRows === 0) {
+            return redirect()->route('sager.import.session', $session)
+                ->with('error', 'Oprindelig fil indeholder ingen gyldige rækker.');
+        }
+
+        $templates = ImportMappingTemplate::where('kreditor_id', $session->kreditor_id)
+            ->orWhereNull('kreditor_id')
+            ->get();
+
+        return view('sager.import.mapping', [
+            'kreditor'        => $session->kreditor,
+            'filePath'        => $session->file_path,
+            'duplicateAction' => 'replace',
+            'headers'         => $headers,
+            'totalRows'       => $totalRows,
+            'autoMapping'     => $this->mapHeadersToColumns($headers),
+            'templates'       => $templates,
+        ]);
+    }
+
+    public function updateTemplate(Request $request, ImportMappingTemplate $template)
+    {
+        $request->validate([
+            'navn'    => 'required|string|max:255',
+            'mapping' => 'required|array',
+        ]);
+
+        $template->update([
+            'navn'    => $request->input('navn'),
+            'mapping' => array_flip(array_filter($request->input('mapping'))),
+        ]);
+
+        return redirect()->back()->with('success', 'Skabelonen blev opdateret succesfuldt.');
+    }
+
+    public function destroyTemplate(ImportMappingTemplate $template)
+    {
+        $template->delete();
+
+        return redirect()->back()->with('success', 'Skabelonen er blevet slettet.');
+    }
+
+    /* =========================================================================
+     * PRIVATE HJÆLPEMETODER
+     * ========================================================================= */
+
+    private function resolveUploadedFilePath(Request $request): ?string
+    {
+        $filePath = $request->input('file_path');
+
+        if ($request->hasFile('file')) {
+            $uploaded = $request->file('file');
+            $filename = Str::slug(pathinfo($uploaded->getClientOriginalName(), PATHINFO_FILENAME))
+                . '-' . time() . '.' . $uploaded->getClientOriginalExtension();
+            $filePath = $uploaded->storeAs('temp-imports', $filename);
+        }
+
+        return $filePath;
+    }
+
+    private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
+    {
+        if ($request->boolean('save_template') && $request->filled('template_name')) {
+            ImportMappingTemplate::create([
+                'kreditor_id' => $kreditor->id,
+                'navn'        => $request->input('template_name'),
+                'mapping'     => array_flip(array_filter($userMapping)),
+            ]);
+        }
+    }
+
+    private function processImportRow(
+        Kreditorer $kreditor,
+        ImportSession $session,
+        array $headers,
+        array $row,
+        int $rowNumber,
+        array $userMapping,
+        string $duplicateAction,
+        array &$stats,
+        array &$failedRows
+    ): void {
+        $mappedData = [];
+        $extraCsvData = [];
+
+        foreach ($row as $colIndex => $cellValue) {
+            $cellValueTrimmed = trim((string) $cellValue);
+            $fieldName = $userMapping[$colIndex] ?? null;
+
+            if (! empty($fieldName)) {
+                $mappedData[$fieldName] = $cellValueTrimmed;
+            } else {
+                $headerName = $headers[$colIndex] ?? null;
+                if ($headerName && $cellValueTrimmed !== '') {
+                    $extraCsvData[$headerName] = $cellValueTrimmed;
+                }
+            }
+        }
+
+        $sagsnr = $mappedData['sagsnr'] ?? null;
+        if ($sagsnr) {
+            $sagsnr = preg_replace('/\.0+$/', '', (string) $sagsnr);
+            $mappedData['sagsnr'] = $sagsnr;
+        }
+
+        if (empty($sagsnr)) {
+            $failedRows[] = [
+                'row'    => $rowNumber,
+                'sagsnr' => '-',
+                'reason' => 'Sagsnummer mangler i rækken',
+            ];
+
+            return;
+        }
+
+        if (! empty($mappedData['reg_nr'])) {
+            $bilMaerke = $mappedData['aktiv'] ?? '';
+            $regNr = $mappedData['reg_nr'];
+            $mappedData['aktiv'] = $bilMaerke !== ''
+                ? "{$bilMaerke} (Reg.nr: {$regNr})"
+                : "Reg.nr: {$regNr}";
+        }
+
+        $sagFields = [
+            'sagsnr', 'hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter',
+            'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
+        ];
+
+        $sagData = array_intersect_key($mappedData, array_flip($sagFields));
+        $this->formatNumericFields($sagData);
+        $sagData['modtaget'] = $sagData['modtaget'] ?? now();
+
+        $existingSag = Sager::where('sagsnr', $sagsnr)->first();
+        $sag = null;
+
+        if ($existingSag) {
+            if ($duplicateAction === 'skip') {
+                $stats['skipped']++;
+
+                return;
+            }
+
+            if ($duplicateAction === 'replace') {
+                $existingSag->update($sagData);
+
+                if (method_exists($existingSag, 'importSessions')) {
+                    $existingSag->importSessions()->syncWithoutDetaching([$session->id]);
+                }
+
+                $sag = $existingSag;
+                $stats['updated']++;
+            }
+        }
+
+        if (! $sag) {
+            $sag = Sager::create($sagData);
+
+            if (method_exists($sag, 'kreditor')) {
+                $sag->kreditor()->syncWithoutDetaching([$kreditor->id]);
+            }
+
+            if (method_exists($sag, 'importSessions')) {
+                $sag->importSessions()->syncWithoutDetaching([$session->id]);
+            }
+
+            $stats['inserted']++;
+        }
+
+        $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
+        $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
+
+        if (! empty($mappedData['ktr'])) {
+            $this->handleKtrImport($sag, $mappedData['ktr']);
+        }
+
+        $this->createKlientinfoImportBubble($sag, $extraCsvData);
+    }
+
+    private function formatNumericFields(array &$data): void
+    {
+        $fields = ['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'];
+        $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true);
+    }
+
     private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): void
     {
         if (empty($extraCsvData)) {
@@ -298,9 +425,6 @@ class ImportExecuteController extends Controller
         }
     }
 
-    /**
-     * Opretter/opdaterer debitor i Debitorer-modellen ud fra 'pnr' (CPR)
-     */
     private function handleDebitorImport(Sager $sag, array $mappedData, string $prefix, string $rolle): void
     {
         try {
@@ -322,21 +446,21 @@ class ImportExecuteController extends Controller
                 'pnr'     => $cpr,
                 'navn'    => $navn,
                 'adresse' => $mappedData["{$prefix}_adresse"] ?? null,
-                'postnr'  => !empty($mappedData["{$prefix}_postnr"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_postnr"])) : null,
+                'postnr'  => ! empty($mappedData["{$prefix}_postnr"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_postnr"])) : null,
                 'email'   => $mappedData["{$prefix}_email"] ?? null,
-                'tlf'     => !empty($mappedData["{$prefix}_tlf"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_tlf"])) : null,
-                'mobil'   => !empty($mappedData["{$prefix}_mobil"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_mobil"])) : null,
+                'tlf'     => ! empty($mappedData["{$prefix}_tlf"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_tlf"])) : null,
+                'mobil'   => ! empty($mappedData["{$prefix}_mobil"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_mobil"])) : null,
             ], fn ($val) => $val !== null && $val !== '');
 
-            if (empty($debitorData) || !class_exists(Debitorer::class)) {
+            if (empty($debitorData) || ! class_exists(Debitorer::class)) {
                 return;
             }
 
             $debitor = null;
-            if (!empty($cpr)) {
+            if (! empty($cpr)) {
                 $debitor = Debitorer::where('pnr', $cpr)->first();
             }
-            if (!$debitor && !empty($navn)) {
+            if (! $debitor && ! empty($navn)) {
                 $debitor = Debitorer::where('navn', $navn)->first();
             }
 
@@ -358,7 +482,12 @@ class ImportExecuteController extends Controller
         }
     }
 
-    private function extractHeaders(string $fullPath): array
+    /**
+     * Returnerer [headers, dataRows] for både Excel (.xlsx) og CSV.
+     *
+     * @return array{0: array, 1: array}
+     */
+    private function loadHeadersAndRows(string $fullPath): array
     {
         $handle = fopen($fullPath, 'rb');
         $fileHeader = fread($handle, 4);
@@ -368,41 +497,29 @@ class ImportExecuteController extends Controller
             $spreadsheet = IOFactory::load($fullPath);
             $worksheet = $spreadsheet->getActiveSheet();
             $allRows = $worksheet->toArray(null, true, true, false);
-            return !empty($allRows) ? array_shift($allRows) : [];
+            $headers = ! empty($allRows) ? array_shift($allRows) : [];
+            $rows = array_filter(
+                $allRows,
+                fn ($row) => ! empty(array_filter($row, fn ($cell) => $cell !== null && trim((string) $cell) !== ''))
+            );
+
+            return [$headers, array_values($rows)];
         }
 
         $delimiter = $this->detectDelimiter($fullPath);
         $file = fopen($fullPath, 'r');
-        $data = fgetcsv($file, 2048, $delimiter);
-        fclose($file);
-        return $data ?: [];
-    }
-
-    private function extractDataRows(string $fullPath): array
-    {
-        $handle = fopen($fullPath, 'rb');
-        $fileHeader = fread($handle, 4);
-        fclose($handle);
-
-        if ($fileHeader === "PK\x03\x04") {
-            $spreadsheet = IOFactory::load($fullPath);
-            $worksheet = $spreadsheet->getActiveSheet();
-            $allRows = $worksheet->toArray(null, true, true, false);
-            array_shift($allRows);
-            return array_filter($allRows, fn ($row) => !empty(array_filter($row, fn ($cell) => $cell !== null && trim((string) $cell) !== '')));
-        }
-
-        $delimiter = $this->detectDelimiter($fullPath);
-        $file = fopen($fullPath, 'r');
-        fgetcsv($file, 2048, $delimiter);
+        $headers = fgetcsv($file, 2048, $delimiter) ?: [];
         $rows = [];
+
         while (($data = fgetcsv($file, 2048, $delimiter)) !== false) {
-            if (!empty(array_filter($data, fn ($cell) => trim((string) $cell) !== ''))) {
+            if (! empty(array_filter($data, fn ($cell) => trim((string) $cell) !== ''))) {
                 $rows[] = $data;
             }
         }
+
         fclose($file);
-        return $rows;
+
+        return [$headers, $rows];
     }
 
     private function detectDelimiter(string $filePath): string
@@ -410,7 +527,8 @@ class ImportExecuteController extends Controller
         $handle = fopen($filePath, 'r');
         $firstLine = fgets($handle);
         fclose($handle);
-        return (!$firstLine || substr_count($firstLine, ';') >= substr_count($firstLine, ',')) ? ';' : ',';
+
+        return (! $firstLine || substr_count($firstLine, ';') >= substr_count($firstLine, ',')) ? ';' : ',';
     }
 
     private function mapHeadersToColumns(array $headers): array
@@ -445,127 +563,15 @@ class ImportExecuteController extends Controller
         foreach ($headers as $index => $header) {
             $normalized = mb_strtolower(trim((string) $header));
             foreach ($knownAliases as $dbField => $aliases) {
-                if (in_array($normalized, $aliases) && !isset($mapping[$dbField])) {
+                if (in_array($normalized, $aliases, true) && ! isset($mapping[$dbField])) {
                     $mapping[$dbField] = $index;
                 }
             }
         }
+
         return $mapping;
     }
 
-    private function formatNumericFields(array &$data): void
-    {
-        $fields = ['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'];
-        app(BelobService::class)->parseArrayFields($data, $fields, nullWhenEmpty: true);
-    }
-
-    public function rollback(ImportSession $session)
-    {
-        if ($session->status === 'rolled_back') {
-            return redirect()->back()->with('error', 'Denne import er allerede rullet tilbage.');
-        }
-
-        DB::beginTransaction();
-
-        try {
-            if (method_exists($session, 'sager')) {
-                $sager = $session->sager;
-
-                foreach ($sager as $sag) {
-                    if (method_exists($sag, 'kreditor')) {
-                        $sag->kreditor()->detach();
-                    }
-                    if (method_exists($sag, 'importSessions')) {
-                        $sag->importSessions()->detach();
-                    }
-                    if (method_exists($sag, 'debitor')) {
-                        $sag->debitor()->detach();
-                    }
-
-                    $sag->delete();
-                }
-            }
-
-            $session->update([
-                'status' => 'rolled_back',
-            ]);
-
-            DB::commit();
-
-            return redirect()->route('sager.import.log')
-                ->with('success', "Import session #{$session->id} blev rullet tilbage, og de tilknyttede sager er blevet slettet.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error("Rollback error for session #{$session->id}: " . $e->getMessage());
-
-            return redirect()->back()
-                ->with('error', 'Der opstod en fejl under tilbagerulning: ' . $e->getMessage());
-        }
-    }
-
-    public function retrySession(ImportSession $session)
-    {
-        if (!$session->file_path || !Storage::exists($session->file_path)) {
-            Log::warning("Retry session #{$session->id}: fil ikke fundet", [
-                'file_path' => $session->file_path,
-            ]);
-
-            return redirect()->route('sager.import.session', $session)
-                ->with('error', 'Den oprindelige importfil findes desværre ikke længere på serveren.');
-        }
-
-        $fullPath = Storage::path($session->file_path);
-        $headers = $this->extractHeaders($fullPath);
-        $dataRows = $this->extractDataRows($fullPath);
-        $totalRows = count($dataRows);
-
-        if (empty($headers) || $totalRows === 0) {
-            return redirect()->route('sager.import.session', $session)
-                ->with('error', 'Oprindelig fil indeholder ingen gyldige rækker.');
-        }
-
-        $templates = ImportMappingTemplate::where('kreditor_id', $session->kreditor_id)
-            ->orWhereNull('kreditor_id')
-            ->get();
-
-        $autoMapping = $this->mapHeadersToColumns($headers);
-
-        return view('sager.import.mapping', [
-            'kreditor'        => $session->kreditor,
-            'filePath'        => $session->file_path,
-            'duplicateAction' => 'replace',
-            'headers'         => $headers,
-            'totalRows'       => $totalRows,
-            'autoMapping'     => $autoMapping,
-            'templates'       => $templates,
-        ]);
-    }
-
-    public function updateTemplate(Request $request, ImportMappingTemplate $template)
-    {
-        $request->validate([
-            'navn' => 'required|string|max:255',
-            'mapping' => 'required|array',
-        ]);
-
-        $template->update([
-            'navn' => $request->input('navn'),
-            'mapping' => array_flip(array_filter($request->input('mapping'))),
-        ]);
-
-        return redirect()->back()->with('success', 'Skabelonen blev opdateret succesfuldt.');
-    }
-
-    public function destroyTemplate(ImportMappingTemplate $template)
-    {
-        $template->delete();
-
-        return redirect()->back()->with('success', 'Skabelonen er blevet slettet.');
-    }
-
-    /**
-     * Finder eller opretter KTR (Kontrakttype) og tilknytter via pivot-tabellen sager_ktr.
-     */
     private function handleKtrImport(Sager $sag, ?string $ktrValue): void
     {
         if (empty($ktrValue)) {
@@ -576,14 +582,12 @@ class ImportExecuteController extends Controller
         $normalizedInput = mb_strtolower(preg_replace('/[\s\-]+/', '', $rawKtrValue));
 
         try {
-            $ktr = \App\Models\KTR::where('tekst', $rawKtrValue)
+            $ktr = KTR::where('tekst', $rawKtrValue)
                 ->orWhere('forkortelse', $rawKtrValue)
                 ->first();
 
-            if (!$ktr) {
-                $allKtr = \App\Models\KTR::all();
-
-                $ktr = $allKtr->first(function ($item) use ($normalizedInput) {
+            if (! $ktr) {
+                $ktr = KTR::all()->first(function ($item) use ($normalizedInput) {
                     $dbTekst = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->tekst));
                     $dbForkortelse = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->forkortelse));
 
@@ -591,8 +595,8 @@ class ImportExecuteController extends Controller
                 });
             }
 
-            if (!$ktr) {
-                $ktr = \App\Models\KTR::create([
+            if (! $ktr) {
+                $ktr = KTR::create([
                     'tekst' => $rawKtrValue,
                 ]);
             }
