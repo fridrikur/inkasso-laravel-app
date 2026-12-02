@@ -411,21 +411,19 @@ class Sager extends Model
         return $query;
     }
 
-    public function getHovedstolAttribute($value)
+    public function getHovedstolAttribute($value): float
     {
-        if (empty($value)) {
-            return 0.0;
-        }
+        return $this->parseBelob($value);
+    }
 
-        if (is_numeric($value)) {
-            return (float) $value;
-        }
+    public function getRestgaeldDkgAttribute($value): float
+    {
+        return $this->parseBelob($value);
+    }
 
-        // Rens dansk format (fjern tusindtals-punktum og skift komma til punktum)
-        $clean = str_replace('.', '', $value);
-        $clean = str_replace(',', '.', $clean);
-
-        return (float) $clean;
+    public function getNMdlydelseAttribute($value): float
+    {
+        return $this->parseBelob($value);
     }
 
     public function getStatusAttribute()
@@ -472,16 +470,6 @@ class Sager extends Model
         return is_numeric($clean) ? (float) $clean : 0.0;
     }
 
-    public function getRestgaeldDkgAttribute($value): float
-    {
-        return $this->parseCurrencyValue($value);
-    }
-
-    public function getNMdlydelseAttribute($value): float
-    {
-        return $this->parseCurrencyValue($value);
-    }
-
     public function formatBelob(mixed $value): string
     {
         return number_format($this->parseCurrencyValue($value), 2, ',', '.');
@@ -489,16 +477,44 @@ class Sager extends Model
 
     protected function parseBelob(mixed $value): float
     {
-        if (empty($value) && $value !== 0 && $value !== '0') {
+        if ($value === null || $value === '') {
             return 0.0;
         }
 
-        if (is_numeric($value)) {
+        if (is_int($value) || is_float($value)) {
             return (float) $value;
         }
 
-        $clean = str_replace('.', '', (string) $value);
-        $clean = str_replace(',', '.', $clean);
+        $clean = trim((string) $value);
+        if ($clean === '') {
+            return 0.0;
+        }
+
+        // 1. Dansk format med komma: "1.200,50" -> "1200.50"
+        if (str_contains($clean, ',')) {
+            $clean = str_replace('.', '', $clean);
+            $clean = str_replace(',', '.', $clean);
+            return is_numeric($clean) ? (float) $clean : 0.0;
+        }
+
+        // 2. Flere punktummer: "1.234.567" -> tusindtalspunktummer fjernes
+        if (substr_count($clean, '.') > 1) {
+            $clean = str_replace('.', '', $clean);
+            return is_numeric($clean) ? (float) $clean : 0.0;
+        }
+
+        // 3. Ét punktum uden komma: tjek om det ligner tusindtal (præcis 3 cifre efter '.') eller decimal
+        if (str_contains($clean, '.')) {
+            [$intPart, $decPart] = explode('.', $clean, 2);
+
+            // Kun tusindtal hvis der er præcis 3 cifre efter punktummet og intPart ikke er 0
+            if (strlen($decPart) === 3 && ctype_digit($decPart) && $intPart !== '0') {
+                return is_numeric($intPart . $decPart) ? (float) ($intPart . $decPart) : 0.0;
+            }
+
+            // Ellers behandles punktummet som decimaltegn (f.eks. "1.2000" -> 1.2 -> 1,20)
+            return is_numeric($clean) ? (float) $clean : 0.0;
+        }
 
         return is_numeric($clean) ? (float) $clean : 0.0;
     }
