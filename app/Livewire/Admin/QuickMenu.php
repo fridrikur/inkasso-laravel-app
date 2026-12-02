@@ -40,15 +40,23 @@ class QuickMenu extends Component
 
         // 2. Hvis kreditoren ikke findes i databasen, vis en pæn besked frem for at crashe
         if (! $kreditor) {
-            session()->flash('error', 'Kreditoren kunne ikke findes i databasen.');
+            app(\App\Services\ToastService::class)->error('Kreditoren kunne ikke findes i databasen.');
+            return;
+        }
+
+        // 3. Tjek om sagsimport er tilladt for kreditoren
+        if (! $kreditor->allowsCaseImport()) {
+            app(\App\Services\ToastService::class)->error(
+                "Import af sager er ikke tilladt for {$kreditor->navn}."
+            );
             return;
         }
 
         $this->closeQuickMenu();
 
-        // 3. Sender selve Kreditorer-modellen videre til ruten
+        // 4. Sender kreditoren videre til import-formularen
         return redirect()->route('sager.import.form', [
-            'kreditor' => $kreditor->id
+            'kreditor' => $kreditor->id,
         ]);
     }
 
