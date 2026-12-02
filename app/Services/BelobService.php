@@ -18,37 +18,62 @@ class BelobService
             return is_finite($value) ? (float) $value : 0.0;
         }
 
-        if (!is_string($value)) {
+        if (! is_string($value)) {
             return 0.0;
         }
 
         // Fjern valuta ("kr.", "DKK", "$"), almindelige mellemrum og non-breaking spaces
         $clean = preg_replace('/[^\d,.\-]/u', '', trim($value));
-        if ($clean === null || $clean === '' || $clean === '-' || $clean === ',') {
+        if ($clean === null || $clean === '' || $clean === '-' || $clean === ',' || $clean === '.') {
             return 0.0;
         }
 
-        // 1. Dansk format med komma: komma er decimaltegn, punktum er tusindtal
-        // Eksempel: "1.751,00" -> "1751.00", "1751,00" -> "1751.00", "1.200,50" -> "1200.50"
-        if (str_contains($clean, ',')) {
-            $normalized = str_replace('.', '', $clean);
-            $normalized = str_replace(',', '.', $normalized);
+        $hasComma = str_contains($clean, ',');
+        $hasDot = str_contains($clean, '.');
+
+        // 1. Både komma og punktum: det sidste skilletegn er decimaltegn
+        if ($hasComma && $hasDot) {
+            $lastComma = strrpos($clean, ',');
+            $lastDot = strrpos($clean, '.');
+
+            if ($lastComma > $lastDot) {
+                // Dansk format: "1.234,56" -> "1234.56"
+                $normalized = str_replace('.', '', $clean);
+                $normalized = str_replace(',', '.', $normalized);
+            } else {
+                // Engelsk format: "31,250.00" -> "31250.00"
+                $normalized = str_replace(',', '', $clean);
+            }
 
             return is_numeric($normalized) ? (float) $normalized : 0.0;
         }
 
-        // 2. Flere punktummer uden komma: f.eks. "1.234.567" -> tusindtalspunktummer fjernes
+        // 2. Kun komma (ingen punktum): typisk dansk decimaltegn ("1751,00" eller "1,25")
+        if ($hasComma) {
+            $parts = explode(',', $clean);
+            // Hvis der er flere kommaer eller præcis 3 cifre efter sidste komma uden decimaler, kan det være tusindtal
+            if (count($parts) === 2 && strlen($parts[1]) !== 3) {
+                $normalized = str_replace(',', '.', $clean);
+
+                return is_numeric($normalized) ? (float) $normalized : 0.0;
+            }
+
+            $normalized = str_replace(',', '', $clean);
+
+            return is_numeric($normalized) ? (float) $normalized : 0.0;
+        }
+
+        // 3. Flere punktummer uden komma: tusindtalspunktummer fjernes ("1.234.567")
         if (substr_count($clean, '.') > 1) {
             $normalized = str_replace('.', '', $clean);
 
             return is_numeric($normalized) ? (float) $normalized : 0.0;
         }
 
-        // 3. Ét punktum uden komma:
-        // - Hvis der er præcis 3 cifre efter punktummet og heltallet ikke er "0" (f.eks. "1.751" eller "31.250"),
-        //   behandles punktummet som tusindtal.
-        // - Ellers (f.eks. "1751.00" eller "1.2000") behandles det som decimalpunktum.
-        if (str_contains($clean, '.')) {
+        // 4. Ét punktum uden komma:
+        // Hvis der er præcis 3 cifre efter punktummet og heltallet ikke er "0" (f.eks. "31.250"), er det tusindtal.
+        // Ellers (f.eks. "31250.00" eller "1.2000") er det decimalpunktum.
+        if ($hasDot) {
             [$intPart, $decPart] = explode('.', $clean, 2);
             $intDigits = ltrim($intPart, '-');
 
