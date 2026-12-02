@@ -38,6 +38,13 @@
         </button>
 
         <button type="button"
+            @click="activeTab = 'debitorer'"
+            :class="activeTab === 'debitorer' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
+            👤 Debitorer
+        </button>
+
+        <button type="button"
             @click="activeTab = 'brev-import'"
             :class="activeTab === 'brev-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
             class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
@@ -152,6 +159,39 @@
                 >
                     <span wire:loading.remove wire:target="runKreditorerImport">Start kreditor-import 🏢</span>
                     <span wire:loading wire:target="runKreditorerImport">Importerer kreditorer... ⏳</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ========================================== --}}
+    {{-- FANE: DEBITOR IMPORT                       --}}
+    {{-- ========================================== --}}
+    <div x-show="activeTab === 'debitorer'" class="space-y-6">
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div>
+                <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Debitorer (SQL)</h3>
+                <p class="text-[11px] text-slate-500">Indlæs debitorer direkte fra <code>debitors.sql</code> i <code>storage/</code> uden at køre hele system-importen.</p>
+            </div>
+
+            <div class="max-w-xs">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">Debitor SQL Fil</label>
+                <input
+                    type="text"
+                    wire:model="debitorFile"
+                    class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none focus:border-indigo-500"
+                >
+            </div>
+
+            <div class="pt-2 flex justify-end">
+                <button
+                    type="button"
+                    wire:click="runDebitorerImport"
+                    wire:loading.attr="disabled"
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                    <span wire:loading.remove wire:target="runDebitorerImport">Start debitor-import 👤</span>
+                    <span wire:loading wire:target="runDebitorerImport">Importerer debitorer... ⏳</span>
                 </button>
             </div>
         </div>

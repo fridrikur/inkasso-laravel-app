@@ -1326,6 +1326,101 @@ class DataImporter extends Component
         }
     }
 
+    public function runDebitorerImport()
+    {
+        set_time_limit(120);
+
+        $relativeFile = ltrim((string) ($this->debitorFile ?? ''), '/\\');
+        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
+
+        if ($relativeFile === '' || ! file_exists($filePath)) {
+            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
+            if ($appFallback !== '' && file_exists($appFallback)) {
+                $filePath = $appFallback;
+            } else {
+                $msg = "Kunne ikke finde filen '{$this->debitorFile}' i storage-mappen.";
+                \Illuminate\Support\Facades\Log::warning('runDebitorerImport: Fil ikke fundet', [
+                    'debitorFile' => $this->debitorFile,
+                    'checked'     => $filePath,
+                    'fallback'    => $appFallback,
+                ]);
+
+                $this->systemFlashType = 'error';
+                $this->systemFlashMessage = $msg;
+                session()->flash('error', $msg);
+                app(\App\Services\ToastService::class)->error($msg);
+
+                return;
+            }
+        }
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            DB::statement('SET NAMES utf8mb4;');
+
+            // Undgå 1050 Table already exists ved genkørsel af dump
+            DB::statement('DROP TABLE IF EXISTS `debitor`;');
+
+            $sql = file_get_contents($filePath);
+            DB::unprepared($sql);
+
+            // Hvis SQL-dumpen indlæser en gammel 'debitor'-tabel, overføres rækker til 'debitors'
+            if (Schema::hasTable('debitor') && Schema::hasTable('debitors')) {
+                $targetCols = Schema::getColumnListing('debitors');
+                $rows = DB::table('debitor')->get();
+
+                foreach ($rows as $row) {
+                    $rowArr = (array) $row;
+                    $payload = array_intersect_key($rowArr, array_flip($targetCols));
+
+                    if (in_array('created_at', $targetCols, true) && empty($payload['created_at'])) {
+                        $payload['created_at'] = now();
+                    }
+                    if (in_array('updated_at', $targetCols, true)) {
+                        $payload['updated_at'] = now();
+                    }
+
+                    if (! empty($payload['id'])) {
+                        DB::table('debitors')->updateOrInsert(
+                            ['id' => $payload['id']],
+                            $payload
+                        );
+                    } elseif (! empty($payload)) {
+                        DB::table('debitors')->insert($payload);
+                    }
+                }
+            }
+
+            if (Schema::hasTable('debitors') && Schema::hasColumn('debitors', 'created_at')) {
+                DB::table('debitors')->whereNull('created_at')->update([
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+
+            $count = Schema::hasTable('debitors') ? DB::table('debitors')->count() : 0;
+            $successMsg = "🎉 Debitorer importeret fra {$this->debitorFile} ({$count} debitorer i debitors-tabellen).";
+
+            $this->systemFlashType = 'success';
+            $this->systemFlashMessage = $successMsg;
+            session()->flash('success', $successMsg);
+            app(\App\Services\ToastService::class)->success($successMsg);
+        } catch (Throwable $e) {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            \Illuminate\Support\Facades\Log::error('runDebitorerImport fejlede: ' . $e->getMessage(), [
+                'file' => $filePath,
+            ]);
+
+            $errorMsg = 'Fejl ved import af debitorer: ' . $e->getMessage();
+            $this->systemFlashType = 'error';
+            $this->systemFlashMessage = $errorMsg;
+            session()->flash('error', $errorMsg);
+            app(\App\Services\ToastService::class)->error($errorMsg);
+        }
+    }
+    
     public function render()
     {
         return view('imports.data-importer', [
