@@ -488,33 +488,18 @@ class Sager extends Model
     }
 
     protected function parseBelob(mixed $value): float
-{
-    if (empty($value) && $value !== 0 && $value !== '0') {
-        return 0.0;
+    {
+        if (empty($value) && $value !== 0 && $value !== '0') {
+            return 0.0;
+        }
+
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+
+        $clean = str_replace('.', '', (string) $value);
+        $clean = str_replace(',', '.', $clean);
+
+        return is_numeric($clean) ? (float) $clean : 0.0;
     }
-
-    if (is_numeric($value)) {
-        return (float) $value;
-    }
-
-    $clean = str_replace('.', '', (string) $value);
-    $clean = str_replace(',', '.', $clean);
-
-    return is_numeric($clean) ? (float) $clean : 0.0;
-}
-
-public function getHovedstolAttribute($value): float
-{
-    return $this->parseBelob($value);
-}
-
-public function getRestgaeldDkgAttribute($value): float
-{
-    return $this->parseBelob($value);
-}
-
-public function getNMdlydelseAttribute($value): float
-{
-    return $this->parseBelob($value);
-}
 }
