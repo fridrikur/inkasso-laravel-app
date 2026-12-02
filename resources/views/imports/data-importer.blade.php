@@ -12,6 +12,15 @@
         </div>
     </div>
 
+    {{-- TOAST-BESKEDER --}}
+    {{-- KUN TIL BAGGRUNDSIMPORT (checkSystemImportStatus) --}}
+    @if (!empty($systemFlashMessage))
+        <div class="p-4 {{ $systemFlashType === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900' }} border rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
+            <span class="text-base">{{ $systemFlashType === 'success' ? '✅' : '⚠️' }}</span>
+            <div class="flex-1">{!! $systemFlashMessage !!}</div>
+        </div>
+    @endif
+
     {{-- FANE NAVIGATION --}}
     <div class="flex border-b border-slate-200 gap-2 overflow-x-auto">
         <button type="button"
