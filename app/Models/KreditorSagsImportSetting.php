@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class KreditorSagsImportSetting extends Model
 {
-    protected $table = 'kreditor_import_settings';
+    protected $table = 'kreditor_sags_import_settings';
 
     protected $fillable = [
         'kreditor_id',
