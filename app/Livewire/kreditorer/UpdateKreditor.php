@@ -29,10 +29,16 @@ class UpdateKreditor extends Component
         $users = User::withCount('kreditorer')->get();
         $kreditorer = Kreditorer::all();
         $debitorer = Debitorer::all();
-        $sagsbehandlere = Sagsbehandler::withCount('kreditor')->get();
+        $sagsbehandlere = Sagsbehandler::withCount('kreditorer')->get();
         $sager = Sager::all();
-        $hovedsagsbehandler = Sagsbehandler::all();
-        
-        return view('livewire.kreditorer.create-kreditor',['kreditorer' => $kreditorer, 'users' => $users, 'sagsbehandlere' => $sagsbehandlere, 'sager' => $sager, 'debitorer' => $debitorer, 'hovedsagsbehandler' => $hovedsagsbehandler]);
+
+        return view('livewire.kreditorer.create-kreditor', [
+            'kreditorer' => $kreditorer,
+            'users' => $users,
+            'sagsbehandlere' => $sagsbehandlere,
+            'sager' => $sager,
+            'debitorer' => $debitorer,
+            'hovedsagsbehandler' => $sagsbehandlere,
+        ]);
     }
 }
