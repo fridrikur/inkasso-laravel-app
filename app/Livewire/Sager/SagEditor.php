@@ -1700,4 +1700,15 @@ class SagEditor extends Component
     {
         $this->releaseLock();
     }
+
+    public function closeSag()
+    {
+        $this->releaseLock();
+
+        $route = auth()->user()->hasRole('Admin')
+            ? 'sager.index'
+            : 'medarbejder.sager.index';
+
+        return $this->redirect(route($route), navigate: true);
+    }
 }

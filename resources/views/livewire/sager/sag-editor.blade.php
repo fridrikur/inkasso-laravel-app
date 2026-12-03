@@ -1,6 +1,7 @@
 <div
     wire:poll.5s="checkTakeoverRequests"
     x-data="{
+        isClosingIntentionally: false,
         playAudio(uri) {
             try {
                 const audio = new Audio(uri);
@@ -8,15 +9,16 @@
                 audio.play().catch(e => console.log('Audio autoplay restricted'));
             } catch (err) {}
         },
-        sendReleaseBeacon() {
-            const sagId = @this.get('sagId');
-            if (!sagId || !navigator.sendBeacon) return;
-
-            const formData = new FormData();
-            formData.append('sag_id', sagId);
-            formData.append('_token', '{{ csrf_token() }}');
-
-            navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
+        handleBeforeUnload(e) {
+            if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
+            e.preventDefault();
+            e.returnValue = '';
+        },
+        handleLivewireNavigating(e) {
+            if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
+            if (!window.confirm('Du har ikke klikket på \"Luk sag\". Vil du forlade sagen alligevel?')) {
+                e.preventDefault();
+            }
         }
     }"
     x-on:livewire:navigating.window="@this.call('releaseLock')"
@@ -484,6 +486,15 @@
                     @endif
                 </div>
             </div>
+            @if($sag && $sag->exists && !$isLockedByOther)
+                <button
+                    type="button"
+                    wire:click="closeSag"
+                    class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer border border-white/15"
+                >
+                    Luk sag
+                </button>
+            @endif
         </div>
     </div>
             
