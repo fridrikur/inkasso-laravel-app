@@ -496,6 +496,26 @@ Route::post('/release-sag-lock/{id}', function ($id) {
     Cache::forget("sag_lock_$id");
 });
 
+Route::post('/sager/release-lock', function (Request $request) {
+    $sagId = (int) $request->input('sag_id');
+
+    if (! $sagId || ! auth()->check()) {
+        return response()->noContent();
+    }
+
+    SagLock::where('sag_id', $sagId)
+        ->where('user_id', auth()->id())
+        ->delete();
+
+    SagActivity::where('sag_id', $sagId)
+        ->where('user_id', auth()->id())
+        ->update([
+            'is_editing' => false,
+        ]);
+
+    return response()->noContent();
+})->middleware('auth')->name('sager.release-lock');
+
 Route::get('/sager/papirkurv', \App\Livewire\Sager\Papirkurv::class)->name('sager.papirkurv');
 
 Route::get('/two-factor-login', TwoFactorLogin::class)->name('two-factor.login');

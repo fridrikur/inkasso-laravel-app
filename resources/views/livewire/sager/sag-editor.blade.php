@@ -9,23 +9,20 @@
                 audio.play().catch(e => console.log('Audio autoplay restricted'));
             } catch (err) {}
         },
-        releaseLockOnLeave() {
-            const sagId = @this.get('sag.id');
-            if (!sagId) return;
+        releaseLockBeacon() {
+            const sagId = @this.get('sagId');
+            if (!sagId || !navigator.sendBeacon) return;
 
-            if (navigator.sendBeacon) {
-                const formData = new FormData();
-                formData.append('sag_id', sagId);
-                const token = document.querySelector('meta[name=\"csrf-token\"]')?.getAttribute('content');
-                if (token) formData.append('_token', token);
-                navigator.sendBeacon('/sager/release-lock', formData);
-            }
+            const formData = new FormData();
+            formData.append('sag_id', sagId);
+            const token = document.querySelector('meta[name=\'csrf-token\']')?.getAttribute('content');
+            if (token) formData.append('_token', token);
 
-            @this.call('releaseLock');
+            navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
         }
     }"
-    x-on:livewire:navigating.window="releaseLockOnLeave()"
-    x-on:pagehide.window="releaseLockOnLeave()"
+    x-on:livewire:navigating.window="@this.call('releaseLock')"
+    x-on:pagehide.window="releaseLockBeacon()"
     @play-knock-sound.window="playAudio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUaGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA')"
     @play-success-sound.window="playAudio('data:audio/wav;base64,UklGRigFAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQFAACAgICAgICAgICA')"
     style="background-color: var(--theme-sag-editor-wrapper-bg);"

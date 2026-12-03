@@ -47,6 +47,8 @@ class SagEditor extends Component
 
     use WithFileUploads; // Gør det muligt at uploade filer med Livewire
 
+    public ?int $sagId = null;
+
     public string $activeTab = 'stamdata';
     public bool $currentsagLocked = false;
     
@@ -284,6 +286,7 @@ class SagEditor extends Component
 
         // 🟢 Kun load relationer hvis sagen rent faktisk findes i databasen!
         if ($this->sag->exists) {
+            $this->sagId = $this->sag->id;
             $this->sag->load([
                 'kreditor',
                 'sagsbehandler',
