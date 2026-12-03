@@ -1,3 +1,7 @@
+@php
+    $isEditing = !empty($kreditor?->exists);
+@endphp
+
 <div class="min-h-screen bg-slate-100">
 
     <div class="max-w-4xl mx-auto py-10 px-6">
@@ -6,14 +10,14 @@
         <div class="mb-8">
             <div class="flex items-center gap-4">
                 <div class="h-14 w-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-2xl shadow">
-                    +
+                    {{ $isEditing ? '✎' : '+' }}
                 </div>
                 <div>
                     <h1 class="text-3xl font-bold text-slate-900">
-                        Opret kreditor
+                        {{ $isEditing ? 'Redigér kreditor' : 'Opret kreditor' }}
                     </h1>
                     <p class="text-slate-500">
-                        Registrér en ny kreditor i systemet
+                        {{ $isEditing ? 'Opdatér stamdata for ' . $kreditor->navn : 'Registrér en ny kreditor i systemet' }}
                     </p>
                 </div>
             </div>
@@ -111,7 +115,7 @@
                             type="submit"
                             class="px-6 py-3 rounded-xl bg-blue-600 text-white font-medium shadow hover:bg-blue-700 transition"
                         >
-                            Opret kreditor
+                            {{ $isEditing ? 'Gem' : 'Opret kreditor' }}
                         </button>
                     </div>
 
