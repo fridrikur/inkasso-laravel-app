@@ -1,7 +1,6 @@
 <div
     wire:poll.5s="checkTakeoverRequests"
     x-data="{
-        isClosingIntentionally: false,
         init() {
             const id = @this.get('sagId');
             if (id && @this.get('isEditMode')) {
@@ -25,24 +24,19 @@
             navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
             window.__activeSagId = null;
         },
-        handleLivewireNavigating(e) {
-            if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
-
-            if (!window.confirm('Du har ikke klikket på \'Luk sag\'. Vil du forlade sagen alligevel?')) {
-                e.preventDefault();
-                return;
-            }
+        handleLivewireNavigating() {
+            if (!@this.get('isEditMode')) return;
 
             this.releaseLockBeacon();
         }
     }"
-    x-on:livewire:navigating.window="handleLivewireNavigating($event)"
+    x-on:livewire:navigating.window="handleLivewireNavigating()"
     x-on:pagehide.window="releaseLockBeacon()"
     @play-knock-sound.window="playAudio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUaGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA')"
     @play-success-sound.window="playAudio('data:audio/wav;base64,UklGRigFAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQFAACAgICAgICAgICA')"
     style="background-color: var(--theme-sag-editor-wrapper-bg);"
     class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
->    
+>  
 
 {{-- SPINNER OVERLAY (Vises KUN ved indlæsning og fane-skift) --}}
     <div 
