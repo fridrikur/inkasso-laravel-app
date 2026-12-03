@@ -29,6 +29,21 @@ class UpdateKreditor extends Component
         return ((int) ($maxLotusId ?? 0)) + 1;
     }
 
+    #[Computed]
+    public function lotusIdExists(): bool
+    {
+        $lotusId = $this->form->lotusID;
+
+        if ($lotusId === null || $lotusId === '') {
+            return false;
+        }
+
+        return Kreditorer::query()
+            ->where('lotusID', $lotusId)
+            ->when($this->kreditor?->id, fn ($q, $id) => $q->where('id', '!=', $id))
+            ->exists();
+    }
+
     public function mount(Kreditorer $kreditor)
     {
         $this->form->kreditor = $kreditor; 
