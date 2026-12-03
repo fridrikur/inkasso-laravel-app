@@ -492,10 +492,6 @@ Route::middleware(['auth', 'verified', 'role:Kreditor'])
 |--------------------------------------------------------------------------
 */
 
-Route::post('/release-sag-lock/{id}', function ($id) {
-    Cache::forget("sag_lock_$id");
-});
-
 Route::post('/sager/release-lock', function (Request $request) {
     $sagId = (int) $request->input('sag_id');
 

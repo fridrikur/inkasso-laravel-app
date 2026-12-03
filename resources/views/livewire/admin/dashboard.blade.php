@@ -354,7 +354,7 @@
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     
     {{-- 📂 BOKS 1: ÅBNE SAGER (UNDER REDIGERING) --}}
-    <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-4">
+    <div wire:poll.5s class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 space-y-4">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm font-bold">📂</span>
