@@ -1,5 +1,4 @@
-{{-- YDERSTE WRAPPER MED STABIL LYD- OG EVENT-HANDLER --}}
-<div 
+<div
     wire:poll.5s="checkTakeoverRequests"
     x-data="{
         playAudio(uri) {
@@ -9,14 +8,13 @@
                 audio.play().catch(e => console.log('Audio autoplay restricted'));
             } catch (err) {}
         },
-        releaseLockBeacon() {
+        sendReleaseBeacon() {
             const sagId = @this.get('sagId');
             if (!sagId || !navigator.sendBeacon) return;
 
             const formData = new FormData();
             formData.append('sag_id', sagId);
-            const token = document.querySelector('meta[name=\'csrf-token\']')?.getAttribute('content');
-            if (token) formData.append('_token', token);
+            formData.append('_token', '{{ csrf_token() }}');
 
             navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
         }
