@@ -30,7 +30,7 @@ class UpdateKreditor extends Component
         $kreditorer = Kreditorer::all();
         $debitorer = Debitorer::all();
         $sagsbehandlere = Sagsbehandler::withCount('kreditorer')->get();
-        $sager = Sager::all();
+        $sager = Sager::all(); //
 
         return view('livewire.kreditorer.create-kreditor', [
             'kreditorer' => $kreditorer,
