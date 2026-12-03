@@ -9,12 +9,26 @@ use App\Models\Sagsbehandler;
 use App\Livewire\Forms\KreditorForm;
 use App\Models\User;
 use App\Models\Sager;
+use Livewire\Attributes\Computed;
 
 class UpdateKreditor extends Component
 {
     public ?Kreditorer $kreditor;
     public KreditorForm $form;
     
+    #[Computed]
+    public function suggestedLotusId(): int
+    {
+        $maxLotusId = Kreditorer::query()
+            ->whereNotNull('lotusID')
+            ->get()
+            ->map(fn ($k) => is_numeric($k->lotusID) ? (int) $k->lotusID : null)
+            ->filter()
+            ->max();
+
+        return ((int) ($maxLotusId ?? 0)) + 1;
+    }
+
     public function mount(Kreditorer $kreditor)
     {
         $this->form->kreditor = $kreditor; 
