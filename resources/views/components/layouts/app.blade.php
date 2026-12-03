@@ -683,31 +683,6 @@ document.addEventListener("DOMContentLoaded", function () {
         // Kort pause så Livewire/Alpine nåede at opdatere DOM'en efter blur
         setTimeout(openPrintWindow, 180);
     };
-    
-    window.triggerSagLeave = function (event = null) {
-        const sagId = window.__activeSagId ?? null;
-        if (!sagId) return true;
-
-        const ok = window.confirm('Du har ikke klikket på \'Luk sag\'. Vil du forlade sagen alligevel?');
-        if (!ok) {
-            if (event) event.preventDefault();
-            return false;
-        }
-
-        window.dispatchEvent(new CustomEvent('sag-menu-navigating', {
-            detail: { sagId }
-        }));
-
-        if (navigator.sendBeacon) {
-            const data = new FormData();
-            data.append('sag_id', sagId);
-            data.append('_token', '{{ csrf_token() }}');
-            navigator.sendBeacon('{{ route('sager.release-lock') }}', data);
-        }
-
-        window.__activeSagId = null;
-        return true;
-    };
 </script>
 {{-- GLOBAL TOAST CONTAINER (Lytter automatisk på alle dispatches fra Livewire-komponenter) --}}
 <x-toaster />
