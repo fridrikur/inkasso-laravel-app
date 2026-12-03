@@ -885,11 +885,24 @@ class SagEditor extends Component
 
     public function releaseLock(): void
     {
+        if (! $this->sag?->id || ! auth()->check()) {
+            return;
+        }
+
         SagLock::where('sag_id', $this->sag->id)
             ->where('user_id', auth()->id())
             ->delete();
 
+        SagActivity::where('sag_id', $this->sag->id)
+            ->where('user_id', auth()->id())
+            ->update([
+                'is_editing' => false,
+            ]);
+
         $this->hasLock = false;
+        $this->isLockedByOther = false;
+        $this->currentsagLocked = false;
+        $this->lock = null;
     }
     
     public function acquireLock(): void
@@ -1677,5 +1690,11 @@ class SagEditor extends Component
     public function formatNumber(mixed $value, int $decimals = 2): string
     {
         return app(BelobService::class)->format($value, $decimals);
+    }
+
+    #[On('release-sag-lock')]
+    public function handleReleaseLock(): void
+    {
+        $this->releaseLock();
     }
 }
