@@ -291,142 +291,17 @@ class DataImporter extends Component
 
     public function executeImport()
     {
-        if (!$this->file || empty($this->mapping)) {
-            session()->flash('error', 'Du skal vælge en fil og parre mindst ét felt før du kan importere.');
+        if ($this->importType === 'kreditorer') {
+            $this->runKreditorerImport();
             return;
         }
 
-        try {
-            $absolutePath = $this->file->getRealPath();
-            $stream = fopen($absolutePath, 'r');
-            if (!$stream) {
-                session()->flash('error', 'Kunne ikke åbne den uploadede fil.');
-                return;
-            }
-
-            $firstLine = fgets($stream);
-            rewind($stream);
-            $delimiter = (str_contains($firstLine, ';')) ? ';' : ',';
-            
-            $header = fgetcsv($stream, 0, $delimiter);
-            $header = $header ? array_map('trim', $header) : [];
-            
-            $table = match($this->importType) {
-                'sager' => 'sagers',
-                'kreditorer' => 'kreditors',
-                'debitorer' => 'debitors',
-                default => 'sagers',
-            };
-
-            $relationRules = [
-                'kreditor_id'      => ['table' => 'sager_kreditor',      'lookup_table' => 'kreditors',     'lookup_col' => 'lotusID',     'foreign_key' => 'kreditor_id'],
-                'debitor_id'       => ['table' => 'sager_debitor',       'lookup_table' => 'debitors',      'lookup_col' => 'id',          'foreign_key' => 'debitor_id'],
-                'status_id'        => ['table' => 'sager_status',        'lookup_table' => 'status',        'lookup_col' => 'forkortelse', 'foreign_key' => 'status_id'],
-                'bemaerkning_id'   => ['table' => 'sager_bemaerkning',   'lookup_table' => 'bemaerkning',   'lookup_col' => 'forkortelse', 'foreign_key' => 'bemaerkning_id'],
-                'afslutning_id'    => ['table' => 'sager_afslutning',    'lookup_table' => 'afslutning',    'lookup_col' => 'forkortelse', 'foreign_key' => 'afslutning_id'],
-                'ktr_id'           => ['table' => 'sager_ktr',           'lookup_table' => 'ktr',           'lookup_col' => 'forkortelse', 'foreign_key' => 'ktr_id'],
-                'sagsbehandler_id' => ['table' => 'sager_sagsbehandler', 'lookup_table' => 'sagsbehandlers', 'lookup_col' => 'id',          'foreign_key' => 'sagsbehandler_id'],
-                'konsulent_id'     => ['table' => 'sager_konsulent',     'lookup_table' => 'konsulenters',  'lookup_col' => 'id',          'foreign_key' => 'konsulent_id'],
-            ];
-
-            $importedCount = 0;
-            $globalErrors = [];
-            $rowNumber = 1;
-            $lookupCache = []; 
-
-            DB::transaction(function () use ($stream, $delimiter, $header, $table, $relationRules, &$importedCount, &$globalErrors, &$rowNumber, &$lookupCache) {
-                while (($row = fgetcsv($stream, 0, $delimiter)) !== false) {
-                    $rowNumber++;
-                    if (empty(array_filter($row))) continue;
-
-                    $dataToInsert = [];
-                    $resolvedRelations = [];
-                    $rowHasError = false;
-                    $rowErrors = [];
-
-                    foreach ($this->mapping as $targetField => $sourceColumnName) {
-                        if (empty($sourceColumnName)) continue;
-
-                        $sourceIndex = array_search($sourceColumnName, $header);
-                        if ($sourceIndex !== false && isset($row[$sourceIndex])) {
-                            $value = trim($row[$sourceIndex]);
-                            if ($value === '') continue;
-
-                            if ($targetField === 'token_id') {
-                                continue; 
-                            }
-
-                            if (isset($relationRules[$targetField])) {
-                                $rule = $relationRules[$targetField];
-                                $cacheKey = "{$rule['lookup_table']}_{$value}";
-
-                                if (!isset($lookupCache[$cacheKey])) {
-                                    $lookupCache[$cacheKey] = DB::table($rule['lookup_table'])
-                                        ->where($rule['lookup_col'], $value)
-                                        ->first();
-                                }
-
-                                $relatedRecord = $lookupCache[$cacheKey];
-
-                                if (!$relatedRecord) {
-                                    $rowErrors[] = "Række $rowNumber: Kunne ikke finde match i '{$rule['lookup_table']}' for værdien '$value'.";
-                                    $rowHasError = true;
-                                    continue;
-                                }
-
-                                $resolvedRelations[$targetField] = [
-                                    'table' => $rule['table'],
-                                    'foreign_key' => $rule['foreign_key'],
-                                    'id' => $relatedRecord->id,
-                                ];
-                            } else {
-                                $dataToInsert[$targetField] = $value;
-                            }
-                        }
-                    }
-
-                    if ($rowHasError) {
-                        if (count($globalErrors) < 10) {
-                            $globalErrors = array_merge($globalErrors, $rowErrors);
-                        }
-                        continue; 
-                    }
-
-                    $sagId = DB::table($table)->insertGetId(array_merge($dataToInsert, [
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]));
-
-                    foreach ($resolvedRelations as $rel) {
-                        DB::table($rel['table'])->insert([
-                            'sag_id' => $sagId,
-                            $rel['foreign_key'] => $rel['id'],
-                            'created_at' => now(),
-                        ]);
-                    }
-
-                    $importedCount++;
-                }
-            });
-
-            fclose($stream);
-
-            if (!empty($globalErrors)) {
-                session()->flash('error', 'Import gennemført med fejl:<br>' . implode('<br>', $globalErrors));
-                if ($importedCount > 0) $this->step = 3;
-                return;
-            }
-
-            if ($importedCount > 0) {
-                $this->step = 3;
-                session()->flash('success', "Succes! $importedCount sager blev importeret.");
-            } else {
-                session()->flash('error', 'Ingen data blev importeret.');
-            }
-
-        } catch (Throwable $e) {
-            session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
+        if ($this->importType === 'debitorer') {
+            $this->runDebitorerImport();
+            return;
         }
+
+        $this->runSagerImport();
     }
 
     public function exportTemplate($id)
@@ -1454,6 +1329,159 @@ class DataImporter extends Component
         app(\App\Services\ToastService::class)->success($msg);
     }
 
+    public function runSagerImport(): void
+    {
+        if (! $this->file || empty($this->mapping)) {
+            session()->flash('error', 'Du skal vælge en fil og parre mindst ét felt før du kan importere.');
+            return;
+        }
+
+        try {
+            $absolutePath = $this->file->getRealPath();
+            $stream = fopen($absolutePath, 'r');
+            if (! $stream) {
+                session()->flash('error', 'Kunne ikke åbne den uploadede fil.');
+                return;
+            }
+
+            $firstLine = fgets($stream);
+            rewind($stream);
+            $delimiter = (str_contains($firstLine, ';')) ? ';' : ',';
+
+            $header = fgetcsv($stream, 0, $delimiter);
+            $header = $header ? array_map('trim', $header) : [];
+
+            $relationRules = [
+                'kreditor_id'      => ['table' => 'sager_kreditor',      'lookup_table' => 'kreditors',      'lookup_col' => 'lotusID',     'foreign_key' => 'kreditor_id'],
+                'debitor_id'       => ['table' => 'sager_debitor',       'lookup_table' => 'debitors',       'lookup_col' => 'id',          'foreign_key' => 'debitor_id'],
+                'status_id'        => ['table' => 'sager_status',        'lookup_table' => 'status',         'lookup_col' => 'forkortelse', 'foreign_key' => 'status_id'],
+                'bemaerkning_id'   => ['table' => 'sager_bemaerkning',   'lookup_table' => 'bemaerkning',    'lookup_col' => 'forkortelse', 'foreign_key' => 'bemaerkning_id'],
+                'afslutning_id'    => ['table' => 'sager_afslutning',    'lookup_table' => 'afslutning',     'lookup_col' => 'forkortelse', 'foreign_key' => 'afslutning_id'],
+                'ktr_id'           => ['table' => 'sager_ktr',           'lookup_table' => 'ktr',            'lookup_col' => 'forkortelse', 'foreign_key' => 'ktr_id'],
+                'sagsbehandler_id' => ['table' => 'sager_sagsbehandler', 'lookup_table' => 'sagsbehandlers', 'lookup_col' => 'id',          'foreign_key' => 'sagsbehandler_id'],
+                'konsulent_id'     => ['table' => 'sager_konsulent',     'lookup_table' => 'konsulenters',   'lookup_col' => 'id',          'foreign_key' => 'konsulent_id'],
+            ];
+
+            $importedCount = 0;
+            $globalErrors = [];
+            $rowNumber = 1;
+            $lookupCache = [];
+
+            DB::transaction(function () use ($stream, $delimiter, $header, $relationRules, &$importedCount, &$globalErrors, &$rowNumber, &$lookupCache) {
+                while (($row = fgetcsv($stream, 0, $delimiter)) !== false) {
+                    $rowNumber++;
+                    if (empty(array_filter($row))) {
+                        continue;
+                    }
+
+                    $dataToInsert = [];
+                    $resolvedRelations = [];
+                    $rowHasError = false;
+                    $rowErrors = [];
+
+                    foreach ($this->mapping as $targetField => $sourceColumnName) {
+                        if (empty($sourceColumnName)) {
+                            continue;
+                        }
+
+                        $sourceIndex = array_search($sourceColumnName, $header);
+                        if ($sourceIndex !== false && isset($row[$sourceIndex])) {
+                            $value = trim((string) $row[$sourceIndex]);
+                            if ($value === '') {
+                                continue;
+                            }
+
+                            if ($targetField === 'token_id') {
+                                continue;
+                            }
+
+                            if (isset($relationRules[$targetField])) {
+                                $rule = $relationRules[$targetField];
+                                $cacheKey = "{$rule['lookup_table']}_{$value}";
+
+                                if (! isset($lookupCache[$cacheKey])) {
+                                    $lookupCache[$cacheKey] = DB::table($rule['lookup_table'])
+                                        ->where($rule['lookup_col'], $value)
+                                        ->first();
+                                }
+
+                                $relatedRecord = $lookupCache[$cacheKey];
+
+                                if (! $relatedRecord) {
+                                    $rowErrors[] = "Række $rowNumber: Kunne ikke finde match i '{$rule['lookup_table']}' for værdien '$value'.";
+                                    $rowHasError = true;
+                                    continue;
+                                }
+
+                                if ($targetField === 'kreditor_id') {
+                                    $allowedCacheKey = "kreditor_import_allowed_{$relatedRecord->id}";
+                                    if (! isset($lookupCache[$allowedCacheKey])) {
+                                        $lookupCache[$allowedCacheKey] = KreditorSagsImportSetting::isEnabledFor((int) $relatedRecord->id);
+                                    }
+
+                                    if (! $lookupCache[$allowedCacheKey]) {
+                                        $rowErrors[] = "Række $rowNumber: Sagsimport er blokeret for kreditor (Lotus ID '$value').";
+                                        $rowHasError = true;
+                                        continue;
+                                    }
+                                }
+
+                                $resolvedRelations[$targetField] = [
+                                    'table'       => $rule['table'],
+                                    'foreign_key' => $rule['foreign_key'],
+                                    'id'          => $relatedRecord->id,
+                                ];
+                            } else {
+                                $dataToInsert[$targetField] = $value;
+                            }
+                        }
+                    }
+
+                    if ($rowHasError) {
+                        if (count($globalErrors) < 10) {
+                            $globalErrors = array_merge($globalErrors, $rowErrors);
+                        }
+                        continue;
+                    }
+
+                    $sagId = DB::table('sagers')->insertGetId(array_merge($dataToInsert, [
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]));
+
+                    foreach ($resolvedRelations as $rel) {
+                        DB::table($rel['table'])->insert([
+                            'sag_id'            => $sagId,
+                            $rel['foreign_key'] => $rel['id'],
+                            'created_at'        => now(),
+                        ]);
+                    }
+
+                    $importedCount++;
+                }
+            });
+
+            fclose($stream);
+
+            if (! empty($globalErrors)) {
+                session()->flash('error', 'Import gennemført med fejl:<br>' . implode('<br>', $globalErrors));
+                if ($importedCount > 0) {
+                    $this->step = 3;
+                }
+                return;
+            }
+
+            if ($importedCount > 0) {
+                $this->step = 3;
+                session()->flash('success', "Succes! $importedCount sager blev importeret.");
+            } else {
+                session()->flash('error', 'Ingen data blev importeret.');
+            }
+        } catch (Throwable $e) {
+            session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
+        }
+    }
+    
     public function render()
     {
         return view('imports.data-importer', [
