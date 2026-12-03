@@ -5,7 +5,8 @@
         const id = @this.get('sagId');
         if (id && @this.get('isEditMode')) {
             window.__activeSagId = id;
-        },
+        }
+    },
         isClosingIntentionally: false,
         playAudio(uri) {
             try {
