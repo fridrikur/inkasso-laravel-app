@@ -49,9 +49,16 @@ class UpdateKreditor extends Component
         $this->form->kreditor = $kreditor; 
         $this->form->SetKreditor($kreditor);
     }
-    public function save(Kreditorer $kreditor)
+    public function save()
     {
         $this->form->update();
+
+        session()->flash('toast', [
+            'type' => 'success',
+            'message' => 'Kreditor blev gemt.',
+        ]);
+
+        $this->dispatch('toast', message: 'Kreditor blev gemt.', type: 'success');
     }
     public function render()
     {
