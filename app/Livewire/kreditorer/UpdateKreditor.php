@@ -24,13 +24,13 @@ class UpdateKreditor extends Component
     {
         $this->form->update();
     }
-    public function renders()
+    public function render()
     {
         $users = User::withCount('kreditorer')->get();
         $kreditorer = Kreditorer::all();
         $debitorer = Debitorer::all();
         $sagsbehandlere = Sagsbehandler::withCount('kreditorer')->get();
-        $sager = Sager::all(); //
+        $sager = Sager::all();
 
         return view('livewire.kreditorer.create-kreditor', [
             'kreditorer' => $kreditorer,
