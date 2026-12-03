@@ -1255,6 +1255,17 @@ class DataImporter extends Component
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
 
+            // Opret 'kreditors', hvis den ikke allerede findes
+            if (! Schema::hasTable('kreditors')) {
+                Schema::create('kreditors', function (Blueprint $table) {
+                    $table->id();
+                    $table->string('navn')->nullable();
+                    $table->string('lotusID')->nullable()->unique();
+                    $table->softDeletes();
+                    $table->timestamps();
+                });
+            }
+            
             // Synkronisér data fra gammel 'kreditor'-tabel (firmanavn, kreditorID) over i 'kreditors' (navn, lotusID)
             if (Schema::hasTable('kreditor') && Schema::hasTable('kreditors')) {
                 if (! Schema::hasColumn('kreditors', 'created_at')) {
