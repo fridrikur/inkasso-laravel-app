@@ -26,5 +26,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, $request) {
+            if ($request->is('login/*') || $request->is('login')) {
+                return redirect($request->fullUrl())
+                    ->withInput($request->except('password'))
+                    ->with('status', 'Din session udløb. Prøv at logge ind igen.');
+            }
+        });
     })->create();
