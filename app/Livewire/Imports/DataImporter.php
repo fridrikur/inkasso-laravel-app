@@ -1265,7 +1265,7 @@ class DataImporter extends Component
                     $table->timestamps();
                 });
             }
-
+            
             // Synkronisér data fra gammel 'kreditor'-tabel (firmanavn, kreditorID) over i 'kreditors' (navn, lotusID)
             if (Schema::hasTable('kreditor') && Schema::hasTable('kreditors')) {
                 if (! Schema::hasColumn('kreditors', 'created_at')) {
@@ -1308,7 +1308,7 @@ class DataImporter extends Component
                             'updated_at' => now(),
                         ]);
 
-                        \App\Models\KreditorImportSagsSetting::setEnabled((int) $newId, false);
+                        \App\Models\KreditorSagsImportSetting::setEnabled((int) $newId, false);
                     }
                 }
             }
