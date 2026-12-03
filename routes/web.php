@@ -117,6 +117,7 @@ use App\Livewire\Admin\SystemSecuritySetup;
 use App\Livewire\Admin\OnboardingWizard; 
 use App\Livewire\Admin\Breve\BrevFeltManager;
 use App\Livewire\Sager\SelectKreditorForImport;
+use App\Models\SagLock;
 
 Route::get('/internal/force-logout', function (Illuminate\Http\Request $request) {
     $roleTarget = session('active_role_target', 'Medarbejder');
