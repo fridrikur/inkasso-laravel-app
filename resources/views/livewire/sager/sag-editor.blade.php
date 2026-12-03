@@ -502,15 +502,6 @@
                     @endif
                 </div>
             </div>
-            @if($sag && $sag->exists && !$isLockedByOther)
-                <button
-                    type="button"
-                    wire:click="closeSag"
-                    class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer border border-white/15"
-                >
-                    Luk sag
-                </button>
-            @endif
         </div>
     </div>
             
