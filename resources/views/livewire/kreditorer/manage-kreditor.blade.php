@@ -379,9 +379,9 @@
 
                 <button
                     type="button"
-                    wire:click="toggleKreditorImport({{ $this->kreditor->id }})"
+                    wire:click="toggleKreditorSagsImport({{ $this->kreditor->id }})"
                     wire:loading.attr="disabled"
-                    wire:target="toggleKreditorImport"
+                    wire:target="toggleKreditorSagsImport"
                     role="switch"
                     aria-checked="{{ $this->kreditor->allowsCaseImport() ? 'true' : 'false' }}"
                     class="w-full flex items-center justify-between pt-1 cursor-pointer disabled:opacity-50 group"
