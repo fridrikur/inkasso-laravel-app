@@ -24,7 +24,7 @@ class UpdateKreditor extends Component
     {
         $this->form->update();
     }
-    public function render()
+    public function renders()
     {
         $users = User::withCount('kreditorer')->get();
         $kreditorer = Kreditorer::all();
