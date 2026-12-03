@@ -16,7 +16,7 @@
         },
         handleLivewireNavigating(e) {
             if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
-            if (!window.confirm('Du har ikke klikket på \"Luk sag\". Vil du forlade sagen alligevel?')) {
+            if (!window.confirm('Du har ikke klikket på \'Luk sag\'. Vil du forlade sagen alligevel?')) {
                 e.preventDefault();
             }
         }
