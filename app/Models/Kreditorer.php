@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Kreditorer extends Model
@@ -18,30 +19,40 @@ class Kreditorer extends Model
     protected $fillable = [
         'navn',
         'lotusID',
-        'import_enabled',
-    ];
-
-    protected $casts = [
-        'import_enabled' => 'boolean',
     ];
 
     public function scopeImportAllowed($query)
     {
-        return $query->where('import_enabled', true);
+        return $query->whereHas('importSetting', fn ($q) => $q->where('import_enabled', true));
+    }
+
+    // I Kreditorer:
+    public function importSetting(): HasOne
+    {
+        return $this->hasOne(KreditorSagsImportSetting::class, 'kreditor_id');
     }
 
     public function allowsCaseImport(): bool
     {
-        return (bool) $this->import_enabled;
+        if ($this->relationLoaded('importSetting')) {
+            return (bool) ($this->importSetting?->import_enabled ?? false);
+        }
+
+        return KreditorSagsImportSetting::isEnabledFor((int) $this->id);
+    }
+
+    public function hasImportEnabled(): bool
+    {
+        return $this->allowsCaseImport();
     }
 
     public function toggleCaseImport(): bool
     {
-        $this->update([
-            'import_enabled' => ! $this->import_enabled,
-        ]);
+        $nextState = ! $this->allowsCaseImport();
+        KreditorSagsImportSetting::setEnabled((int) $this->id, $nextState);
+        $this->load('importSetting');
 
-        return (bool) $this->import_enabled;
+        return $nextState;
     }
 
     public function sager(): BelongsToMany

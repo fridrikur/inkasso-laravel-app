@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Database\Seeders\DropdownDataSeeder;
 use Illuminate\Database\Schema\Blueprint;
 use App\Models\Kreditorer;
+use App\Models\KreditorSagsImportSetting;
 
 class DataImporter extends Component
 {
@@ -1263,16 +1264,12 @@ class DataImporter extends Component
                     });
                 }
 
-                if (! Schema::hasColumn('kreditors', 'import_enabled')) {
-                    Schema::table('kreditors', function (Blueprint $table) {
-                        $table->boolean('import_enabled')->default(false);
-                    });
-                }
-
                 $rows = DB::table('kreditor')->get();
                 foreach ($rows as $row) {
                     $navn = trim((string) ($row->firmanavn ?? ''));
-                    $lotusId = $row->kreditorID ?? null;
+                    $lotusId = isset($row->kreditorID) && trim((string) $row->kreditorID) !== ''
+                        ? trim((string) $row->kreditorID)
+                        : null;
 
                     if ($navn === '' && $lotusId === null) {
                         continue;
@@ -1293,13 +1290,14 @@ class DataImporter extends Component
                             'updated_at' => now(),
                         ]);
                     } else {
-                        DB::table('kreditors')->insert([
-                            'navn'           => $navn,
-                            'lotusID'        => $lotusId,
-                            'import_enabled' => false,
-                            'created_at'     => now(),
-                            'updated_at'     => now(),
+                        $newId = DB::table('kreditors')->insertGetId([
+                            'navn'       => $navn,
+                            'lotusID'    => $lotusId,
+                            'created_at' => now(),
+                            'updated_at' => now(),
                         ]);
+
+                        \App\Models\KreditorImportSetting::setEnabled((int) $newId, false);
                     }
                 }
             }
@@ -1422,6 +1420,29 @@ class DataImporter extends Component
         }
     }
     
+    public function toggleKreditorSagsImport(int $kreditorId): void
+    {
+        $kreditor = ($this->kreditor && (int) $this->kreditor->id === $kreditorId)
+            ? $this->kreditor
+            : Kreditorer::query()->find($kreditorId);
+
+        if (! $kreditor) {
+            $msg = 'Kreditor blev ikke fundet.';
+            session()->flash('error', $msg);
+            app(\App\Services\ToastService::class)->error($msg);
+            return;
+        }
+
+        $enabled = $kreditor->toggleCaseImport();
+        $this->loadKreditorData();
+
+        $statusText = $enabled ? 'tilladt' : 'blokeret';
+        $msg = "Import af sager er nu {$statusText} for {$kreditor->navn}.";
+
+        session()->flash('success', $msg);
+        app(\App\Services\ToastService::class)->success($msg);
+    }
+
     public function render()
     {
         return view('imports.data-importer', [

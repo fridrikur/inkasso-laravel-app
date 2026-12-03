@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\SystemSetting;
 use App\Services\KreditorManagementService;
 use App\Services\KreditorTransferService;
+use App\Models\KreditorSagsImportSetting;
 use App\Traits\HasCrudModal;
 
 use Illuminate\Support\Facades\Hash;
@@ -306,19 +307,30 @@ class ManageKreditor extends Component
         $this->resetValidation();
     }
 
-    public function toggleKreditorImport(int $kreditorId): void
+    public function toggleKreditorSagsImport(int $kreditorId): void
     {
-        $kreditor = Kreditorer::findOrFail($kreditorId);
+        $kreditor = Kreditorer::query()->find($kreditorId);
+
+        if (! $kreditor) {
+            $msg = 'Kreditor blev ikke fundet.';
+            session()->flash('error', $msg);
+            app(\App\Services\ToastService::class)->error($msg);
+            return;
+        }
+
         $enabled = $kreditor->toggleCaseImport();
 
-        $this->loadKreditorData();
+        if (method_exists($this, 'loadKreditorData')) {
+            $this->loadKreditorData();
+        }
 
         $statusText = $enabled ? 'tilladt' : 'blokeret';
         $msg = "Import af sager er nu {$statusText} for {$kreditor->navn}.";
 
+        session()->flash('success', $msg);
         app(\App\Services\ToastService::class)->success($msg);
     }
-    
+
     public function render()
     {
         return view('livewire.kreditorer.manage-kreditor');
