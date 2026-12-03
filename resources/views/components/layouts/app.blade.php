@@ -477,27 +477,42 @@
     <livewire:admin.quick-menu />
     @livewireScripts
 <script>
+window.releaseActiveSagLock = function () {
+    const sagId = window.__activeSagId ?? null;
+    if (!sagId || !navigator.sendBeacon) return;
+
+    const formData = new FormData();
+    formData.append('sag_id', sagId);
+    formData.append('_token', '{{ csrf_token() }}');
+    navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
+    window.__activeSagId = null;
+};
+
 document.addEventListener("DOMContentLoaded", function () {
-    
-    let warningDelay = 900 * 1000; // 30 sekunder til test
+    let warningDelay = 900 * 1000; // 15 minutter (brug f.eks. 30 * 1000 til 30 sek. test)
     let countdownTime = 30; // 30 sekunder nedtælling
-    
+
     let warningTimer;
     let countdownInterval;
+    let isWarningVisible = false;
 
     function startTimers() {
-        // Nulstil alt først
+        if (isWarningVisible) return;
         clearTimeout(warningTimer);
         clearInterval(countdownInterval);
 
-        // Start timeren, der viser modalen efter 30 sekunder
         warningTimer = setTimeout(showModal, warningDelay);
     }
 
     function showModal() {
+        isWarningVisible = true;
         const modal = document.getElementById('session-warning');
         const countdownEl = document.getElementById('countdown');
         let timeLeft = countdownTime;
+
+        if (countdownEl) {
+            countdownEl.innerText = timeLeft;
+        }
 
         if (modal) {
             modal.style.display = 'flex';
@@ -512,17 +527,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (timeLeft <= 0) {
                 clearInterval(countdownInterval);
-                // Send brugeren direkte til logud-ruten på serveren
+                if (typeof window.releaseActiveSagLock === 'function') {
+                    window.releaseActiveSagLock();
+                }
                 window.location.href = '/internal/force-logout';
             }
         }, 1000);
     }
 
-    // Nulstil timeren ved museklik eller tastetryk
     window.addEventListener('click', startTimers);
     window.addEventListener('keypress', startTimers);
 
-    // Start timeren med det samme siden indlæses
     startTimers();
 });
     window.printPreview = function () {

@@ -2,23 +2,28 @@
 
 namespace App\Providers;
 
+use App\Actions\Auth\CheckTwoFactorStatus;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
-use App\Actions\Auth\CheckTwoFactorStatus;
+use App\Http\Responses\LoginResponse;
+use App\Models\SagActivity;
+use App\Models\SagEditRequest;
+use App\Models\SagLock;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
-use Laravel\Fortify\Fortify;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
 use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
-use App\Http\Responses\LoginResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
-use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -38,6 +43,23 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Logout::class, function (Logout $event) {
+            if (! $event->user) {
+                return;
+            }
+
+            $userId = $event->user->id;
+
+            SagLock::where('user_id', $userId)->delete();
+
+            SagActivity::where('user_id', $userId)
+                ->where('is_editing', true)
+                ->update(['is_editing' => false]);
+
+            SagEditRequest::where('requested_by', $userId)
+                ->where('status', 'pending')
+                ->update(['status' => 'rejected']);
+        });
         
         Fortify::ignoreRoutes();    
         Fortify::createUsersUsing(CreateNewUser::class);
