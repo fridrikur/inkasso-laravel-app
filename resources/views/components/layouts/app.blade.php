@@ -163,7 +163,8 @@
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sagsbehandling</div>
                             <a href="{{ route('medarbejder.sager.index') }}" 
-                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}" onclick="window.triggerSagLeave()>
+                            class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                            onclick="return window.triggerSagLeave(event)">
                                 <span>📂</span> Sager
                             </a>
                             <a href="{{ route('medarbejder.sager.search') }}" 
@@ -683,21 +684,30 @@ document.addEventListener("DOMContentLoaded", function () {
         setTimeout(openPrintWindow, 180);
     };
     
-window.triggerSagLeave = function () {
-    const sagId = window.__activeSagId ?? null;
-    if (!sagId) return;
+    window.triggerSagLeave = function (event = null) {
+        const sagId = window.__activeSagId ?? null;
+        if (!sagId) return true;
 
-    window.dispatchEvent(new CustomEvent('sag-menu-navigating', {
-        detail: { sagId }
-    }));
+        const ok = window.confirm('Du har ikke klikket på \'Luk sag\'. Vil du forlade sagen alligevel?');
+        if (!ok) {
+            if (event) event.preventDefault();
+            return false;
+        }
 
-    if (navigator.sendBeacon) {
-        const data = new FormData();
-        data.append('sag_id', sagId);
-        data.append('_token', '{{ csrf_token() }}');
-        navigator.sendBeacon('{{ route('sager.release-lock') }}', data);
-    }
-};
+        window.dispatchEvent(new CustomEvent('sag-menu-navigating', {
+            detail: { sagId }
+        }));
+
+        if (navigator.sendBeacon) {
+            const data = new FormData();
+            data.append('sag_id', sagId);
+            data.append('_token', '{{ csrf_token() }}');
+            navigator.sendBeacon('{{ route('sager.release-lock') }}', data);
+        }
+
+        window.__activeSagId = null;
+        return true;
+    };
 </script>
 {{-- GLOBAL TOAST CONTAINER (Lytter automatisk på alle dispatches fra Livewire-komponenter) --}}
 <x-toaster />
