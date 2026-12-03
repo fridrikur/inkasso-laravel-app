@@ -1,13 +1,13 @@
 <div
     wire:poll.5s="checkTakeoverRequests"
     x-data="{
-    init() {
-        const id = @this.get('sagId');
-        if (id && @this.get('isEditMode')) {
-            window.__activeSagId = id;
-        }
-    },
         isClosingIntentionally: false,
+        init() {
+            const id = @this.get('sagId');
+            if (id && @this.get('isEditMode')) {
+                window.__activeSagId = id;
+            }
+        },
         playAudio(uri) {
             try {
                 const audio = new Audio(uri);
@@ -15,26 +15,36 @@
                 audio.play().catch(e => console.log('Audio autoplay restricted'));
             } catch (err) {}
         },
-        handleBeforeUnload(e) {
-            if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
-            e.preventDefault();
-            e.returnValue = '';
+        releaseLockBeacon() {
+            const sagId = @this.get('sagId') || window.__activeSagId;
+            if (!sagId || !navigator.sendBeacon) return;
+
+            const formData = new FormData();
+            formData.append('sag_id', sagId);
+            formData.append('_token', '{{ csrf_token() }}');
+            navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
+            window.__activeSagId = null;
         },
         handleLivewireNavigating(e) {
             if (!@this.get('isEditMode') || this.isClosingIntentionally) return;
+
             if (!window.confirm('Du har ikke klikket på \'Luk sag\'. Vil du forlade sagen alligevel?')) {
                 e.preventDefault();
+                return;
             }
+
+            this.releaseLockBeacon();
         }
     }"
-    x-on:livewire:navigating.window="@this.call('releaseLock')"
+    x-on:livewire:navigating.window="handleLivewireNavigating($event)"
     x-on:pagehide.window="releaseLockBeacon()"
     @play-knock-sound.window="playAudio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUaGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA')"
     @play-success-sound.window="playAudio('data:audio/wav;base64,UklGRigFAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQFAACAgICAgICAgICA')"
     style="background-color: var(--theme-sag-editor-wrapper-bg);"
     class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
->
-    {{-- SPINNER OVERLAY (Vises KUN ved indlæsning og fane-skift) --}}
+>    
+
+{{-- SPINNER OVERLAY (Vises KUN ved indlæsning og fane-skift) --}}
     <div 
         wire:loading.flex
         wire:target="setTab"
