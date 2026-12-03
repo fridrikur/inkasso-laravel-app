@@ -27,7 +27,7 @@ use App\Livewire\Kreditorer\ManageKreditorer;
 use App\Livewire\Kreditorer\CreateKreditor;
 use App\Livewire\Kreditorer\UpdateKreditor;
 use App\Livewire\Kreditorer\ManageKreditor;
-use App\Livewire\Kreditorer\ShowKreditorSager;
+use App\Livewire\Sager\ShowKreditorSager;
 use App\Livewire\Users\ManageUser;
 use App\Livewire\Sager\StatusPage;
 use App\Livewire\Debitorer\ManageDebitorer;
