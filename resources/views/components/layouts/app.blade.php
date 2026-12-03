@@ -163,7 +163,7 @@
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sagsbehandling</div>
                             <a href="{{ route('medarbejder.sager.index') }}" 
-                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}" onclick="window.triggerSagLeave()>
                                 <span>📂</span> Sager
                             </a>
                             <a href="{{ route('medarbejder.sager.search') }}" 
@@ -683,7 +683,22 @@ document.addEventListener("DOMContentLoaded", function () {
         setTimeout(openPrintWindow, 180);
     };
     
-</script>    
+window.triggerSagLeave = function () {
+    const sagId = window.__activeSagId ?? null;
+    if (!sagId) return;
+
+    window.dispatchEvent(new CustomEvent('sag-menu-navigating', {
+        detail: { sagId }
+    }));
+
+    if (navigator.sendBeacon) {
+        const data = new FormData();
+        data.append('sag_id', sagId);
+        data.append('_token', '{{ csrf_token() }}');
+        navigator.sendBeacon('{{ route('sager.release-lock') }}', data);
+    }
+};
+</script>
 {{-- GLOBAL TOAST CONTAINER (Lytter automatisk på alle dispatches fra Livewire-komponenter) --}}
 <x-toaster />
 @livewire('active-locks-manager')
