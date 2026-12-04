@@ -336,16 +336,25 @@ class ImportExecuteController extends Controller
             return;
         }
 
-        if (! empty($mappedData['reg_nr'])) {
-            $bilMaerke = $mappedData['aktiv'] ?? '';
-            $regNr = $mappedData['reg_nr'];
-            $mappedData['aktiv'] = $bilMaerke !== ''
-                ? "{$bilMaerke} (Reg.nr: {$regNr})"
-                : "Reg.nr: {$regNr}";
-        }
+        $maerke = trim((string) ($mappedData['aktiv'] ?? ''));
+        $model  = trim((string) ($mappedData['model'] ?? ''));
+        $regNr  = trim((string) ($mappedData['reg_nr'] ?? ''));
 
+        $bilTekst = trim(implode(' ', array_filter([$maerke, $model])));
+        $regTekst = $regNr !== ''
+            ? 'Reg.' . preg_replace('/^reg\.?\s*/i', '', $regNr)
+            : '';
+
+        if ($bilTekst !== '' && $regTekst !== '') {
+            $mappedData['aktiv'] = "{$bilTekst}, {$regTekst}";
+        } elseif ($bilTekst !== '') {
+            $mappedData['aktiv'] = $bilTekst;
+        } elseif ($regTekst !== '') {
+            $mappedData['aktiv'] = $regTekst;
+        }
+    
         $sagFields = [
-            'sagsnr', 'hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter',
+            'sagsnr', 'hovedstol', 'restgaeld_dkg', 'restgaeld_kreditor', 'n_mdlydelse', 'renter',
             'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
         ];
 
@@ -402,8 +411,17 @@ class ImportExecuteController extends Controller
 
     private function formatNumericFields(array &$data): void
     {
-        $fields = ['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'];
-        $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true);
+        $fields = [
+            'hovedstol',
+            'restgaeld_dkg',
+            'restgaeld_kreditor',
+            'n_mdlydelse',
+            'renter',
+            'gebyr',
+            'indbetalt',
+        ];
+
+        $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true, decimals: 2);
     }
 
     private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): void
@@ -568,6 +586,17 @@ class ImportExecuteController extends Controller
             'debitor_email'   => ['mailadr_hoveddebitor', 'debitor_email', 'email', 'mail'],
             'meddebitor_cpr'  => ['cpr_meddebitor', 'meddebitor_cpr'],
             'meddebitor_navn' => ['navn_meddebitor', 'meddebitor_navn'],
+            'restgaeld_kreditor' => [
+                'restgaeld_kreditor',
+                'restgæld kreditor',
+                'restgæld_kreditor',
+                'restgaeld kreditor',
+                'kreditor restgæld',
+                'kreditor_restgaeld',
+                'restgæld hos kreditor',
+                'restgaeld hos kreditor',
+            ],
+            'model' => ['model', 'bilmodel', 'bil_model', 'bil model'],
         ];
 
         foreach ($headers as $index => $header) {

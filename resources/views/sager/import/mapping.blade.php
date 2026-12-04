@@ -117,9 +117,11 @@
                                         <option value="sagsnr" {{ ($autoMapping['sagsnr'] ?? null) === $index ? 'selected' : '' }}>Sagsnummer / Kontraktnr (*påkrævet)</option>
                                         <option value="ktr" {{ ($autoMapping['ktr'] ?? null) === $index ? 'selected' : '' }}>Kontrakttype (KTR)</option>
                                         <option value="aktiv" {{ ($autoMapping['aktiv'] ?? null) === $index ? 'selected' : '' }}>Aktiv / Bilmærke (f.eks. Bil/Reg.nr.)</option>
+                                        <option value="model" {{ ($autoMapping['model'] ?? null) === $index ? 'selected' : '' }}>Bilmodel (samles i Aktiv)</option>
                                         <option value="reg_nr" {{ ($autoMapping['reg_nr'] ?? null) === $index ? 'selected' : '' }}>Reg. nummer / Nummerplade</option>
                                         <option value="kort_bemaerkning" {{ ($autoMapping['kort_bemaerkning'] ?? null) === $index ? 'selected' : '' }}>Bemærkninger</option>
                                         <option value="hovedstol" {{ ($autoMapping['hovedstol'] ?? null) === $index ? 'selected' : '' }}>Hovedstol / Udestående balance</option>
+                                        <option value="restgaeld_kreditor" {{ ($autoMapping['restgaeld_kreditor'] ?? null) === $index ? 'selected' : '' }}>Restgæld kreditor</option>
                                         <option value="restgaeld_dkg" {{ ($autoMapping['restgaeld_dkg'] ?? null) === $index ? 'selected' : '' }}>Total Restance</option>
                                         <option value="n_mdlydelse" {{ ($autoMapping['n_mdlydelse'] ?? null) === $index ? 'selected' : '' }}>Månedlig Ydelse / Afdrag</option>
                                         <option value="renter" {{ ($autoMapping['renter'] ?? null) === $index ? 'selected' : '' }}>Renter</option>
@@ -127,6 +129,7 @@
                                         <option value="indbetalt" {{ ($autoMapping['indbetalt'] ?? null) === $index ? 'selected' : '' }}>Indbetalt</option>
                                         <option value="stelnr" {{ ($autoMapping['stelnr'] ?? null) === $index ? 'selected' : '' }}>Stelnummer (VIN)</option>
                                         <option value="fakturanr" {{ ($autoMapping['fakturanr'] ?? null) === $index ? 'selected' : '' }}>Fakturanummer</option>
+                                        <option value="modtaget" {{ ($autoMapping['modtaget'] ?? null) === $index ? 'selected' : '' }}>Modtaget dato</option>
                                     </optgroup>
 
                                     <optgroup label="👤 HOVEDDEBITOR">

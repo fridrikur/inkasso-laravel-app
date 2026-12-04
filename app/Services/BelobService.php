@@ -5,7 +5,7 @@ namespace App\Services;
 class BelobService
 {
     /**
-     * Konverterer et beløb (int, float, dansk streng "1.751,00" / "1751,00" eller engelsk "1751.00")
+     * Konverterer et beløb (int, float, dansk streng "1.751,00" / "123.085,70" eller engelsk "1751.00")
      * sikkert til float uden tusindtalspunktum- eller komma-fejl.
      */
     public function parse(mixed $value): float
@@ -51,7 +51,6 @@ class BelobService
         // 2. Kun komma (ingen punktum): typisk dansk decimaltegn ("1751,00" eller "1,25")
         if ($hasComma) {
             $parts = explode(',', $clean);
-            // Hvis der er flere kommaer eller præcis 3 cifre efter sidste komma uden decimaler, kan det være tusindtal
             if (count($parts) === 2 && strlen($parts[1]) !== 3) {
                 $normalized = str_replace(',', '.', $clean);
 
@@ -72,7 +71,7 @@ class BelobService
 
         // 4. Ét punktum uden komma:
         // Hvis der er præcis 3 cifre efter punktummet og heltallet ikke er "0" (f.eks. "31.250"), er det tusindtal.
-        // Ellers (f.eks. "31250.00" eller "1.2000") er det decimalpunktum.
+        // Ellers (f.eks. "31250.00" eller "123085.7") er det decimalpunktum.
         if ($hasDot) {
             [$intPart, $decPart] = explode('.', $clean, 2);
             $intDigits = ltrim($intPart, '-');
@@ -98,12 +97,16 @@ class BelobService
     }
 
     /**
-     * Parser udvalgte felter i et array til float (eller null hvis tom værdi).
+     * Parser udvalgte felter i et array til float (eller formateret streng hvis $decimals angives).
      */
-    public function parseArrayFields(array &$data, array $fields, bool $nullWhenEmpty = true): void
-    {
+    public function parseArrayFields(
+        array &$data,
+        array $fields,
+        bool $nullWhenEmpty = true,
+        ?int $decimals = null
+    ): void {
         foreach ($fields as $field) {
-            if (!array_key_exists($field, $data)) {
+            if (! array_key_exists($field, $data)) {
                 continue;
             }
 
@@ -113,7 +116,10 @@ class BelobService
                 continue;
             }
 
-            $data[$field] = $this->parse($raw);
+            $parsed = $this->parse($raw);
+            $data[$field] = $decimals !== null
+                ? number_format($parsed, $decimals, '.', '')
+                : $parsed;
         }
     }
 }
