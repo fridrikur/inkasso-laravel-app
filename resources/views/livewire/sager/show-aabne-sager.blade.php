@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div wire:poll.5s class="space-y-6">
     {{-- Header og søgefelt --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
         <div>
@@ -8,10 +8,11 @@
             </p>
         </div>
 
-        <div class="w-full sm:w-80">
+        <div wire:ignore.self class="w-full sm:w-80">
             <label for="aabne-sager-search" class="sr-only">Søg i åbne sager</label>
             <input
                 id="aabne-sager-search"
+                wire:key="aabne-sager-search-input"
                 type="text"
                 wire:model.live.debounce.300ms="search"
                 placeholder="Søg sagsnr., medarbejder, debitor, kreditor..."
@@ -82,7 +83,7 @@
                             </td>
 
                             <td class="px-4 py-3 text-slate-700">
-                                {{ $sag?->debitor?->navn ?? '—' }}
+                                {{ $sag?->debitor instanceof \Illuminate\Support\Collection ? ($sag->debitor->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->debitor?->navn ?? '—') }}
                             </td>
 
                             <td class="px-4 py-3 text-slate-700">

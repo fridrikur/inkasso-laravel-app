@@ -5,8 +5,6 @@ namespace App\Livewire\Sager;
 use Livewire\Component;
 use Livewire\WithPagination;
 use App\Models\SagLock;
-use App\Models\SagActivity;
-use App\Models\SagEditRequest;
 use App\Services\SagLockService;
 
 class ShowAabneSager extends Component
@@ -44,6 +42,35 @@ class ShowAabneSager extends Component
         $this->dispatch('toast', message: 'Låsen er frigivet.', type: 'success');
     }
 
+    protected function formatRelationName(mixed $relation, array $attributes = ['navn', 'name']): string
+    {
+        if (! $relation) {
+            return '—';
+        }
+
+        if ($relation instanceof \Illuminate\Support\Collection) {
+            $names = $relation->map(function ($item) use ($attributes) {
+                foreach ($attributes as $attr) {
+                    $val = data_get($item, $attr);
+                    if (is_string($val) && $val !== '') {
+                        return $val;
+                    }
+                }
+                return null;
+            })->filter()->unique()->values();
+
+            return $names->isNotEmpty() ? $names->implode(', ') : '—';
+        }
+
+        foreach ($attributes as $attr) {
+            $val = data_get($relation, $attr);
+            if (is_string($val) && $val !== '') {
+                return $val;
+            }
+        }
+
+        return '—';
+    }
     public function render()
     {
         $locks = SagLock::query()
