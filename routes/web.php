@@ -17,6 +17,7 @@ use App\Livewire\Sager\KreditorSagEditor;
 use App\Livewire\Sager\KreditorSagerIndex;
 use App\Livewire\Sager\Klientinformation;
 use App\Livewire\Sager\KreditorSagView;
+use App\Livewire\Sager\ShowAabneSager;
 use App\Livewire\Counter;
 use App\Livewire\Users\ManageUsers;
 use App\Livewire\ManageRoles;
