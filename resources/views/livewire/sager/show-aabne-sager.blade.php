@@ -59,18 +59,77 @@
                                 'hover:bg-slate-50/80' => ! $lock->currentsag_locked,
                             ])
                         >
+                            {{-- 1. Sagsnr. --}}
                             <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                                @if($sag)
+                                    <a
+                                        href="{{ route('sager.edit', $sag) }}"
+                                        wire:navigate
+                                        class="text-indigo-600 hover:text-indigo-800 hover:underline"
+                                    >
+                                        #{{ $sag->sagsnr ?? $sag->id }}
+                                    </a>
+                                @else
+                                    <span class="text-slate-400">Sag #{{ $lock->sag_id }}</span>
+                                @endif
+                            </td>
+
+                            {{-- 2. Status --}}
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                @if($lock->currentsag_locked)
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 border border-amber-300">
+                                        <span>☕</span>
+                                        <span>Kaffepause</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
+                                        <span>✏️</span>
+                                        <span>Åben</span>
+                                    </span>
+                                @endif
+                            </td>
+
+                            {{-- 3. Medarbejder --}}
+                            <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">
+                                {{ $lock->user?->name ?? 'Ukendt bruger' }}
+                            </td>
+
+                            {{-- 4. Debitor --}}
+                            <td class="px-4 py-3 text-slate-700">
+                                {{ $sag?->debitor instanceof \Illuminate\Support\Collection ? ($sag->debitor->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->debitor?->navn ?? '—') }}
+                            </td>
+
+                            {{-- 5. Kreditor --}}
+                            <td class="px-4 py-3 text-slate-700">
+                                {{ $kreditorNavn }}
+                            </td>
+
+                            {{-- 6. Sagsbehandler --}}
+                            <td class="px-4 py-3 text-slate-700">
+                                {{ $sag?->sagsbehandler instanceof \Illuminate\Support\Collection ? ($sag->sagsbehandler->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->sagsbehandler?->navn ?? '—') }}
+                            </td>
+
+                            {{-- 7. Åbnet / låst --}}
+                            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
+                                @if($lock->locked_at)
+                                    <div class="font-medium text-slate-800">{{ $lock->locked_at->format('d-m-Y H:i') }}</div>
+                                    <div class="text-[11px] text-slate-400">{{ $lock->locked_at->diffForHumans() }}</div>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
+                            </td>
+
+                            {{-- 8. Handling --}}
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-2">
-                                    @if($lock->currentsag_locked)
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 border border-amber-300">
-                                            <span>☕</span>
-                                            <span>Kaffepause</span>
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
-                                            <span>✏️</span>
-                                            <span>Åben</span>
-                                        </span>
+                                    @if($sag)
+                                        <a
+                                            href="{{ route('sager.edit', $sag) }}"
+                                            wire:navigate
+                                            class="inline-flex items-center gap-1 rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white transition"
+                                        >
+                                            Åbn sag
+                                        </a>
                                     @endif
 
                                     @hasanyrole('Admin|admin')
@@ -85,57 +144,6 @@
                                         </button>
                                     @endhasanyrole
                                 </div>
-                            </td>
-
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                @if($lock->currentsag_locked)
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 border border-amber-200">
-                                        <span>☕</span> Kaffepause
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
-                                        <span>✏️</span> Åben
-                                    </span>
-                                @endif
-                            </td>
-
-                            <td class="px-4 py-3 font-medium text-slate-800 whitespace-nowrap">
-                                {{ $lock->user?->name ?? 'Ukendt bruger' }}
-                            </td>
-
-                            <td class="px-4 py-3 text-slate-700">
-                                {{ $sag?->debitor instanceof \Illuminate\Support\Collection ? ($sag->debitor->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->debitor?->navn ?? '—') }}
-                            </td>
-
-                            <td class="px-4 py-3 text-slate-700">
-                                {{ $kreditorNavn }}
-                            </td>
-
-                            <td class="px-4 py-3 text-slate-700">
-                                {{ $sag?->sagsbehandler instanceof \Illuminate\Support\Collection ? ($sag->sagsbehandler->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->sagsbehandler?->navn ?? '—') }}
-                            </td>
-
-                            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
-                                @if($lock->locked_at)
-                                    <div class="font-medium text-slate-800">{{ $lock->locked_at->format('d-m-Y H:i') }}</div>
-                                    <div class="text-[11px] text-slate-400">{{ $lock->locked_at->diffForHumans() }}</div>
-                                @else
-                                    <span class="text-slate-400">—</span>
-                                @endif
-                            </td>
-
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                @if($lock->currentsag_locked)
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 border border-amber-300 shadow-2xs">
-                                        <span>☕</span>
-                                        <span>Låst (kaffepause)</span>
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
-                                        <span>✏️</span>
-                                        <span>Åben til redigering</span>
-                                    </span>
-                                @endif
                             </td>
                         </tr>
                     @empty
