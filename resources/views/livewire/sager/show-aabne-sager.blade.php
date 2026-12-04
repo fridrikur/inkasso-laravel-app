@@ -90,8 +90,8 @@
                                 {{ $kreditorNavn }}
                             </td>
 
-                            <td class="px-4 py-3 text-slate-700 whitespace-nowrap">
-                                {{ $sag?->sagsbehandler?->navn ?? '—' }}
+                            <td class="px-4 py-3 text-slate-700">
+                                {{ $sag?->sagsbehandler instanceof \Illuminate\Support\Collection ? ($sag->sagsbehandler->pluck('navn')->filter()->implode(', ') ?: '—') : ($sag?->sagsbehandler?->navn ?? '—') }}
                             </td>
 
                             <td class="px-4 py-3 text-slate-600 whitespace-nowrap">
