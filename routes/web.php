@@ -501,15 +501,18 @@ Route::post('/sager/release-lock', function (Request $request) {
         return response()->noContent();
     }
 
-    SagLock::where('sag_id', $sagId)
+    $deleted = SagLock::where('sag_id', $sagId)
         ->where('user_id', auth()->id())
+        ->where('currentsag_locked', false)
         ->delete();
 
-    SagActivity::where('sag_id', $sagId)
-        ->where('user_id', auth()->id())
-        ->update([
-            'is_editing' => false,
-        ]);
+    if ($deleted > 0) {
+        SagActivity::where('sag_id', $sagId)
+            ->where('user_id', auth()->id())
+            ->update([
+                'is_editing' => false,
+            ]);
+    }
 
     return response()->noContent();
 })->middleware('auth')->name('sager.release-lock');

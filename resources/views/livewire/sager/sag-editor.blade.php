@@ -15,6 +15,8 @@
             } catch (err) {}
         },
         releaseLockBeacon() {
+            if (@this.get('currentsagLocked')) return;
+
             const sagId = @this.get('sagId') || window.__activeSagId;
             if (!sagId || !navigator.sendBeacon) return;
 
@@ -24,11 +26,6 @@
             navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
             window.__activeSagId = null;
         },
-        handleLivewireNavigating() {
-            if (!@this.get('isEditMode')) return;
-
-            this.releaseLockBeacon();
-        }
     }"
     x-on:livewire:navigating.window="handleLivewireNavigating()"
     x-on:pagehide.window="releaseLockBeacon()"
