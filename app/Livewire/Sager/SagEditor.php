@@ -1231,70 +1231,74 @@ class SagEditor extends Component
     }
 
     protected function syncLockState(): void
-{
-    if (!$this->sag?->id) {
-        $this->lockState = 'unlocked';
-        $this->hasLock = false;
-        $this->isLockedByOther = false;
-        $this->currentsagLocked = false;
-        return;
-    }
-
-    // Hent låsen for denne sag uanset hvem der ejer den
-    $lock = SagLock::where('sag_id', $this->sag->id)->first();
-
-    if ($lock) {
-        // AUTOMATISK FRIGIVELSE: Hvis låsen er ældre end 3 minutter uden opdatering
-        if ($lock->locked_at && Carbon::parse($lock->locked_at)->lt(now()->subMinutes(3))) {
-            $lock->delete();
-            SagEditRequest::where('sag_id', $this->sag->id)->where('status', 'pending')->update(['status' => 'rejected']);
-            
-            $lock = null; 
+    {
+            if (!$this->sag?->id) {
+            $this->lockState = 'unlocked';
+            $this->hasLock = false;
+            $this->isLockedByOther = false;
+            $this->currentsagLocked = false;
+            return;
         }
-    }
 
-    // 🟢 KAFFEPAUSE-TJEK:
-    if ($lock) {
-        if ($lock->user_id === auth()->id()) {
-            // Hvis det er ADMINS EGEN lås, skal kaffepause-status respekteres (så admin kan låse sin egen skærm)
-            $this->currentsagLocked = (bool) $lock->currentsag_locked;
+        // Hent låsen for denne sag uanset hvem der ejer den
+        $lock = SagLock::where('sag_id', $this->sag->id)->first();
+
+        if ($lock && $lock->isExpired()) {
+            $lock->delete();
+            SagEditRequest::where('sag_id', $this->sag->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'rejected']);
+
+            $lock = null;
+            $this->hasLock = false;
+            $this->currentsagLocked = false;
+
+            session()->flash('warning', 'Låsen på sagen er udløbet.');
+            $this->redirectRoute('sager.index', navigate: true);
+            return;
+        }
+        // 🟢 KAFFEPAUSE-TJEK:
+        if ($lock) {
+            if ($lock->user_id === auth()->id()) {
+                // Hvis det er ADMINS EGEN lås, skal kaffepause-status respekteres (så admin kan låse sin egen skærm)
+                $this->currentsagLocked = (bool) $lock->currentsag_locked;
+            } else {
+                // Hvis det er en ANDEN medarbejders lås, skal admin IKKE have kaffepause-blokering på skærmen
+                $this->currentsagLocked = false;
+            }
         } else {
-            // Hvis det er en ANDEN medarbejders lås, skal admin IKKE have kaffepause-blokering på skærmen
             $this->currentsagLocked = false;
         }
-    } else {
-        $this->currentsagLocked = false;
+
+        // VIGTIGT: Hent KUN anmodninger fra ANDRE brugere!
+        $this->pendingRequests = SagEditRequest::where('sag_id', $this->sag->id)
+            ->where('requested_by', '!=', auth()->id())
+            ->where('status', 'pending')
+            ->latest()
+            ->get();
+
+        if (!$lock) {
+            $this->lockState = 'unlocked';
+            $this->lock = null;
+            return;
+        }
+
+        if ($lock->user_id === auth()->id()) {
+            $this->lockState = 'mine';
+            $this->hasLock = true;
+            $this->isLockedByOther = false;
+            $this->lock = null;
+            return;
+        }
+
+        $this->lockState = 'foreign';
+        $this->hasLock = false;
+        $this->isLockedByOther = true;
+
+        $this->lock = [
+            'user_name' => $lock->user?->name ?? 'Ukendt',
+        ];
     }
-
-    // VIGTIGT: Hent KUN anmodninger fra ANDRE brugere!
-    $this->pendingRequests = SagEditRequest::where('sag_id', $this->sag->id)
-        ->where('requested_by', '!=', auth()->id())
-        ->where('status', 'pending')
-        ->latest()
-        ->get();
-
-    if (!$lock) {
-        $this->lockState = 'unlocked';
-        $this->lock = null;
-        return;
-    }
-
-    if ($lock->user_id === auth()->id()) {
-        $this->lockState = 'mine';
-        $this->hasLock = true;
-        $this->isLockedByOther = false;
-        $this->lock = null;
-        return;
-    }
-
-    $this->lockState = 'foreign';
-    $this->hasLock = false;
-    $this->isLockedByOther = true;
-
-    $this->lock = [
-        'user_name' => $lock->user?->name ?? 'Ukendt',
-    ];
-}
 
     /**
      * Hjælpemetode fra modalen: Sætter dags dato i Afsluttet-feltet
