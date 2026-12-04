@@ -60,17 +60,31 @@
                             ])
                         >
                             <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
-                                @if($sag)
-                                    <a
-                                        href="{{ route('sager.edit', $sag) }}"
-                                        wire:navigate
-                                        class="text-indigo-600 hover:text-indigo-800 hover:underline"
-                                    >
-                                        #{{ $sag->sagsnr ?? $sag->id }}
-                                    </a>
-                                @else
-                                    <span class="text-slate-400">Sag #{{ $lock->sag_id }}</span>
-                                @endif
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    @if($lock->currentsag_locked)
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 border border-amber-300">
+                                            <span>☕</span>
+                                            <span>Kaffepause</span>
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 border border-emerald-200">
+                                            <span>✏️</span>
+                                            <span>Åben</span>
+                                        </span>
+                                    @endif
+
+                                    @hasanyrole('Admin|admin')
+                                        <button
+                                            type="button"
+                                            wire:key="release-lock-btn-{{ $lock->id }}"
+                                            wire:click="releaseLock({{ $lock->id }})"
+                                            wire:confirm="Er du sikker på, at du vil frigive låsen på denne sag?"
+                                            class="inline-flex items-center gap-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                                        >
+                                            Frigiv lås
+                                        </button>
+                                    @endhasanyrole
+                                </div>
                             </td>
 
                             <td class="px-4 py-3 whitespace-nowrap">
