@@ -910,18 +910,22 @@ class SagEditor extends Component
     
     public function acquireLock(): void
     {
-        if (!$this->sag?->id) return;
+        if (! $this->sag?->id) {
+            return;
+        }
 
+        $maxHours = 6;
         $lock = SagLock::where('sag_id', $this->sag->id)->first();
 
+        if ($lock && $lock->isExpired($maxHours)) {
+            $lock->delete();
+            $lock = null;
+        }
+
         if ($lock) {
-            // Hvis låsen tilhører en medarbejder...
             if ($lock->user_id !== auth()->id()) {
-                if (auth()->user()->hasRole('Admin')) {
-                    // Hvis medarbejderen IKKE har sat kaffepause, kan admin overtage låsen. 
-                    // Hvis medarbejderen HAR sat kaffepause, skal admin IKKE tvinge den væk automatisk, 
-                    // men blot kunne kigge på den uden kaffepause-blokering.
-                    if (!$lock->currentsag_locked) {
+                if (auth()->user()->hasRole(['Admin', 'admin'])) {
+                    if (! $lock->currentsag_locked) {
                         $lock->update([
                             'user_id' => auth()->id(),
                             'locked_at' => now(),
@@ -929,13 +933,11 @@ class SagEditor extends Component
                     }
                 }
             } else {
-                // Hvis det er admin selv der ejer låsen i forvejen, opdater blot tidspunktet
                 $lock->update([
                     'locked_at' => now(),
                 ]);
             }
         } else {
-            // Ingen lås findes – opret en til den nuværende bruger (admin)
             SagLock::create([
                 'sag_id' => $this->sag->id,
                 'user_id' => auth()->id(),

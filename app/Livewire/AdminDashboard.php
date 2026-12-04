@@ -60,7 +60,7 @@ class AdminDashboard extends Component
     public int $totalSections = 4;
 
     public int $previousPendingCount = 0;
-
+    
     /**
      * 🔥 Livewire 3 Event Listeners
      */
@@ -75,6 +75,32 @@ class AdminDashboard extends Component
     public function refreshDashboard()
     {
         $this->resetPage();
+    }
+
+    #[Computed]
+    public function activeEditingLocks()
+    {
+        return SagLock::with(['sag', 'user'])
+            ->active()
+            ->where('currentsag_locked', false)
+            ->latest('locked_at')
+            ->get()
+            ->reject(function ($lock) {
+                return $lock->sag && $lock->sag->isEligibleForGdprDeletion();
+            });
+    }
+
+    #[Computed]
+    public function activeCoffeeLocks()
+    {
+        return SagLock::with(['sag', 'user'])
+            ->active()
+            ->where('currentsag_locked', true)
+            ->latest('locked_at')
+            ->get()
+            ->reject(function ($lock) {
+                return $lock->sag && $lock->sag->isEligibleForGdprDeletion();
+            });
     }
 
     public function mount()
@@ -366,32 +392,6 @@ class AdminDashboard extends Component
     public function dismissWelcomeModal(): void
     {
         session()->forget('show_welcome_modal');
-    }
-
-    #[Computed]
-    public function activeEditingLocks()
-    {
-        return SagLock::with(['sag', 'user'])
-            ->where('currentsag_locked', 0)
-            ->whereNotNull('locked_at')
-            ->latest('locked_at')
-            ->get()
-            ->reject(function ($lock) {
-                return $lock->sag && $lock->sag->isEligibleForGdprDeletion();
-            });
-    }
-
-    #[Computed]
-    public function activeCoffeeLocks()
-    {
-        return SagLock::with(['sag', 'user'])
-            ->where('currentsag_locked', 1)
-            ->whereNotNull('locked_at')
-            ->latest('locked_at')
-            ->get()
-            ->reject(function ($lock) {
-                return $lock->sag && $lock->sag->isEligibleForGdprDeletion();
-            });
     }
 
     #[Computed]
