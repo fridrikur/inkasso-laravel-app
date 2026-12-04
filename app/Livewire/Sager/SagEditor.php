@@ -892,19 +892,16 @@ class SagEditor extends Component
             return;
         }
 
-        SagLock::where('sag_id', $this->sag->id)
-            ->where('user_id', auth()->id())
-            ->delete();
-
-        SagActivity::where('sag_id', $this->sag->id)
-            ->where('user_id', auth()->id())
-            ->update([
-                'is_editing' => false,
-            ]);
+        app(SagLockService::class)->releaseForSagAndUser(
+            sagId: (int) $this->sag->id,
+            userId: (int) auth()->id(),
+            respectCoffeeBreak: false
+        );
 
         $this->hasLock = false;
         $this->isLockedByOther = false;
         $this->currentsagLocked = false;
+        $this->lockState = 'unlocked';
         $this->lock = null;
     }
     

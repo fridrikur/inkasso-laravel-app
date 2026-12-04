@@ -213,6 +213,32 @@
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.index') || request()->routeIs('sager.edit') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>📂</span> Alle sager
                                     </a>
+                                    <a
+                                    href="{{ route('sager.aabne') }}"
+                                    wire:navigate
+                                    @class([
+                                        'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition',
+                                        'bg-indigo-600 text-white' => request()->routeIs('sager.aabne'),
+                                        'text-slate-700 hover:bg-slate-100' => ! request()->routeIs('sager.aabne'),
+                                    ])
+                                >
+                                    <span class="flex items-center gap-2">
+                                        <span>📂</span>
+                                        <span>Åbne sager</span>
+                                    </span>
+
+                                    @if(($activeLocksCount ?? 0) > 0)
+                                        <span
+                                            @class([
+                                                'inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                                                'bg-white/20 text-white' => request()->routeIs('sager.aabne'),
+                                                'bg-indigo-100 text-indigo-700' => ! request()->routeIs('sager.aabne'),
+                                            ])
+                                        >
+                                            {{ $activeLocksCount }}
+                                        </span>
+                                    @endif
+                                </a>
                                     <a href="{{ route('sager.import') }}" 
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.import')}}">
                                         <span>📥</span> Importer sager

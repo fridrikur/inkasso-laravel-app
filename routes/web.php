@@ -326,6 +326,8 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
 
         Route::delete('/sager/import/templates/{template}', [ImportExecuteController::class, 'destroyTemplate'])
             ->name('sager.import.templates.destroy');
+
+        Route::get('/sager/aabne', ShowAabneSager::class)->name('sager.aabne');
         
         /* SYSTEM & SECURITY */
         
