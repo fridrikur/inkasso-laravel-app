@@ -12,6 +12,10 @@ class ShowAabneSager extends Component
     use WithPagination;
 
     public string $search = '';
+    public bool $showReleaseModal = false;
+    public ?int $lockIdToRelease = null;
+    public string $releaseModalSagsnr = '';
+    public string $releaseModalUserName = '';
 
     public function updatingSearch(): void
     {
@@ -23,23 +27,6 @@ class ShowAabneSager extends Component
         return auth()->check()
             ? SagLock::query()->active()->count()
             : 0;
-    }
-
-    public function releaseLock(int $lockId, SagLockService $lockService): void
-    {
-        $user = auth()->user();
-
-        if (! $user || ! $user->hasAnyRole(['Admin', 'admin'])) {
-            $this->dispatch('toast', message: 'Kun administratorer kan frigive låste sager.', type: 'error');
-            return;
-        }
-
-        if (! $lockService->forceReleaseById($lockId, $user)) {
-            $this->dispatch('toast', message: 'Låsen findes ikke længere.', type: 'info');
-            return;
-        }
-
-        $this->dispatch('toast', message: 'Låsen er frigivet.', type: 'success');
     }
 
     protected function formatRelationName(mixed $relation, array $attributes = ['navn', 'name']): string
@@ -71,6 +58,54 @@ class ShowAabneSager extends Component
 
         return '—';
     }
+    
+    public function confirmReleaseLock(int $lockId): void
+    {
+        $user = auth()->user();
+
+        if (! $user || ! $user->hasAnyRole(['Admin', 'admin'])) {
+            $this->dispatch('toast', message: 'Kun administratorer kan frigive låste sager.', type: 'error');
+            return;
+        }
+
+        $lock = SagLock::with(['sag', 'user'])->find($lockId);
+
+        if (! $lock) {
+            $this->dispatch('toast', message: 'Låsen findes ikke længere.', type: 'info');
+            return;
+        }
+
+        $this->lockIdToRelease = $lock->id;
+        $this->releaseModalSagsnr = (string) ($lock->sag?->sagsnr ?? $lock->sag_id);
+        $this->releaseModalUserName = $lock->user?->name ?? 'Ukendt bruger';
+        $this->showReleaseModal = true;
+    }
+
+    public function cancelReleaseLock(): void
+    {
+        $this->reset(['showReleaseModal', 'lockIdToRelease', 'releaseModalSagsnr', 'releaseModalUserName']);
+    }
+
+    public function releaseLock(SagLockService $lockService): void
+    {
+        $user = auth()->user();
+
+        if (! $user || ! $user->hasAnyRole(['Admin', 'admin'])) {
+            $this->cancelReleaseLock();
+            $this->dispatch('toast', message: 'Kun administratorer kan frigive låste sager.', type: 'error');
+            return;
+        }
+
+        if (! $this->lockIdToRelease || ! $lockService->forceReleaseById($this->lockIdToRelease, $user)) {
+            $this->cancelReleaseLock();
+            $this->dispatch('toast', message: 'Låsen findes ikke længere.', type: 'info');
+            return;
+        }
+
+        $this->cancelReleaseLock();
+        $this->dispatch('toast', message: 'Låsen er frigivet.', type: 'success');
+    }
+
     public function render()
     {
         $locks = SagLock::query()
@@ -95,6 +130,15 @@ class ShowAabneSager extends Component
             })
             ->latest('locked_at')
             ->paginate(20);
+
+        $locks->getCollection()->transform(function ($lock) {
+            $sag = $lock->sag;
+            $lock->debitor_navn = $this->formatRelationName($sag?->debitor);
+            $lock->kreditor_navn = $this->formatRelationName($sag?->kreditor);
+            $lock->sagsbehandler_navn = $this->formatRelationName($sag?->sagsbehandler);
+
+            return $lock;
+        });
 
         return view('livewire.sager.show-aabne-sager', [
             'locks' => $locks,

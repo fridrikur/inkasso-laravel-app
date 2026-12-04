@@ -136,8 +136,7 @@
                                         <button
                                             type="button"
                                             wire:key="release-lock-btn-{{ $lock->id }}"
-                                            wire:click="releaseLock({{ $lock->id }})"
-                                            wire:confirm="Er du sikker på, at du vil frigive låsen på denne sag?"
+                                            wire:click="confirmReleaseLock({{ $lock->id }})"
                                             class="inline-flex items-center gap-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
                                         >
                                             Frigiv lås
@@ -163,4 +162,53 @@
             </div>
         @endif
     </div>
+    {{-- BEKRÆFTELSESMODAL TIL FRIGIVELSE AF LÅS --}}
+    @if($showReleaseModal)
+        <div
+            wire:key="release-lock-confirm-modal"
+            x-data
+            x-on:keydown.escape.window="$wire.cancelReleaseLock()"
+            class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4"
+        >
+            <div
+                @click.outside="$wire.cancelReleaseLock()"
+                class="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-md text-center border border-slate-100 space-y-5"
+            >
+                <div class="mx-auto w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                    </svg>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h2 class="text-lg font-bold text-slate-900">Frigiv lås på sag #{{ $releaseModalSagsnr }}?</h2>
+                    <p class="text-sm text-slate-500">
+                        Er du sikker på, at du vil frigive låsen tilhørende
+                        <span class="font-semibold text-slate-800">{{ $releaseModalUserName }}</span>?
+                        Eventuelle ikke-gemte ændringer hos brugeren kan gå tabt.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                        type="button"
+                        wire:click="cancelReleaseLock"
+                        class="w-full rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+                    >
+                        Annuller
+                    </button>
+
+                    <button
+                        type="button"
+                        wire:click="releaseLock"
+                        wire:loading.attr="disabled"
+                        class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-60"
+                    >
+                        <span wire:loading.remove wire:target="releaseLock">Ja, frigiv lås</span>
+                        <span wire:loading wire:target="releaseLock">Frigiver...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
