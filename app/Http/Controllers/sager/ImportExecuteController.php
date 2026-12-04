@@ -419,10 +419,59 @@ class ImportExecuteController extends Controller
             return;
         }
 
+        $monthlyLines = [];
+        $handledKeys = [];
+
+        for ($i = 1; $i <= 10; $i++) {
+            $amountKey = "Restance_Beløb_md_{$i}";
+            $dateKey   = "Restance_md_{$i}";
+
+            $rawAmount = $extraCsvData[$amountKey] ?? null;
+            $rawDate   = $extraCsvData[$dateKey] ?? null;
+
+            if ($rawAmount !== null && trim((string) $rawAmount) !== '') {
+                $handledKeys[] = $amountKey;
+            }
+            if ($rawDate !== null && trim((string) $rawDate) !== '') {
+                $handledKeys[] = $dateKey;
+            }
+
+            $hasAmount = $rawAmount !== null && trim((string) $rawAmount) !== '';
+            $hasDate   = $rawDate !== null && trim((string) $rawDate) !== '';
+
+            if ($hasAmount || $hasDate) {
+                $formattedAmount = $hasAmount
+                    ? $this->belobService->format($rawAmount) . ' kr.'
+                    : '—';
+                $formattedDate = $hasDate
+                    ? trim((string) $rawDate)
+                    : 'ukendt dato';
+
+                $monthlyLines[] = "  • Md. {$i} ({$formattedDate}): {$formattedAmount}";
+            }
+        }
+
+        $paragraf10 = null;
+        if (! empty($extraCsvData['Seneste_paragraf_10'])) {
+            $paragraf10 = trim((string) $extraCsvData['Seneste_paragraf_10']);
+            $handledKeys[] = 'Seneste_paragraf_10';
+        }
+
+        $remainingData = array_diff_key($extraCsvData, array_flip($handledKeys));
+
         $bubbleText = "📊 EKSTRA IMPORT-OPLYSNINGER FRA CSV:\n";
         $bubbleText .= "----------------------------------------\n";
 
-        foreach ($extraCsvData as $columnHeader => $value) {
+        if (! empty($monthlyLines)) {
+            $bubbleText .= "📅 Restanceoversigt pr. måned:\n";
+            $bubbleText .= implode("\n", $monthlyLines) . "\n\n";
+        }
+
+        if ($paragraf10 !== null && $paragraf10 !== '') {
+            $bubbleText .= "📌 Seneste paragraf 10: {$paragraf10}\n\n";
+        }
+
+        foreach ($remainingData as $columnHeader => $value) {
             $prettyLabel = Str::headline($columnHeader);
             $bubbleText .= "• {$prettyLabel}: {$value}\n";
         }
@@ -577,11 +626,13 @@ class ImportExecuteController extends Controller
             'meddebitor_navn' => ['navn_meddebitor', 'meddebitor_navn'],
             'hovedstol' => [
                 'hovedstol',
+                'total_restance',
+                'total restance',
+                'gældspost',
+                'gaeldspost',
                 'beløb',
                 'belob',
                 'krav',
-                'gældspost',
-                'gaeldspost',
             ],
             'restgaeld_kreditor' => [
                 'restgaeld_kreditor',
@@ -592,18 +643,16 @@ class ImportExecuteController extends Controller
                 'kreditor_restgaeld',
                 'restgæld hos kreditor',
                 'restgaeld hos kreditor',
-                'balance',
-                'saldo',
                 'udestående_balance',
                 'udestående balance',
+                'balance',
+                'saldo',
                 'udestående',
                 'udestaaende',
             ],
             'restgaeld_dkg' => [
-                'total_restance',
-                'total restance',
-                'restance',
                 'restgaeld_dkg',
+                'restgæld inkl. inkassosalær',
             ],
         ];
 
