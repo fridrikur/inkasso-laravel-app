@@ -49,30 +49,30 @@
                 </div>
 
                 {{-- SAGS- & GENSTANDSDATA --}}
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-800 flex items-center gap-2 text-xs uppercase tracking-wider">
-                        <span>📂</span> Sagsoplysninger
-                    </h4>
-                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-1.5 font-mono text-[11px]">
-                        <div class="flex justify-between"><span class="text-slate-500">Kontraktnummer / Sagsnr</span> <span class="text-emerald-600 font-semibold">→ sag.sagsnr</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">StelNr (VIN)</span> <span class="text-emerald-600 font-semibold">→ sag.stelnr</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Fakturanummer</span> <span class="text-emerald-600 font-semibold">→ sag.fakturanr</span></div>
-                    </div>
-                </div>
+<div class="space-y-2">
+    <h4 class="font-bold text-slate-800 flex items-center gap-2 text-xs uppercase tracking-wider">
+        <span>📂</span> Sagsoplysninger
+    </h4>
+    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-1.5 font-mono text-[11px]">
+        <div class="flex justify-between"><span class="text-slate-500">Kontraktnummer / Sagsnr</span> <span class="text-emerald-600 font-semibold">→ sag.sagsnr</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Mærke + Model + RegNr</span> <span class="text-emerald-600 font-semibold">→ sag.aktiv</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">StelNr (VIN)</span> <span class="text-emerald-600 font-semibold">→ sag.stelnr</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Fakturanummer</span> <span class="text-emerald-600 font-semibold">→ sag.fakturanr</span></div>
+    </div>
+</div>
 
-                {{-- ØKONOMI --}}
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-800 flex items-center gap-2 text-xs uppercase tracking-wider">
-                        <span>💰</span> Økonomi & Restancer
-                    </h4>
-                    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-1.5 font-mono text-[11px]">
-                        <div class="flex justify-between"><span class="text-slate-500">Udestående Balance</span> <span class="text-amber-600 font-semibold">→ sag.hovedstol</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Total Restance</span> <span class="text-amber-600 font-semibold">→ sag.restgaeld_dkg</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Månedlig Ydelse / Afdrag</span> <span class="text-amber-600 font-semibold">→ sag.n_mdlydelse</span></div>
-                    </div>
-                </div>
-
-            </div>
+{{-- ØKONOMI --}}
+<div class="space-y-2">
+    <h4 class="font-bold text-slate-800 flex items-center gap-2 text-xs uppercase tracking-wider">
+        <span>💰</span> Økonomi & Restancer
+    </h4>
+    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-1.5 font-mono text-[11px]">
+        <div class="flex justify-between"><span class="text-slate-500">Total Restance / Gældspost</span> <span class="text-amber-600 font-semibold">→ sag.hovedstol</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Udestående Balance</span> <span class="text-amber-600 font-semibold">→ sag.restgaeld_kreditor</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Restgæld inkl. inkassosalær</span> <span class="text-amber-600 font-semibold">→ sag.restgaeld_dkg</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Månedlig Ydelse / Afdrag</span> <span class="text-amber-600 font-semibold">→ sag.n_mdlydelse</span></div>
+    </div>
+</div>
 
         </div>
     </details>
