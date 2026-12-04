@@ -440,14 +440,15 @@ class ImportExecuteController extends Controller
             $hasDate   = $rawDate !== null && trim((string) $rawDate) !== '';
 
             if ($hasAmount || $hasDate) {
-                $formattedAmount = $hasAmount
+                $amountText = $hasAmount
                     ? $this->belobService->format($rawAmount) . ' kr.'
                     : '—';
-                $formattedDate = $hasDate
-                    ? trim((string) $rawDate)
-                    : 'ukendt dato';
 
-                $monthlyLines[] = "  • Md. {$i} ({$formattedDate}): {$formattedAmount}";
+                $dateText = $hasDate
+                    ? ' (Dato: ' . trim((string) $rawDate) . ')'
+                    : '';
+
+                $monthlyLines[] = "  • Md. {$i}: {$amountText}{$dateText}";
             }
         }
 
