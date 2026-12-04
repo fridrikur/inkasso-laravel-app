@@ -2,9 +2,16 @@
     <div 
         x-data="{ 
             selectedTemplate: '', 
+            selectedTemplateId: '', 
+            selectedTemplateName: '', 
+            updateExistingTemplate: false, 
             showMapping: true, 
             isSubmitting: false,
-            applyTemplate(jsonMapping) {
+            applyTemplate(jsonMapping, templateId = '', templateName = '') {
+                this.selectedTemplateId = templateId;
+                this.selectedTemplateName = templateName;
+                this.updateExistingTemplate = false;
+
                 if (!jsonMapping) {
                     this.showMapping = true;
                     return;
@@ -28,7 +35,7 @@
                 <h1 class="text-2xl font-bold text-slate-900">🗺️ Parring af Kolonner</h1>
                 <p class="text-xs text-slate-500 mt-1">
                     Fil: <span class="font-semibold text-slate-700">{{ basename($filePath) }}</span> 
-                    • Samlet antal sager til import: <span class="font-bold text-indigo-600 font-mono">{{ number_format($totalRows, 0, ',', '.') }}</span>
+- Samlet antal sager til import: <span class="font-bold text-indigo-600 font-mono">{{ number_format($totalRows, 0, ',', '.') }}</span>
                 </p>
             </div>
         </div>
@@ -60,12 +67,23 @@
                     <div class="flex items-center gap-3 w-full sm:w-auto">
                         <select 
                             x-model="selectedTemplate" 
-                            @change="applyTemplate($event.target.value)" 
+                            @change="
+                                const opt = $event.target.selectedOptions[0];
+                                applyTemplate(
+                                    $event.target.value,
+                                    opt?.dataset.id || '',
+                                    opt?.dataset.name || ''
+                                );
+                            " 
                             class="w-full sm:w-auto rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-xs font-bold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer shadow-sm"
                         >
                             <option value="">-- Manuel parring (ingen skabelon) --</option>
                             @foreach($templates as $tpl)
-                                <option value="{{ json_encode($tpl->mapping) }}">{{ $tpl->navn }}</option>
+                                <option 
+                                    value="{{ json_encode($tpl->mapping) }}" 
+                                    data-id="{{ $tpl->id }}" 
+                                    data-name="{{ $tpl->navn }}"
+                                >{{ $tpl->navn }}</option>
                             @endforeach
                         </select>
 
@@ -114,44 +132,44 @@
                                     <option value="">-- Ignorer denne kolonne --</option>
                                     
                                     <optgroup label="📂 SAGS DATA">
-                                        <option value="sagsnr" {{ ($autoMapping['sagsnr'] ?? null) === $index ? 'selected' : '' }}>Sagsnummer / Kontraktnr (*påkrævet)</option>
-                                        <option value="ktr" {{ ($autoMapping['ktr'] ?? null) === $index ? 'selected' : '' }}>Kontrakttype (KTR)</option>
-                                        <option value="aktiv" {{ ($autoMapping['aktiv'] ?? null) === $index ? 'selected' : '' }}>Aktiv / Bilmærke (f.eks. Bil/Reg.nr.)</option>
-                                        <option value="model" {{ ($autoMapping['model'] ?? null) === $index ? 'selected' : '' }}>Bilmodel (samles i Aktiv)</option>
-                                        <option value="reg_nr" {{ ($autoMapping['reg_nr'] ?? null) === $index ? 'selected' : '' }}>Reg. nummer / Nummerplade</option>
-                                        <option value="kort_bemaerkning" {{ ($autoMapping['kort_bemaerkning'] ?? null) === $index ? 'selected' : '' }}>Bemærkninger</option>
-                                        <option value="hovedstol" {{ ($autoMapping['hovedstol'] ?? null) === $index ? 'selected' : '' }}>Restance / Gældspost (Hovedstol)</option>
-                                        <option value="restgaeld_kreditor" {{ ($autoMapping['restgaeld_kreditor'] ?? null) === $index ? 'selected' : '' }}>Restgæld kreditor (Balance)</option>
-                                        <option value="restgaeld_dkg" {{ ($autoMapping['restgaeld_dkg'] ?? null) === $index ? 'selected' : '' }}>Restgæld inkl. inkassosalær</option>
-                                        <option value="n_mdlydelse" {{ ($autoMapping['n_mdlydelse'] ?? null) === $index ? 'selected' : '' }}>Månedlig Ydelse / Afdrag</option>
-                                        <option value="renter" {{ ($autoMapping['renter'] ?? null) === $index ? 'selected' : '' }}>Renter</option>
-                                        <option value="gebyr" {{ ($autoMapping['gebyr'] ?? null) === $index ? 'selected' : '' }}>Gebyrer</option>
-                                        <option value="indbetalt" {{ ($autoMapping['indbetalt'] ?? null) === $index ? 'selected' : '' }}>Indbetalt</option>
-                                        <option value="stelnr" {{ ($autoMapping['stelnr'] ?? null) === $index ? 'selected' : '' }}>Stelnummer (VIN)</option>
-                                        <option value="fakturanr" {{ ($autoMapping['fakturanr'] ?? null) === $index ? 'selected' : '' }}>Fakturanummer</option>
-                                        <option value="modtaget" {{ ($autoMapping['modtaget'] ?? null) === $index ? 'selected' : '' }}>Modtaget dato</option>
+                                        <option value="sagsnr" {{ (int) ($autoMapping['sagsnr'] ?? -1) === (int) $index ? 'selected' : '' }}>Sagsnummer / Kontraktnr (*påkrævet)</option>
+                                        <option value="ktr" {{ (int) ($autoMapping['ktr'] ?? -1) === (int) $index ? 'selected' : '' }}>Kontrakttype (KTR)</option>
+                                        <option value="aktiv" {{ (int) ($autoMapping['aktiv'] ?? -1) === (int) $index ? 'selected' : '' }}>Aktiv / Bilmærke (f.eks. Bil/Reg.nr.)</option>
+                                        <option value="model" {{ (int) ($autoMapping['model'] ?? -1) === (int) $index ? 'selected' : '' }}>Bilmodel (samles i Aktiv)</option>
+                                        <option value="reg_nr" {{ (int) ($autoMapping['reg_nr'] ?? -1) === (int) $index ? 'selected' : '' }}>Reg. nummer / Nummerplade</option>
+                                        <option value="kort_bemaerkning" {{ (int) ($autoMapping['kort_bemaerkning'] ?? -1) === (int) $index ? 'selected' : '' }}>Bemærkninger</option>
+                                        <option value="hovedstol" {{ (int) ($autoMapping['hovedstol'] ?? -1) === (int) $index ? 'selected' : '' }}>Restance / Gældspost (Hovedstol)</option>
+                                        <option value="restgaeld_kreditor" {{ (int) ($autoMapping['restgaeld_kreditor'] ?? -1) === (int) $index ? 'selected' : '' }}>Restgæld kreditor (Balance)</option>
+                                        <option value="restgaeld_dkg" {{ (int) ($autoMapping['restgaeld_dkg'] ?? -1) === (int) $index ? 'selected' : '' }}>Restgæld inkl. inkassosalær</option>
+                                        <option value="n_mdlydelse" {{ (int) ($autoMapping['n_mdlydelse'] ?? -1) === (int) $index ? 'selected' : '' }}>Månedlig Ydelse / Afdrag</option>
+                                        <option value="renter" {{ (int) ($autoMapping['renter'] ?? -1) === (int) $index ? 'selected' : '' }}>Renter</option>
+                                        <option value="gebyr" {{ (int) ($autoMapping['gebyr'] ?? -1) === (int) $index ? 'selected' : '' }}>Gebyrer</option>
+                                        <option value="indbetalt" {{ (int) ($autoMapping['indbetalt'] ?? -1) === (int) $index ? 'selected' : '' }}>Indbetalt</option>
+                                        <option value="stelnr" {{ (int) ($autoMapping['stelnr'] ?? -1) === (int) $index ? 'selected' : '' }}>Stelnummer (VIN)</option>
+                                        <option value="fakturanr" {{ (int) ($autoMapping['fakturanr'] ?? -1) === (int) $index ? 'selected' : '' }}>Fakturanummer</option>
+                                        <option value="modtaget" {{ (int) ($autoMapping['modtaget'] ?? -1) === (int) $index ? 'selected' : '' }}>Modtaget dato</option>
                                     </optgroup>
 
                                     <optgroup label="👤 HOVEDDEBITOR">
-                                        <option value="debitor_cpr" {{ ($autoMapping['debitor_cpr'] ?? null) === $index ? 'selected' : '' }}>CPR / CVR-nummer</option>
-                                        <option value="debitor_navn" {{ ($autoMapping['debitor_navn'] ?? null) === $index ? 'selected' : '' }}>Navn</option>
-                                        <option value="debitor_adresse" {{ ($autoMapping['debitor_adresse'] ?? null) === $index ? 'selected' : '' }}>Adresse</option>
-                                        <option value="debitor_postnr" {{ ($autoMapping['debitor_postnr'] ?? null) === $index ? 'selected' : '' }}>Postnummer</option>
-                                        <option value="debitor_by" {{ ($autoMapping['debitor_by'] ?? null) === $index ? 'selected' : '' }}>By</option>
-                                        <option value="debitor_tlf" {{ ($autoMapping['debitor_tlf'] ?? null) === $index ? 'selected' : '' }}>Telefon (Fastnet/Hoved)</option>
-                                        <option value="debitor_mobil" {{ ($autoMapping['debitor_mobil'] ?? null) === $index ? 'selected' : '' }}>Mobilnummer</option>
-                                        <option value="debitor_email" {{ ($autoMapping['debitor_email'] ?? null) === $index ? 'selected' : '' }}>E-mailadresse</option>
+                                        <option value="debitor_cpr" {{ (int) ($autoMapping['debitor_cpr'] ?? -1) === (int) $index ? 'selected' : '' }}>CPR / CVR-nummer</option>
+                                        <option value="debitor_navn" {{ (int) ($autoMapping['debitor_navn'] ?? -1) === (int) $index ? 'selected' : '' }}>Navn</option>
+                                        <option value="debitor_adresse" {{ (int) ($autoMapping['debitor_adresse'] ?? -1) === (int) $index ? 'selected' : '' }}>Adresse</option>
+                                        <option value="debitor_postnr" {{ (int) ($autoMapping['debitor_postnr'] ?? -1) === (int) $index ? 'selected' : '' }}>Postnummer</option>
+                                        <option value="debitor_by" {{ (int) ($autoMapping['debitor_by'] ?? -1) === (int) $index ? 'selected' : '' }}>By</option>
+                                        <option value="debitor_tlf" {{ (int) ($autoMapping['debitor_tlf'] ?? -1) === (int) $index ? 'selected' : '' }}>Telefon (Fastnet/Hoved)</option>
+                                        <option value="debitor_mobil" {{ (int) ($autoMapping['debitor_mobil'] ?? -1) === (int) $index ? 'selected' : '' }}>Mobilnummer</option>
+                                        <option value="debitor_email" {{ (int) ($autoMapping['debitor_email'] ?? -1) === (int) $index ? 'selected' : '' }}>E-mailadresse</option>
                                     </optgroup>
 
                                     <optgroup label="👥 MEDDEBITOR">
-                                        <option value="meddebitor_cpr" {{ ($autoMapping['meddebitor_cpr'] ?? null) === $index ? 'selected' : '' }}>CPR / CVR-nummer</option>
-                                        <option value="meddebitor_navn" {{ ($autoMapping['meddebitor_navn'] ?? null) === $index ? 'selected' : '' }}>Navn</option>
-                                        <option value="meddebitor_adresse" {{ ($autoMapping['meddebitor_adresse'] ?? null) === $index ? 'selected' : '' }}>Adresse</option>
-                                        <option value="meddebitor_postnr" {{ ($autoMapping['meddebitor_postnr'] ?? null) === $index ? 'selected' : '' }}>Postnummer</option>
-                                        <option value="meddebitor_by" {{ ($autoMapping['meddebitor_by'] ?? null) === $index ? 'selected' : '' }}>By</option>
-                                        <option value="meddebitor_tlf" {{ ($autoMapping['meddebitor_tlf'] ?? null) === $index ? 'selected' : '' }}>Telefon</option>
-                                        <option value="meddebitor_mobil" {{ ($autoMapping['meddebitor_mobil'] ?? null) === $index ? 'selected' : '' }}>Mobilnummer</option>
-                                        <option value="meddebitor_email" {{ ($autoMapping['meddebitor_email'] ?? null) === $index ? 'selected' : '' }}>E-mailadresse</option>
+                                        <option value="meddebitor_cpr" {{ (int) ($autoMapping['meddebitor_cpr'] ?? -1) === (int) $index ? 'selected' : '' }}>CPR / CVR-nummer</option>
+                                        <option value="meddebitor_navn" {{ (int) ($autoMapping['meddebitor_navn'] ?? -1) === (int) $index ? 'selected' : '' }}>Navn</option>
+                                        <option value="meddebitor_adresse" {{ (int) ($autoMapping['meddebitor_adresse'] ?? -1) === (int) $index ? 'selected' : '' }}>Adresse</option>
+                                        <option value="meddebitor_postnr" {{ (int) ($autoMapping['meddebitor_postnr'] ?? -1) === (int) $index ? 'selected' : '' }}>Postnummer</option>
+                                        <option value="meddebitor_by" {{ (int) ($autoMapping['meddebitor_by'] ?? -1) === (int) $index ? 'selected' : '' }}>By</option>
+                                        <option value="meddebitor_tlf" {{ (int) ($autoMapping['meddebitor_tlf'] ?? -1) === (int) $index ? 'selected' : '' }}>Telefon</option>
+                                        <option value="meddebitor_mobil" {{ (int) ($autoMapping['meddebitor_mobil'] ?? -1) === (int) $index ? 'selected' : '' }}>Mobilnummer</option>
+                                        <option value="meddebitor_email" {{ (int) ($autoMapping['meddebitor_email'] ?? -1) === (int) $index ? 'selected' : '' }}>E-mailadresse</option>
                                     </optgroup>
                                 </select>
                             </div>
@@ -164,18 +182,38 @@
             <div 
                 x-show="showMapping" 
                 x-transition
-                class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3"
+                class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4"
             >
-                <label class="flex items-center gap-3 cursor-pointer">
-                    <input type="checkbox" name="save_template" value="1" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                    <span class="text-xs font-bold text-slate-800">Gem denne kolonne-parring som en skabelon til fremtiden</span>
-                </label>
-                <input 
-                    type="text" 
-                    name="template_name" 
-                    placeholder="Skabelonnavn (f.eks. Santander Standard Format)" 
-                    class="w-full max-w-md px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500"
-                >
+                <template x-if="selectedTemplateId !== ''">
+                    <div class="space-y-3 pb-3 border-b border-slate-100">
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input 
+                                type="checkbox" 
+                                name="update_existing_template" 
+                                value="1" 
+                                x-model="updateExistingTemplate"
+                                class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                            >
+                            <span class="text-xs font-bold text-indigo-950">
+                                Opdater valgt skabelon: <span class="underline" x-text="selectedTemplateName"></span>
+                            </span>
+                        </label>
+                        <input type="hidden" name="existing_template_id" :value="updateExistingTemplate ? selectedTemplateId : ''">
+                    </div>
+                </template>
+
+                <div class="space-y-3" :class="updateExistingTemplate ? 'opacity-50 pointer-events-none' : ''">
+                    <label class="flex items-center gap-3 cursor-pointer">
+                        <input type="checkbox" name="save_template" value="1" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <span class="text-xs font-bold text-slate-800">Gem denne kolonne-parring som en ny skabelon til fremtiden</span>
+                    </label>
+                    <input 
+                        type="text" 
+                        name="template_name" 
+                        placeholder="Skabelonnavn (f.eks. Santander Standard Format)" 
+                        class="w-full max-w-md px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-indigo-500"
+                    >
+                </div>
             </div>
 
             <!-- SUBMIT BUTTON -->

@@ -281,17 +281,6 @@ class ImportExecuteController extends Controller
         return $filePath;
     }
 
-    private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
-    {
-        if ($request->boolean('save_template') && $request->filled('template_name')) {
-            ImportMappingTemplate::create([
-                'kreditor_id' => $kreditor->id,
-                'navn'        => $request->input('template_name'),
-                'mapping'     => array_flip(array_filter($userMapping)),
-            ]);
-        }
-    }
-
     private function processImportRow(
         Kreditorer $kreditor,
         ImportSession $session,
@@ -664,6 +653,38 @@ class ImportExecuteController extends Controller
             }
         } catch (\Exception $e) {
             Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
+        }
+    }
+
+    private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
+    {
+        $flippedMapping = array_flip(array_filter($userMapping));
+
+        if ($request->boolean('update_existing_template') && $request->filled('existing_template_id')) {
+            $template = ImportMappingTemplate::where('id', $request->input('existing_template_id'))
+                ->where(function ($query) use ($kreditor) {
+                    $query->where('kreditor_id', $kreditor->id)
+                        ->orWhereNull('kreditor_id');
+                })
+                ->first();
+
+            if ($template) {
+                $updateData = ['mapping' => $flippedMapping];
+                if ($request->filled('template_name')) {
+                    $updateData['navn'] = $request->input('template_name');
+                }
+                $template->update($updateData);
+            }
+
+            return;
+        }
+
+        if ($request->boolean('save_template') && $request->filled('template_name')) {
+            ImportMappingTemplate::create([
+                'kreditor_id' => $kreditor->id,
+                'navn'        => $request->input('template_name'),
+                'mapping'     => $flippedMapping,
+            ]);
         }
     }
 }
