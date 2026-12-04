@@ -87,7 +87,7 @@
                 <div class="flex-1">{{ session('success') }}</div>
             </div>
         @endif
-        
+
         {{-- STATS / NØGLETAL --}}
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             
@@ -149,96 +149,96 @@
 
         {{-- TABEL OVER IMPORTEREDE SAGER --}}
         @if(isset($sager) && $sager->count() > 0)
-            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                        <span>📋</span>
-                        <span>Importerede sager ({{ $sager->count() }})</span>
-                    </h3>
-                </div>
-
-                <div class="overflow-x-auto border border-slate-100 rounded-2xl">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-100 text-slate-400 font-semibold uppercase tracking-wider text-[10px] bg-slate-50/60">
-                                <th class="py-3.5 px-4">Sagsnummer</th>
-                                <th class="py-3.5 px-4">Debitor</th>
-                                <th class="py-3.5 px-4 text-right">Hovedstol</th>
-                                <th class="py-3.5 px-4 text-right">Restance</th>
-                                <th class="py-3.5 px-4 text-right">Ydelse</th>
-                                <th class="py-3.5 px-4 text-center">Oprettet</th>
-                                <th class="py-3.5 px-4 text-right">Handling</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 text-slate-700">
-                            @foreach($sager as $sag)
-                                <tr class="hover:bg-slate-50/60 transition">
-                                    <td class="py-3 px-4 font-bold font-mono text-slate-900">
-                                        {{ $sag->sagsnr }}
-                                    </td>
-                                    <td class="py-3 px-4 font-semibold text-slate-800">
-                                        @if($sag->debitor && $sag->debitor->count() > 0)
-                                            <div class="space-y-0.5">
-                                                @foreach($sag->debitor as $deb)
-                                                    <div class="flex items-center gap-1.5">
-                                                        <span class="text-slate-900 font-bold">{{ $deb->navn ?? 'Uden navn' }}</span>
-                                                        @if(!empty($deb->pnr))
-                                                            <span class="text-[10px] font-mono text-slate-400">({{ $deb->pnr }})</span>
-                                                        @endif
-                                                    </div>
-                                                @endforeach
-                                            </div>
-                                        @else
-                                            <span class="text-slate-400 italic">Ingen debitor</span>
-                                        @endif
-                                    </td>
-                                    <td class="py-3 px-4 text-right font-mono font-semibold text-slate-900">
-                                        {{ $sag->formatBelob($sag->hovedstol) }} kr.
-                                    </td>
-                                    <td class="py-3 px-4 text-right font-mono text-rose-600 font-medium">
-                                        {{ $sag->formatBelob($sag->restgaeld_dkg) }} kr.
-                                    </td>
-                                    <td class="py-3 px-4 text-right font-mono text-slate-600">
-                                        {{ $sag->formatBelob($sag->n_mdlydelse) }} kr.
-                                    </td>
-                                    <td class="py-3 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
-                                        {{ $sag->created_at?->format('d/m-Y H:i') ?? '-' }}
-                                    </td>
-                                    <td class="py-3 px-4 text-right whitespace-nowrap">
-                                        {{-- 🟢 "SE SAG" PREVIEW KNAP --}}
-                                        <button 
-                                            type="button"
-                                            @click="openPreview({{ json_encode([
-                                                'id' => $sag->id,
-                                                'sagsnr' => $sag->sagsnr,
-                                                'hovedstol' => $sag->formatBelob($sag->hovedstol),
-                                                'restance' => $sag->formatBelob($sag->restgaeld_dkg),
-                                                'ydelse' => $sag->formatBelob($sag->n_mdlydelse),
-                                                'stelnr' => $sag->stelnr ?? '-',
-                                                'fakturanr' => $sag->fakturanr ?? '-',
-                                                'created_at' => $sag->created_at?->format('d/m-Y H:i') ?? '-',
-                                                'debitorer' => $sag->debitor->map(fn($d) => [
-                                                    'navn' => $d->navn,
-                                                    'pnr' => $d->pnr,
-                                                    'adresse' => $d->adresse,
-                                                    'postnr' => $d->postnr,
-                                                    'email' => $d->email,
-                                                    'tlf' => $d->tlf ?? $d->mobil,
-                                                    'rolle' => $d->pivot->rolle ?? 'Debitor'
-                                                ])
-                                            ]) }})"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition cursor-pointer shadow-sm"
-                                        >
-                                            <span>👁️ Se sag</span>
-                                        </button>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                    <span>📋</span>
+                    <span>Importerede sager ({{ $sager->count() }})</span>
+                </h3>
             </div>
-        @endif
+
+            <div class="overflow-x-auto border border-slate-100 rounded-2xl">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-slate-400 font-semibold uppercase tracking-wider text-[10px] bg-slate-50/60">
+                            <th class="py-3.5 px-4">Sagsnummer</th>
+                            <th class="py-3.5 px-4">Debitor</th>
+                            <th class="py-3.5 px-4 text-right">Restgæld kreditor</th>
+                            <th class="py-3.5 px-4 text-right">Restance</th>
+                            <th class="py-3.5 px-4 text-right">Ydelse</th>
+                            <th class="py-3.5 px-4 text-center">Oprettet</th>
+                            <th class="py-3.5 px-4 text-right">Handling</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        @foreach($sager as $sag)
+                            <tr class="hover:bg-slate-50/60 transition">
+                                <td class="py-3 px-4 font-bold font-mono text-slate-900">
+                                    {{ $sag->sagsnr }}
+                                </td>
+                                <td class="py-3 px-4 font-semibold text-slate-800">
+                                    @if($sag->debitor && $sag->debitor->count() > 0)
+                                        <div class="space-y-0.5">
+                                            @foreach($sag->debitor as $deb)
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-slate-900 font-bold">{{ $deb->navn ?? 'Uden navn' }}</span>
+                                                    @if(!empty($deb->pnr))
+                                                        <span class="text-[10px] font-mono text-slate-400">({{ $deb->pnr }})</span>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400 italic">Ingen debitor</span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-4 text-right font-mono font-semibold text-slate-900">
+                                    {{ $sag->formatBelob($sag->restgaeld_kreditor) }} kr.
+                                </td>
+                                <td class="py-3 px-4 text-right font-mono text-rose-600 font-medium">
+                                    {{ $sag->formatBelob($sag->hovedstol) }} kr.
+                                </td>
+                                <td class="py-3 px-4 text-right font-mono text-slate-600">
+                                    {{ $sag->formatBelob($sag->n_mdlydelse) }} kr.
+                                </td>
+                                <td class="py-3 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
+                                    {{ $sag->created_at?->format('d/m-Y H:i') ?? '-' }}
+                                </td>
+                                <td class="py-3 px-4 text-right whitespace-nowrap">
+                                    {{-- 🟢 "SE SAG" PREVIEW KNAP --}}
+                                    <button 
+                                        type="button"
+                                        @click="openPreview({{ json_encode([
+                                            'id' => $sag->id,
+                                            'sagsnr' => $sag->sagsnr,
+                                            'hovedstol' => $sag->formatBelob($sag->restgaeld_kreditor),
+                                            'restance' => $sag->formatBelob($sag->hovedstol),
+                                            'ydelse' => $sag->formatBelob($sag->n_mdlydelse),
+                                            'stelnr' => $sag->stelnr ?? '-',
+                                            'fakturanr' => $sag->fakturanr ?? '-',
+                                            'created_at' => $sag->created_at?->format('d/m-Y H:i') ?? '-',
+                                            'debitorer' => $sag->debitor->map(fn($d) => [
+                                                'navn' => $d->navn,
+                                                'pnr' => $d->pnr,
+                                                'adresse' => $d->adresse,
+                                                'postnr' => $d->postnr,
+                                                'email' => $d->email,
+                                                'tlf' => $d->tlf ?? $d->mobil,
+                                                'rolle' => $d->pivot->rolle ?? 'Debitor'
+                                            ])
+                                        ]) }})"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition cursor-pointer shadow-sm"
+                                    >
+                                        <span>👁️ Se sag</span>
+                                    </button>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 
         {{-- FEJLEDE RÆKKER TABEL --}}
         @if(!empty($failedRows) && count($failedRows) > 0)
