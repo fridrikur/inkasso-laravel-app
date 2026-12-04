@@ -565,8 +565,9 @@ class ImportExecuteController extends Controller
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
             'ktr'             => ['kontrakttype', 'kontrakt type', 'ktr', 'kontrakttype:', 'kontrakttype_navn'],
-            'aktiv'           => ['aktiv', 'bil mærke', 'bil_mærke', 'genstand'],
-            'reg_nr'          => ['reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
+            'aktiv'           => ['aktiv', 'mærke', 'maerke', 'bil mærke', 'bil_mærke', 'bil mærke', 'genstand'],
+            'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
+            'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
             'kort_bemaerkning'=> ['bemærkninger', 'bemaerkninger', 'kort_bemaerkning', 'bemærkning', 'bemaerkning', 'bemærkninger:'],
             'hovedstol'       => ['hovedstol', 'beløb', 'belob', 'krav', 'saldo', 'udestående_balance', 'udestående balance', 'udestående'],
             'restgaeld_dkg'   => ['total_restance', 'total restance', 'restance', 'restgaeld_dkg'],
@@ -596,7 +597,6 @@ class ImportExecuteController extends Controller
                 'restgæld hos kreditor',
                 'restgaeld hos kreditor',
             ],
-            'model' => ['model', 'bilmodel', 'bil_model', 'bil model'],
         ];
 
         foreach ($headers as $index => $header) {
