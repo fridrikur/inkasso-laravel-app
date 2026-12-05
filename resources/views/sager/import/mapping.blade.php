@@ -42,6 +42,7 @@
 
         {{-- GEMTE SKABELONER OG REDIGERING --}}
         @include('sager.import.partials.templates-manager')
+        @include('sager.import.partials.mapping-legend')
 
         <form 
             method="POST" 
@@ -140,7 +141,7 @@
                                         <option value="kort_bemaerkning" {{ (int) ($autoMapping['kort_bemaerkning'] ?? -1) === (int) $index ? 'selected' : '' }}>Bemærkninger</option>
                                         <option value="hovedstol" {{ (int) ($autoMapping['hovedstol'] ?? -1) === (int) $index ? 'selected' : '' }}>Restance / Gældspost (Hovedstol)</option>
                                         <option value="restgaeld_kreditor" {{ (int) ($autoMapping['restgaeld_kreditor'] ?? -1) === (int) $index ? 'selected' : '' }}>Restgæld kreditor (Balance)</option>
-                                        <option value="restgaeld_dkg" {{ (int) ($autoMapping['restgaeld_dkg'] ?? -1) === (int) $index ? 'selected' : '' }}>Restgæld inkl. inkassosalær</option>
+                                        
                                         <option value="n_mdlydelse" {{ (int) ($autoMapping['n_mdlydelse'] ?? -1) === (int) $index ? 'selected' : '' }}>Månedlig Ydelse / Afdrag</option>
                                         <option value="renter" {{ (int) ($autoMapping['renter'] ?? -1) === (int) $index ? 'selected' : '' }}>Renter</option>
                                         <option value="gebyr" {{ (int) ($autoMapping['gebyr'] ?? -1) === (int) $index ? 'selected' : '' }}>Gebyrer</option>

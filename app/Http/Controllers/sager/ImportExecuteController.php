@@ -343,7 +343,7 @@ class ImportExecuteController extends Controller
         }
     
         $sagFields = [
-            'sagsnr', 'hovedstol', 'restgaeld_dkg', 'restgaeld_kreditor', 'n_mdlydelse', 'renter',
+            'sagsnr', 'hovedstol', 'restgaeld_kreditor', 'n_mdlydelse', 'renter',
             'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
         ];
 
@@ -402,7 +402,6 @@ class ImportExecuteController extends Controller
     {
         $fields = [
             'hovedstol',
-            'restgaeld_dkg',
             'restgaeld_kreditor',
             'n_mdlydelse',
             'renter',
@@ -650,10 +649,6 @@ class ImportExecuteController extends Controller
                 'saldo',
                 'udestående',
                 'udestaaende',
-            ],
-            'restgaeld_dkg' => [
-                'restgaeld_dkg',
-                'restgæld inkl. inkassosalær',
             ],
         ];
 
