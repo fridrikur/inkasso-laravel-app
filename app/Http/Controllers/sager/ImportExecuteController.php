@@ -601,12 +601,6 @@ class ImportExecuteController extends Controller
     private function mapHeadersToColumns(array $headers): array
     {
         $mapping = [];
-        $normalizedHeaders = [];
-
-        foreach ($headers as $index => $header) {
-            $normalizedHeaders[$index] = mb_strtolower(trim((string) $header));
-        }
-
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
             'ktr'             => ['kontrakttype', 'kontrakt type', 'ktr', 'kontrakttype:', 'kontrakttype_navn'],
@@ -614,6 +608,7 @@ class ImportExecuteController extends Controller
             'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
             'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
             'kort_bemaerkning'=> ['bemærkninger', 'bemaerkninger', 'kort_bemaerkning', 'bemærkning', 'bemaerkning', 'bemærkninger:'],
+            'n_mdlydelse'     => ['installment', 'ydelse', 'afdrag', 'n_mdlydelse'],
             'renter'          => ['renter', 'rente'],
             'gebyr'           => ['gebyr', 'gebyrer', 'omkostninger'],
             'indbetalt'       => ['indbetalt', 'afdraget'],
@@ -657,34 +652,11 @@ class ImportExecuteController extends Controller
             ],
         ];
 
-        foreach ($knownAliases as $dbField => $aliases) {
-            foreach ($aliases as $alias) {
-                $foundIndex = array_search($alias, $normalizedHeaders, true);
-                if ($foundIndex !== false) {
-                    $mapping[$dbField] = $foundIndex;
-                    break;
-                }
-            }
-        }
-
-        // Ydelse: vælg primære ydelsekolloner først, og fald kun tilbage til Seneste_paragraf_10 / Seneste_paragraf10, hvis de ikke findes
-        $ydelsePrimaryAliases = ['installment', 'ydelse', 'afdrag', 'n_mdlydelse'];
-        $ydelseFallbackAliases = ['seneste_paragraf_10', 'seneste_paragraf10'];
-
-        foreach ($ydelsePrimaryAliases as $alias) {
-            $foundIndex = array_search($alias, $normalizedHeaders, true);
-            if ($foundIndex !== false) {
-                $mapping['n_mdlydelse'] = $foundIndex;
-                break;
-            }
-        }
-
-        if (! isset($mapping['n_mdlydelse'])) {
-            foreach ($ydelseFallbackAliases as $alias) {
-                $foundIndex = array_search($alias, $normalizedHeaders, true);
-                if ($foundIndex !== false) {
-                    $mapping['n_mdlydelse'] = $foundIndex;
-                    break;
+        foreach ($headers as $index => $header) {
+            $normalized = mb_strtolower(trim((string) $header));
+            foreach ($knownAliases as $dbField => $aliases) {
+                if (in_array($normalized, $aliases, true) && ! isset($mapping[$dbField])) {
+                    $mapping[$dbField] = $index;
                 }
             }
         }
