@@ -347,6 +347,23 @@ class ImportExecuteController extends Controller
             'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
         ];
 
+        if (array_key_exists('restgaeld_kreditor', $mappedData) && $mappedData['restgaeld_kreditor'] !== '') {
+            $rawBalance = trim((string) $mappedData['restgaeld_kreditor']);
+
+            $cleanedForCheck = preg_replace('/^(kr\.?|dkk)\s*/iu', '', $rawBalance);
+            $cleanedForCheck = str_replace(["\xc2\xa0", ' '], '', (string) $cleanedForCheck);
+
+            if (! preg_match('/^-?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?$|^-?\d+(?:[.,]\d+)?$/', $cleanedForCheck)) {
+                $failedRows[] = [
+                    'row'    => $rowNumber,
+                    'sagsnr' => $sagsnr,
+                    'reason' => "Ugyldig Udestående Balance ('{$rawBalance}') — skal være et tal",
+                ];
+
+                return;
+            }
+        }
+
         $sagData = array_intersect_key($mappedData, array_flip($sagFields));
         $this->formatNumericFields($sagData);
 
