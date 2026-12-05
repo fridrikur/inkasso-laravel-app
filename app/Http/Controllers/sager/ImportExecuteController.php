@@ -608,7 +608,7 @@ class ImportExecuteController extends Controller
             'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
             'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
             'kort_bemaerkning'=> ['bemærkninger', 'bemaerkninger', 'kort_bemaerkning', 'bemærkning', 'bemaerkning', 'bemærkninger:'],
-            'n_mdlydelse'     => ['installment', 'ydelse', 'afdrag', 'n_mdlydelse'],
+            'n_mdlydelse'     => ['installment', 'ydelse', 'afdrag', 'n_mdlydelse', 'seneste_paragraf_10', 'seneste_paragraf10'],
             'renter'          => ['renter', 'rente'],
             'gebyr'           => ['gebyr', 'gebyrer', 'omkostninger'],
             'indbetalt'       => ['indbetalt', 'afdraget'],
