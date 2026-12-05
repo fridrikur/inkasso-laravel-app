@@ -211,9 +211,9 @@
                                         @click="openPreview({{ json_encode([
                                             'id' => $sag->id,
                                             'sagsnr' => $sag->sagsnr,
-                                            'hovedstol' => $sag->formatBelob($sag->restgaeld_kreditor),
-                                            'restance' => $sag->formatBelob($sag->hovedstol),
-                                            'ydelse' => $sag->formatBelob($sag->n_mdlydelse),
+                                            'hovedstol' => $sag->formatBelob($sag->hovedstol),
+                                            'restgaeld_kreditor' => $sag->formatBelob($sag->restgaeld_kreditor),
+                                            'n_mdlydelse' => $sag->formatBelob($sag->n_mdlydelse),
                                             'stelnr' => $sag->stelnr ?? '-',
                                             'fakturanr' => $sag->fakturanr ?? '-',
                                             'created_at' => $sag->created_at?->format('d/m-Y H:i') ?? '-',
