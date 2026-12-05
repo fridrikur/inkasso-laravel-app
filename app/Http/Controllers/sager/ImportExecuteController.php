@@ -349,6 +349,15 @@ class ImportExecuteController extends Controller
 
         $sagData = array_intersect_key($mappedData, array_flip($sagFields));
         $this->formatNumericFields($sagData);
+
+        Log::debug("Import sag #{$sagsnr} beløb-debug", [
+            'col_index_for_restgaeld_kreditor' => array_search('restgaeld_kreditor', $userMapping, true),
+            'raw_mapped_restgaeld_kreditor'     => $mappedData['restgaeld_kreditor'] ?? null,
+            'parsed_sagData_restgaeld_kreditor' => $sagData['restgaeld_kreditor'] ?? null,
+            'parsed_sagData_hovedstol'          => $sagData['hovedstol'] ?? null,
+            'parsed_sagData_n_mdlydelse'        => $sagData['n_mdlydelse'] ?? null,
+            'duplicateAction'                   => $duplicateAction,
+        ]);
     
         $sagData['modtaget'] = $sagData['modtaget'] ?? now();
 
