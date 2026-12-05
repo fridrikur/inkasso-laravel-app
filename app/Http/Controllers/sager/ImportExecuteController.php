@@ -422,23 +422,23 @@ class ImportExecuteController extends Controller
         $handledKeys = [];
 
         for ($i = 1; $i <= 10; $i++) {
-            $amountKey = "Restance_Beløb_md_{$i}";
-            $dateKey   = "Restance_md_{$i}";
+            $dateKey   = "Restance_Beløb_md_{$i}";
+            $amountKey = "Restance_md_{$i}";
 
-            $rawAmount = $extraCsvData[$amountKey] ?? null;
             $rawDate   = $extraCsvData[$dateKey] ?? null;
+            $rawAmount = $extraCsvData[$amountKey] ?? null;
 
-            if ($rawAmount !== null && trim((string) $rawAmount) !== '') {
-                $handledKeys[] = $amountKey;
-            }
             if ($rawDate !== null && trim((string) $rawDate) !== '') {
                 $handledKeys[] = $dateKey;
             }
+            if ($rawAmount !== null && trim((string) $rawAmount) !== '') {
+                $handledKeys[] = $amountKey;
+            }
 
-            $hasAmount = $rawAmount !== null && trim((string) $rawAmount) !== '';
             $hasDate   = $rawDate !== null && trim((string) $rawDate) !== '';
+            $hasAmount = $rawAmount !== null && trim((string) $rawAmount) !== '';
 
-            if ($hasAmount || $hasDate) {
+            if ($hasDate || $hasAmount) {
                 $amountText = $hasAmount
                     ? $this->belobService->format($rawAmount) . ' kr.'
                     : '—';
