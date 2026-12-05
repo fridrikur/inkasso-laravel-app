@@ -320,16 +320,16 @@
                         {{-- ØKONOMI NØGLETAL --}}
                         <div class="grid grid-cols-3 gap-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 text-center">
                             <div>
-                                <div class="text-[10px] font-bold text-indigo-900/60 uppercase">Hovedstol</div>
+                                <div class="text-[10px] font-bold text-indigo-900/60 uppercase">Restance</div>
                                 <div class="text-sm font-bold text-indigo-950 font-mono mt-0.5" x-text="(activeSag?.hovedstol || '0,00') + ' kr.'"></div>
                             </div>
                             <div>
-                                <div class="text-[10px] font-bold text-rose-800/60 uppercase">Restance</div>
-                                <div class="text-sm font-bold text-rose-700 font-mono mt-0.5" x-text="(activeSag?.restance || '0,00') + ' kr.'"></div>
+                                <div class="text-[10px] font-bold text-rose-800/60 uppercase">Restgæld kreditor</div>
+                                <div class="text-sm font-bold text-rose-700 font-mono mt-0.5" x-text="(activeSag?.restgaeld_kreditor || '0,00') + ' kr.'"></div>
                             </div>
                             <div>
                                 <div class="text-[10px] font-bold text-slate-600 uppercase">Ydelse</div>
-                                <div class="text-sm font-bold text-slate-800 font-mono mt-0.5" x-text="(activeSag?.ydelse || '0,00') + ' kr.'"></div>
+                                <div class="text-sm font-bold text-slate-800 font-mono mt-0.5" x-text="(activeSag?.n_mdlydelse || activeSag?.ydelse || '0,00') + ' kr.'"></div>
                             </div>
                         </div>
 
