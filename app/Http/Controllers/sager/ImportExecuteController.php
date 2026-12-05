@@ -341,7 +341,22 @@ class ImportExecuteController extends Controller
         } elseif ($regTekst !== '') {
             $mappedData['aktiv'] = $regTekst;
         }
-    
+
+        $amountFields = [
+            'hovedstol',
+            'restgaeld_kreditor',
+            'n_mdlydelse',
+            'renter',
+            'gebyr',
+            'indbetalt',
+        ];
+
+        foreach ($amountFields as $field) {
+            if (array_key_exists($field, $mappedData) && $mappedData[$field] !== '') {
+                $mappedData[$field] = $this->stripKrFromAmount($mappedData[$field]);
+            }
+        }
+
         $sagFields = [
             'sagsnr', 'hovedstol', 'restgaeld_kreditor', 'n_mdlydelse', 'renter',
             'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
@@ -748,5 +763,22 @@ class ImportExecuteController extends Controller
                 'mapping'     => $flippedMapping,
             ]);
         }
+    }
+
+    private function stripKrFromAmount(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            return '';
+        }
+
+        // Fjerner foranstillet eller efterstillet "kr" / "kr." (inkl. mellemrum og non-breaking space)
+        $cleaned = preg_replace('/^(?:kr\.?\s*)+|(?:[\s\xc2\xa0]*kr\.?)+$/iu', '', $trimmed);
+
+        return trim((string) $cleaned);
     }
 }
