@@ -163,9 +163,10 @@ Route::get('/', function () {
     abort(403, 'Adgang nægtet.');
 });
 
-Route::middleware(['ip.whitelist'])->group(function () {
+
+Route::middleware(['ip.whitelist', 'login.ip.whitelist'])->group(function () {
     $settings = app(SettingsService::class);
-    
+
     $adminUrl       = $settings->get('login_url_admin', '/login/admin');
     $medarbejderUrl = $settings->get('login_url_medarbejder', '/login/medarbejder');
     $kreditorUrl    = $settings->get('login_url_kreditor', '/login/kreditor');
@@ -179,10 +180,15 @@ Route::middleware(['ip.whitelist'])->group(function () {
             } elseif ($user->hasRole('Admin') || $user->hasRole('admin')) {
                 return redirect()->route('admin.dashboard');
             }
-            return redirect()->route('medarbejder.dashboard'); // <--- Opdateret til medarbejder dashboard
+
+            return redirect()->route('medarbejder.dashboard');
         }
+
         return null;
     };
+
+    // Dine GET/POST routes for $adminUrl, $medarbejderUrl og $kreditorUrl herunder...
+});
 
     Route::get($adminUrl, function () use ($redirectToDashboardIfAuthenticated) {
         if ($redirect = $redirectToDashboardIfAuthenticated()) return $redirect;

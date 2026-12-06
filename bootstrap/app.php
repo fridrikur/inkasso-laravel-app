@@ -5,6 +5,7 @@ use App\Http\Middleware\RedirectByRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use App\Http\Middleware\CheckLoginIpWhitelist;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'redirect.by.role' => RedirectByRole::class,
             'ip.whitelist'     => \App\Http\Middleware\CheckIpWhitelist::class,
             'ip.access'        => CheckIpAndCountryAccess::class,
+            'login.ip.whitelist' => CheckLoginIpWhitelist::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

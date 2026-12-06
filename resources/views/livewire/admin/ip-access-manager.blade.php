@@ -1,116 +1,147 @@
-<div class="max-w-4xl mx-auto p-6 space-y-6">
-    <div class="flex items-center justify-between bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-        <div>
-            <h1 class="text-lg font-semibold text-slate-900">IP- og landeadgangskontrol</h1>
-            <p class="text-sm text-slate-600">Din registrerede IP-adresse: <span class="font-mono font-semibold">{{ $currentIp }}</span></p>
+<div class="space-y-5">
+    {{-- Nuværende IP + hurtig-knap --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <div class="text-xs text-slate-600">
+            Din registrerede IP-adresse:
+            <span class="font-mono font-bold text-slate-900 ml-1">{{ $currentIp }}</span>
         </div>
+
         <button
             type="button"
             wire:click="addCurrentIp"
-            class="px-3.5 py-2 text-sm font-medium rounded-lg bg-slate-800 text-white hover:bg-slate-700"
+            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-xs transition cursor-pointer shrink-0"
         >
-            Tilføj min IP
+            + Tilføj min nuværende IP
         </button>
     </div>
 
     @if (session()->has('status'))
-        <div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
-            {{ session('status') }}
+        <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+            ✓ {{ session('status') }}
         </div>
     @endif
 
-    <form wire:submit="saveSettings" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-slate-900">Adgangsregler</h2>
+    {{-- Adgangsregler (Toggles) --}}
+    <div class="space-y-3 pt-1">
+        <div class="flex items-center justify-between">
+            <div>
+                <span class="text-xs font-bold text-slate-800 block">Tillad kun danske IP-adresser (DK)</span>
+                <span class="text-[11px] text-slate-500">Blokerer automatisk trafik fra udenlandske IP-adresser.</span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" wire:model="denmarkOnly" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+        </div>
 
-        <label class="flex items-center gap-3 text-sm text-slate-800">
-            <input type="checkbox" wire:model="denmarkOnly" class="rounded border-slate-300">
-            <span>Tillad kun danske IP-adresser (DK)</span>
-        </label>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+                <span class="text-xs font-bold text-slate-800 block">Kræv godkendt IP fra whitelist</span>
+                <span class="text-[11px] text-slate-500">Kun IP-adresser og CIDR-intervaller på listen nedenfor må tilgå systemet.</span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" wire:model="whitelistEnabled" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+        </div>
 
-        <label class="flex items-center gap-3 text-sm text-slate-800">
-            <input type="checkbox" wire:model="whitelistEnabled" class="rounded border-slate-300">
-            <span>Kræv at IP'en står på whitelist-listen nedenfor</span>
-        </label>
-
-        <label class="flex items-center gap-3 text-sm text-slate-800">
-            <input type="checkbox" wire:model="allowLocalIps" class="rounded border-slate-300">
-            <span>Tillad lokale / private IP-adresser (anbefales under lokal udvikling)</span>
-        </label>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div>
+                <span class="text-xs font-bold text-slate-800 block">Tillad lokale / private IP-adresser</span>
+                <span class="text-[11px] text-slate-500">Tillader localhost og interne netværk (127.0.0.1, 10.x, 192.168.x).</span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" wire:model="allowLocalIps" class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+        </div>
 
         <div class="pt-2">
             <button
-                type="submit"
-                class="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-500"
+                type="button"
+                wire:click="saveSettings"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
             >
-                Gem indstillinger
+                💾 Gem IP- & Landeregler
             </button>
         </div>
-    </form>
+    </div>
 
-    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <h2 class="text-base font-semibold text-slate-900">Godkendte IP-adresser / CIDR</h2>
+    {{-- Tilføj IP / CIDR --}}
+    <div class="pt-4 border-t border-slate-100 space-y-3">
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            Godkendte IP-adresser & CIDR-intervaller
+        </label>
 
-        <form wire:submit="addRule" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-5">
                 <input
                     type="text"
                     wire:model="ipOrCidr"
                     placeholder="f.eks. 80.160.0.1 eller 80.160.0.0/16"
-                    class="w-full rounded-lg border-slate-300 text-sm"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono bg-slate-50/50 focus:border-indigo-500 outline-none"
                 >
-                @error('ipOrCidr') <span class="text-xs text-rose-600">{{ $message }}</span> @enderror
+                @error('ipOrCidr')
+                    <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span>
+                @enderror
             </div>
-            <div>
+
+            <div class="sm:col-span-4">
                 <input
                     type="text"
                     wire:model="label"
-                    placeholder="Label (valgfrit, f.eks. Kontor)"
-                    class="w-full rounded-lg border-slate-300 text-sm"
+                    placeholder="Beskrivelse (f.eks. Kontor)"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs bg-slate-50/50 focus:border-indigo-500 outline-none"
                 >
-                @error('label') <span class="text-xs text-rose-600">{{ $message }}</span> @enderror
+                @error('label')
+                    <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span>
+                @enderror
             </div>
-            <div>
+
+            <div class="sm:col-span-3">
                 <button
-                    type="submit"
-                    class="w-full px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-500"
+                    type="button"
+                    wire:click="addRule"
+                    class="w-full px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                 >
-                    Tilføj regel
+                    + Tilføj IP
                 </button>
             </div>
-        </form>
+        </div>
 
-        <div class="overflow-x-auto pt-2">
-            <table class="min-w-full text-sm text-left">
-                <thead class="border-b border-slate-200 text-slate-500">
+        {{-- Tabel over regler --}}
+        <div class="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <table class="min-w-full text-xs text-left">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
                     <tr>
-                        <th class="py-2 pr-4">IP / CIDR</th>
-                        <th class="py-2 pr-4">Label</th>
-                        <th class="py-2 pr-4">Status</th>
-                        <th class="py-2 text-right">Handlinger</th>
+                        <th class="py-2.5 px-3.5">IP / CIDR</th>
+                        <th class="py-2.5 px-3.5">Beskrivelse</th>
+                        <th class="py-2.5 px-3.5">Status</th>
+                        <th class="py-2.5 px-3.5 text-right">Handlinger</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($rules as $rule)
-                        <tr>
-                            <td class="py-2.5 pr-4 font-mono">{{ $rule->ip_or_cidr }}</td>
-                            <td class="py-2.5 pr-4 text-slate-700">{{ $rule->label ?: '—' }}</td>
-                            <td class="py-2.5 pr-4">
-                                <span class="px-2 py-0.5 text-xs rounded-full {{ $rule->is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                                    {{ $rule->is_active ? 'Aktiv' : 'Inaktiv' }}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
+                            <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
+                            <td class="py-2.5 px-3.5">
+                                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ $rule->is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500' }}">
+                                    {{ $rule->is_active ? '✓ Aktiv' : 'Inaktiv' }}
                                 </span>
                             </td>
-                            <td class="py-2.5 text-right space-x-2">
+                            <td class="py-2.5 px-3.5 text-right space-x-3">
                                 <button
                                     type="button"
                                     wire:click="toggleRule({{ $rule->id }})"
-                                    class="text-indigo-600 hover:underline"
+                                    class="text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
                                 >
                                     {{ $rule->is_active ? 'Deaktiver' : 'Aktiver' }}
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="deleteRule({{ $rule->id }})"
-                                    class="text-rose-600 hover:underline"
+                                    class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
                                 >
                                     Slet
                                 </button>
@@ -118,7 +149,9 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="py-4 text-center text-slate-500">Ingen IP-regler oprettet endnu.</td>
+                            <td colspan="4" class="py-4 text-center text-slate-400">
+                                Ingen IP-regler tilføjet endnu.
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
