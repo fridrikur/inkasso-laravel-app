@@ -25,7 +25,6 @@ class User extends Authenticatable
     use Notifiable;
     use TwoFactorAuthenticatable;
     use HasRoles;
-    use SoftDeletes; // 🟢 2. Tag SoftDeletes i brug
     
     /**
      * The attributes that are mass assignable.

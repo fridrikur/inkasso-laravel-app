@@ -36,51 +36,52 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useTailwind();
 
         Event::listen(Attempting::class, function (Attempting $event): void {
-            $currentIp = (string) request()->ip();
+    $currentIp = (string) request()->ip();
 
-            if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
-                Log::warning('Login blokeret — IP findes på aktiv blacklist', [
-                    'ip'          => $currentIp,
-                    'credentials' => array_keys($event->credentials),
-                ]);
+    if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
+        Log::warning('Login blokeret — IP findes på aktiv blacklist', [
+            'ip'          => $currentIp,
+            'credentials' => array_keys($event->credentials),
+        ]);
 
-                throw ValidationException::withMessages([
-                    'email' => ['Login nægtet: Denne IP-adresse er blokeret.'],
-                ]);
-            }
+        throw ValidationException::withMessages([
+            'email' => ['Login nægtet: Denne IP-adresse er blokeret.'],
+        ]);
+    }
 
-            $user = $this->resolveAttemptingUser($event->credentials);
+    $user = $this->resolveAttemptingUser($event->credentials);
 
-            if ($user && filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
-                Log::warning('Login blokeret — IP matcher ikke brugerens tilknyttede expected_ip', [
-                    'user_id'     => $user->id,
-                    'email'       => $user->email,
-                    'expected_ip' => $user->expected_ip,
-                    'actual_ip'   => $currentIp,
-                ]);
+    // Regel: kun 1 IP pr. bruger — hvis expected_ip allerede er sat, skal den matche præcist
+    if ($user && filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
+        Log::warning('Login blokeret — brugeren har allerede en anden tilknyttet IP (max 1 IP pr. bruger)', [
+            'user_id'     => $user->id,
+            'email'       => $user->email,
+            'expected_ip' => $user->expected_ip,
+            'actual_ip'   => $currentIp,
+        ]);
 
-                $recentDuplicate = IpLoginAlert::where('user_id', $user->id)
-                    ->where('attempted_ip', $currentIp)
-                    ->whereNull('seen_at')
-                    ->where('created_at', '>=', now()->subMinutes(5))
-                    ->exists();
+        $recentDuplicate = IpLoginAlert::where('user_id', $user->id)
+            ->where('attempted_ip', $currentIp)
+            ->whereNull('seen_at')
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->exists();
 
-                if (! $recentDuplicate) {
-                    IpLoginAlert::create([
-                        'user_id'      => $user->id,
-                        'expected_ip'  => (string) $user->expected_ip,
-                        'attempted_ip' => $currentIp,
-                        'user_agent'   => request()->userAgent(),
-                    ]);
-                }
+        if (! $recentDuplicate) {
+            IpLoginAlert::create([
+                'user_id'      => $user->id,
+                'expected_ip'  => (string) $user->expected_ip,
+                'attempted_ip' => $currentIp,
+                'user_agent'   => request()->userAgent(),
+            ]);
+        }
 
-                throw ValidationException::withMessages([
-                    'email' => "Login nægtet: Din nuværende IP-adresse ({$currentIp}) matcher ikke den tilknyttede IP for denne konto.",
-                ]);
-            }
-        });
+        throw ValidationException::withMessages([
+            'email' => "Login nægtet: Din konto er låst til IP-adressen ({$user->expected_ip}). Din nuværende IP er ({$currentIp}).",
+        ]);
+    }
+});
 
-        Event::listen(Login::class, function (Login $event): void {
+Event::listen(Login::class, function (Login $event): void {
     $user = $event->user;
     $currentIp = (string) request()->ip();
 
@@ -97,6 +98,7 @@ class AppServiceProvider extends ServiceProvider
         'login_count'        => ($user->login_count ?? 0) + 1,
     ];
 
+    // Første login: lås brugeren til denne ene IP
     if ($currentIp !== '' && blank($user->expected_ip)) {
         $updates['expected_ip'] = $currentIp;
 
@@ -106,15 +108,15 @@ class AppServiceProvider extends ServiceProvider
                 'type'       => 'whitelist',
             ],
             [
-                'label'     => 'Auto: ' . ($user->name ?? 'Bruger'),
+                'label'     => 'Låst IP: ' . ($user->name ?? 'Bruger'),
                 'user_id'   => $user->id,
                 'is_active' => true,
             ]
         );
 
         Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
-    } elseif (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
-        Log::warning('Bruger loggede ind fra ændret IP-adresse', [
+    } elseif (filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
+        Log::warning('Bruger loggede ind fra anden IP end sin låste expected_ip', [
             'user_id'     => $user->id,
             'email'       => $user->email,
             'expected_ip' => $user->expected_ip,
