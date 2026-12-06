@@ -3,9 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Models\IpAccessRule;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -14,6 +16,8 @@ class CheckLoginIpWhitelist
     public const CACHE_KEY_WHITELIST = 'ip_access_active_rules';
 
     public const CACHE_KEY_BLACKLIST = 'ip_access_blacklist_rules';
+
+    public const CACHE_KEY_SETTINGS = 'ip_access_settings';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -46,6 +50,35 @@ class CheckLoginIpWhitelist
                 ]);
         }
 
+        $settings = Cache::remember(self::CACHE_KEY_SETTINGS, 60, function () {
+            return (array) (DB::table('ip_access_settings')->first() ?? []);
+        });
+
+        $whitelistEnabled = array_key_exists('whitelist_enabled', $settings)
+            ? (bool) $settings['whitelist_enabled']
+            : true;
+
+        $allowLocalIps = array_key_exists('allow_local_ips', $settings)
+            ? (bool) $settings['allow_local_ips']
+            : false;
+
+        if (! $whitelistEnabled) {
+            return $next($request);
+        }
+
+        if ($allowLocalIps && $this->isLocalOrPrivateIp($clientIp)) {
+            return $next($request);
+        }
+
+        // Tillad første login hvis brugeren endnu ikke har fået registreret expected_ip
+        $email = trim((string) $request->input('email', ''));
+        if ($email !== '') {
+            $user = User::where('email', $email)->first();
+            if ($user && blank($user->expected_ip)) {
+                return $next($request);
+            }
+        }
+
         $whitelistRules = Cache::remember(self::CACHE_KEY_WHITELIST, 60, function () {
             return IpAccessRule::where('is_active', true)
                 ->where(function ($query) {
@@ -56,8 +89,6 @@ class CheckLoginIpWhitelist
                 ->all();
         });
 
-        // Hvis whitelist er tom: tillad login under indledende opsætning
-        // (Skift til abort(403, ...) hvis tom liste altid skal blokere login)
         if (empty($whitelistRules)) {
             return $next($request);
         }
@@ -83,6 +114,19 @@ class CheckLoginIpWhitelist
         }
 
         return $next($request);
+    }
+
+    private function isLocalOrPrivateIp(string $ip): bool
+    {
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+
+        if ($ip === '127.0.0.1' || $ip === '::1') {
+            return true;
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 
     private function matchesAnyRule(string $ip, array $rules): bool
