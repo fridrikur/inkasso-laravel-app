@@ -318,19 +318,36 @@
                             </td>
 
                             {{-- ROLLE BADGE --}}
-                            <td class="px-6 py-3.5 text-xs">
-                                @if($user->roles->first()?->name === 'Admin')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                        👑 Admin
-                                    </span>
-                                @elseif($user->roles->first()?->name === 'Kreditor')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
-                                        🏢 Kreditor
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                                        💼 Medarbejder
-                                    </span>
+                            {{-- ROLLE & IP-STATUS --}}
+                            <td class="px-6 py-3.5 text-xs space-y-1.5">
+                                <div>
+                                    @if($user->roles->first()?->name === 'Admin')
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                            👑 Admin
+                                        </span>
+                                    @elseif($user->roles->first()?->name === 'Kreditor')
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
+                                            🏢 Kreditor
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                            💼 Medarbejder
+                                        </span>
+                                    @endif
+                                </div>
+
+                                @if($user->hasIpMismatch())
+                                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                        <span
+                                            title="Tilknyttet IP: {{ $user->expected_ip }} — Seneste login: {{ $user->last_login_ip }}"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200"
+                                        >
+                                            ⚠️ IP ændret ({{ $user->last_login_ip }})
+                                        </span>
+                                        <span class="text-[10px] font-mono text-slate-400">
+                                            Forventet: {{ $user->expected_ip }}
+                                        </span>
+                                    </div>
                                 @endif
                             </td>
 

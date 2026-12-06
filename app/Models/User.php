@@ -36,6 +36,9 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'expected_ip',
+        'last_login_ip',
+        'last_login_at',
     ];
 
     /**
@@ -68,7 +71,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed',            
+            'last_login_at'     => 'datetime',
+            'password'          => 'hashed',
         ];
     }
 
@@ -178,6 +182,13 @@ class User extends Authenticatable
     public function checkRole(string $roleName): bool
     {
         return $this->roles()->where('name', $roleName)->exists();
+    }
+
+    public function hasIpMismatch(): bool
+    {
+        return filled($this->expected_ip)
+            && filled($this->last_login_ip)
+            && $this->expected_ip !== $this->last_login_ip;
     }
     
 }

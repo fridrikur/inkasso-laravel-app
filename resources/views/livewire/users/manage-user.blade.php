@@ -84,21 +84,19 @@
                     </div>
 
                     <div>
-                        <div>
-                            @if($user->hasRole('Admin'))
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                    👑 Admin
-                                </span>
-                            @elseif($user->hasRole('Kreditor'))
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
-                                    🏢 Kreditor
-                                </span>
-                            @else
-                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                                    💼 Medarbejder
-                                </span>
-                            @endif
-                        </div>
+                        @if($user->hasRole('Admin'))
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                                👑 Admin
+                            </span>
+                        @elseif($user->hasRole('Kreditor'))
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/60">
+                                🏢 Kreditor
+                            </span>
+                        @else
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                                💼 Medarbejder
+                            </span>
+                        @endif
                     </div>
                 </div>
 
@@ -144,8 +142,8 @@
         <div class="lg:col-span-3 space-y-6">
 
             {{-- 1. TILKNYTTET VIRKSOMHED (HVIS KREDITOR) --}}
-                @if($user->hasRole('Kreditor'))
-                    <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            @if($user->hasRole('Kreditor'))
+                <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
                     <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                         <span>🏢</span> Tilknyttet Kreditorvirksomhed
                     </h2>
@@ -176,9 +174,48 @@
 
             {{-- 2. AKTIVITETS & SIKKERHEDS INFO --}}
             <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-                <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                    <span>🛡️</span> Sikkerhed & Rettigheder
-                </h2>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <span>🛡️</span> Sikkerhed & Rettigheder
+                    </h2>
+
+                    @php
+                        $hasIpMismatch = $user->expected_ip && $user->last_login_ip && $user->expected_ip !== $user->last_login_ip;
+                    @endphp
+
+                    @if($hasIpMismatch)
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            ⚠️ IP-adresse ændret!
+                        </span>
+                    @elseif($user->expected_ip && $user->last_login_ip === $user->expected_ip)
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            ✓ IP matcher
+                        </span>
+                    @endif
+                </div>
+
+                @if($hasIpMismatch)
+                    <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs text-rose-900 space-y-0.5">
+                            <div class="font-bold">Advarsel: Brugerens IP-adresse har ændret sig</div>
+                            <p class="text-[11px] text-rose-700">
+                                Tilknyttet IP er <span class="font-mono font-bold">{{ $user->expected_ip }}</span>, men seneste login skete fra
+                                <span class="font-mono font-bold">{{ $user->last_login_ip }}</span>
+                                @if($user->last_login_at)
+                                    ({{ $user->last_login_at->format('d-m-Y H:i') }})
+                                @endif.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            wire:click="adoptLastLoginIp"
+                            class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
+                        >
+                            Godkend {{ $user->last_login_ip }} som ny IP
+                        </button>
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                     <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
@@ -192,9 +229,25 @@
                             {{ $user->getRoleNames()->join(', ') ?: 'Ingen rolle' }}
                         </p>
                     </div>
+
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
+                        <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Tilknyttet fast IP-adresse</span>
+                        <p class="font-mono font-bold text-slate-800">
+                            {{ $user->expected_ip ?: 'Ikke tilknyttet' }}
+                        </p>
+                    </div>
+
+                    <div class="p-4 bg-slate-50 rounded-2xl border {{ $hasIpMismatch ? 'border-rose-300 bg-rose-50/40' : 'border-slate-100' }} space-y-1">
+                        <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Seneste login IP</span>
+                        <p class="font-mono font-bold {{ $hasIpMismatch ? 'text-rose-700' : 'text-slate-800' }}">
+                            {{ $user->last_login_ip ?: 'Ingen logins registreret' }}
+                            @if($user->last_login_at)
+                                <span class="font-sans font-normal text-[11px] text-slate-400 ml-1">({{ $user->last_login_at->format('d-m-Y H:i') }})</span>
+                            @endif
+                        </p>
+                    </div>
                 </div>
 
-                {{-- 🟢 NOTIFIKATIONS-CONTAINER (KUN SYNLIG HVIS BRUGEREN ER MEDARBEJDER) --}}
                 @if($user->hasRole('Medarbejder'))
                     <div class="mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between">
                         <div>
@@ -204,7 +257,6 @@
 
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" wire:click="toggleNotifications" @checked($isNotified) class="sr-only peer">
-                            
                             <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                         </label>
                     </div>
@@ -212,7 +264,6 @@
             </div>
 
         </div>
-
     </div>
 
     {{-- MODAL 1: REDIGÉR STAMDATA --}}
@@ -254,6 +305,18 @@
                             </select>
                         </div>
                     @endif
+
+                    <div>
+                        <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Tilknyttet IP-adresse (valgfri)</label>
+                        <input
+                            type="text"
+                            wire:model="expectedIp"
+                            placeholder="f.eks. 85.218.219.70"
+                            class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-mono text-slate-800 outline-none focus:border-indigo-500"
+                        >
+                        <p class="text-[11px] text-slate-400 mt-1">Bruges til at overvåge og advare, hvis brugeren logger ind fra en anden IP.</p>
+                        @error('expectedIp') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                    </div>
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" wire:click="$set('showEditModal', false)" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold">Annuller</button>

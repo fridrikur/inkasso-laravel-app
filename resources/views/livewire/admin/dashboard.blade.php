@@ -185,6 +185,13 @@
                 </div>
             </div>
 
+            <div class="space-y-6">
+                {{-- ALARM VED BLOKEREDE LOGIN-FORSØG PGA. FORKERT IP --}}
+                <livewire:admin.ip-login-alerts />
+
+                {{-- Resten af dit Admin-dashboard indhold... --}}
+            </div>
+
             {{-- Fane-navigation --}}
             @include('livewire.admin.partials.dashboard-tabs')
 

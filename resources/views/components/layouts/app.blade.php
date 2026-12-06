@@ -7,7 +7,7 @@
     <title>{{ setting('app_name', 'Sagsbehandling') }} - {{ $title ?? 'Dashboard' }}</title>
 
     {{-- DYNAMISK FARVETEMA FRA SYSTEMSETTINGS --}}
-    <style>    
+    <style>
         :root {
             --theme-primary: {{ setting('theme_primary', '#4f46e5') }};
             --theme-sidebar-bg: {{ setting('theme_sidebar_bg', '#0f172a') }};
@@ -24,14 +24,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body 
-    x-data="{ 
+<body
+    x-data="{
         sidebarOpen: window.innerWidth >= 1024,
         toggleSidebar() { this.sidebarOpen = !this.sidebarOpen; }
     }"
     class="bg-slate-100 font-sans antialiased text-slate-900 min-h-screen flex flex-col"
 >
-
     {{-- ⚠️ GLOBAL SANDKASSE BANNER (VISES PÅ ALLE SIDER) --}}
     @if(setting('environment', 'sandbox') === 'sandbox')
         <div class="bg-amber-400 text-amber-950 font-bold text-xs sm:text-sm py-2 px-4 text-center shadow-sm z-50 flex items-center justify-center gap-2 w-full">
@@ -46,9 +45,7 @@
     <div id="session-warning"
          style="display:none;"
          class="fixed inset-0 bg-slate-950/60 backdrop-blur-md flex items-center justify-center z-50">
-
         <div class="bg-white rounded-3xl p-6 shadow-2xl w-full max-w-md text-center border border-slate-100 space-y-4">
-            
             <div id="modal-step-warning" class="space-y-4">
                 <div class="mx-auto w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
                     <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -58,13 +55,13 @@
                 <div>
                     <h2 class="text-lg font-bold text-slate-900">Sessionen udløber snart</h2>
                     <p class="text-sm text-slate-500 mt-1">
-                        Du bliver logget ud om 
-                        <span id="countdown" class="font-mono font-bold text-rose-600">30</span> 
+                        Du bliver logget ud om
+                        <span id="countdown" class="font-mono font-bold text-rose-600">30</span>
                         sekunder pga. inaktivitet.
                     </p>
                 </div>
 
-                <button type="button" 
+                <button type="button"
                         wire:click="extendSession"
                         class="w-full bg-[var(--theme-primary)] hover:opacity-90 text-white font-semibold px-4 py-2.5 rounded-xl transition shadow-sm cursor-pointer text-sm">
                     Fortsæt med at være logget på
@@ -87,7 +84,7 @@
 
                 <form onsubmit="reAuthenticate(event)" class="space-y-3">
                     <div class="text-left">
-                        <input type="password" 
+                        <input type="password"
                                id="re-auth-password"
                                placeholder="Indtast din adgangskode"
                                required
@@ -95,30 +92,28 @@
                         <p id="re-auth-error" class="text-xs text-rose-600 font-semibold mt-1 text-center" style="display:none;"></p>
                     </div>
 
-                    <button type="submit" 
+                    <button type="submit"
                             id="re-auth-btn"
                             class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm">
                         <span>Lås op og fortsæt</span>
                     </button>
                 </form>
             </div>
-
         </div>
     </div>
 
     {{-- HOVED LAYOUT WRAPPER --}}
     <div class="min-h-screen flex w-full relative overflow-x-hidden">
-        
-        <div 
-            x-show="sidebarOpen" 
+        <div
+            x-show="sidebarOpen"
             x-cloak
             x-transition.opacity
-            @click="sidebarOpen = false" 
+            @click="sidebarOpen = false"
             class="fixed inset-0 z-30 bg-slate-950/40 lg:hidden"
         ></div>
 
         {{-- VENSTRE SIDEBAR MENU --}}
-        <aside 
+        <aside
             x-cloak
             :class="sidebarOpen ? 'w-64 translate-x-0 opacity-100' : 'w-0 -translate-x-full opacity-0 pointer-events-none'"
             class="fixed inset-y-0 left-0 z-40 bg-[var(--theme-sidebar-bg)] text-white transition-all duration-300 ease-in-out lg:static shrink-0 overflow-y-auto flex flex-col justify-between shadow-2xl border-r border-slate-800"
@@ -131,9 +126,9 @@
                         <div>
                             <span class="font-bold text-base tracking-wide text-white block">{{ setting('app_name', 'InkassoApp') }}</span>
                             <span class="text-[10px] text-slate-400 uppercase tracking-wider block">
-                                @if(auth()->user()->hasRole('Admin'))
+                                @if(auth()->user()?->hasRole('Admin'))
                                     Admin Portal
-                                @elseif(auth()->user()->hasRole('Kreditor'))
+                                @elseif(auth()->user()?->hasRole('Kreditor'))
                                     Kreditor Portal
                                 @else
                                     Medarbejder Portal
@@ -142,19 +137,18 @@
                         </div>
                     </div>
                     <button @click="toggleSidebar" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer" title="Skjul menu">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                        </svg>
                     </button>
                 </div>
 
                 <nav class="space-y-6 text-sm font-medium">
-
-                    {{-- ============================================================ --}}
-                    {{-- 💼 MEDARBEJDER MENU (Viser rigtige medarbejder-ruter) --}}
-                    {{-- ============================================================ --}}
+                    {{-- 💼 MEDARBEJDER MENU --}}
                     @hasrole('Medarbejder')
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Oversigt</div>
-                            <a href="{{ route('medarbejder.dashboard') }}" 
+                            <a href="{{ route('medarbejder.dashboard') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.dashboard') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>📊</span> Dashboard
                             </a>
@@ -162,25 +156,23 @@
 
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sagsbehandling</div>
-                            <a href="{{ route('medarbejder.sager.index') }}" 
-                            class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
-                            onclick="return window.triggerSagLeave(event)">
+                            <a href="{{ route('medarbejder.sager.index') }}"
+                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.index') || request()->routeIs('medarbejder.sager.edit') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                               onclick="return window.triggerSagLeave(event)">
                                 <span>📂</span> Sager
                             </a>
-                            <a href="{{ route('medarbejder.sager.search') }}" 
+                            <a href="{{ route('medarbejder.sager.search') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.search') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>🔍</span> Søg Sager
                             </a>
                         </div>
                     @endhasrole
 
-                    {{-- ============================================================ --}}
                     {{-- 👑 ADMIN MENU --}}
-                    {{-- ============================================================ --}}
                     @role('Admin')
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Oversigt</div>
-                            <a href="{{ route('dashboard') }}" 
+                            <a href="{{ route('dashboard') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('dashboard*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>📊</span> Dashboard
                             </a>
@@ -188,11 +180,11 @@
 
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sagsbehandling</div>
-                            
-                            {{-- 🟢 SAGER DROPDOWN (INKL. DEBITORER, STATUS, DROPDOWN TEKSTER, BREVE, GDPR & IMPORT LOG) --}}
+
+                            {{-- 🟢 SAGER DROPDOWN --}}
                             <div class="relative pt-1" x-data="{ sagerOpen: {{ request()->routeIs('sager.*') || request()->routeIs('admin.sager.status.*') || request()->routeIs('dropdowns.*') || request()->routeIs('debitorer.*') || request()->routeIs('gdpr.*') || request()->routeIs('admin.breve.*') || request()->routeIs('breve.*') ? 'true' : 'false' }} }">
-                                <button 
-                                    @click="sagerOpen = !sagerOpen" 
+                                <button
+                                    @click="sagerOpen = !sagerOpen"
                                     class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer {{ request()->routeIs('sager.*') || request()->routeIs('admin.sager.status.*') || request()->routeIs('dropdowns.*') || request()->routeIs('debitorer.*') || request()->routeIs('gdpr.*') || request()->routeIs('admin.breve.*') || request()->routeIs('breve.*') ? 'bg-[var(--theme-primary)] text-white font-bold shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                                 >
                                     <div class="flex items-center gap-3">
@@ -200,109 +192,104 @@
                                         <span>Sager</span>
                                     </div>
                                     <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="{'rotate-180': sagerOpen}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                     </svg>
                                 </button>
 
-                                <div 
-                                    x-show="sagerOpen" 
+                                <div
+                                    x-show="sagerOpen"
                                     x-cloak
                                     class="mt-1.5 w-full bg-slate-900 border border-slate-800 rounded-xl shadow-xl py-2 z-50 space-y-1 text-xs"
                                 >
-                                    <a href="{{ route('sager.index') }}" 
+                                    <a href="{{ route('sager.index') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.index') || request()->routeIs('sager.edit') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>📂</span> Alle sager
                                     </a>
-                                    <a
-                                    href="{{ route('sager.aabne') }}"
-                                    wire:navigate
-                                    @class([
-                                        'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition',
-                                        'bg-indigo-600 text-white' => request()->routeIs('sager.aabne'),
-                                        'text-slate-700 hover:bg-slate-100' => ! request()->routeIs('sager.aabne'),
-                                    ])
-                                >
-                                    <span class="flex items-center gap-2">
-                                        <span>📂</span>
-                                        <span>Åbne sager</span>
-                                    </span>
 
-                                    @if(($activeLocksCount ?? 0) > 0)
-                                        <span
-                                            @class([
-                                                'inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
-                                                'bg-white/20 text-white' => request()->routeIs('sager.aabne'),
-                                                'bg-indigo-100 text-indigo-700' => ! request()->routeIs('sager.aabne'),
-                                            ])
-                                        >
-                                            {{ $activeLocksCount }}
+                                    <a href="{{ route('sager.aabne') }}"
+                                       wire:navigate
+                                       @class([
+                                           'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold transition',
+                                           'bg-indigo-600 text-white' => request()->routeIs('sager.aabne'),
+                                           'text-slate-300 hover:bg-slate-800 hover:text-white' => ! request()->routeIs('sager.aabne'),
+                                       ])>
+                                        <span class="flex items-center gap-2">
+                                            <span>📂</span>
+                                            <span>Åbne sager</span>
                                         </span>
-                                    @endif
-                                </a>
-                                    <a href="{{ route('sager.import') }}" 
-                                       class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.import')}}">
+
+                                        @if(($activeLocksCount ?? 0) > 0)
+                                            <span
+                                                @class([
+                                                    'inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                                                    'bg-white/20 text-white' => request()->routeIs('sager.aabne'),
+                                                    'bg-indigo-100 text-indigo-700' => ! request()->routeIs('sager.aabne'),
+                                                ])
+                                            >
+                                                {{ $activeLocksCount }}
+                                            </span>
+                                        @endif
+                                    </a>
+
+                                    <a href="{{ route('sager.import') }}"
+                                       class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.import') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>📥</span> Importer sager
                                     </a>
-                                    <a href="{{ route('debitorer.index') }}" 
+
+                                    <a href="{{ route('debitorer.index') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('debitorer.*') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>👥</span> Debitorer
                                     </a>
-                                    {{-- <a href="{{ route('admin.sager.status.index') }}" 
-                                       class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('admin.sager.status.*') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                                        <span>🏷️</span> Sagsstatus
-                                    </a> --}}
-                                    <a href="{{ route('dropdowns.index') }}" 
+
+                                    <a href="{{ route('dropdowns.index') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('dropdowns*') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>💬</span> Dropdown tekster
                                     </a>
+
                                     <div class="space-y-1" x-data="{ open: {{ request()->routeIs('admin.breve.*', 'breve.filter') ? 'true' : 'false' }} }">
-    
-    {{-- Hovedkategori / Klikbar knap til at fold ud/i --}}
-    <button 
-        type="button" 
-        @click="open = !open" 
-        class="w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-    >
-        <span class="flex items-center gap-2.5">
-            <span>✉️</span> Brev-administration
-        </span>
-        <span class="text-[10px] transition-transform duration-200" :class="open ? 'rotate-90' : ''">▶</span>
-    </button>
+                                        <button
+                                            type="button"
+                                            @click="open = !open"
+                                            class="w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                                        >
+                                            <span class="flex items-center gap-2.5">
+                                                <span>✉️</span> Brev-administration
+                                            </span>
+                                            <span class="text-[10px] transition-transform duration-200" :class="open ? 'rotate-90' : ''">▶</span>
+                                        </button>
 
-    {{-- Undermenu punkter (foldes ud/i med x-show) --}}
-    <div x-show="open" x-cloak class="pl-3 space-y-1 pt-1">
-        {{-- 1. Brevskabeloner --}}
-        <a href="{{ route('admin.breve.rediger') }}" 
-           class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.breve.rediger') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-            <span>📄</span> Skabeloner
-        </a>
+                                        <div x-show="open" x-cloak class="pl-3 space-y-1 pt-1">
+                                            <a href="{{ route('admin.breve.rediger') }}"
+                                               class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.breve.rediger') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                                <span>📄</span> Skabeloner
+                                            </a>
+                                            <a href="{{ route('breve.filter') }}"
+                                               class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('breve.filter') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                                <span>🔍</span> Brev filtrering
+                                            </a>
+                                            <a href="{{ route('admin.breve.felter') }}"
+                                               class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.breve.felter') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                                <span>⚙️</span> Flettefelter & filter
+                                            </a>
+                                        </div>
+                                    </div>
 
-        {{-- 2. Brev filtrering --}}
-        <a href="{{ route('breve.filter') }}" 
-           class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('breve.filter') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-            <span>🔍</span> Brev filtrering
-        </a>
-
-        {{-- 3. Brev-felter & filter --}}
-        <a href="{{ route('admin.breve.felter') }}" 
-           class="flex items-center gap-2.5 px-4 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.breve.felter') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-            <span>⚙️</span> Flettefelter & filter
-        </a>
-    </div>
-</div>
-                                    <a href="{{ route('sager.search') }}" 
+                                    <a href="{{ route('sager.search') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.search') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>🔍</span> Søg Sager
                                     </a>
-                                    <a href="{{ route('gdpr.sager.retention') }}" 
+
+                                    <a href="{{ route('gdpr.sager.retention') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('gdpr*') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>🛡️</span> GDPR Retention
                                     </a>
-                                    <a href="{{ route('sager.import.log') }}" 
+
+                                    <a href="{{ route('sager.import.log') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.import.log') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>📊</span> Import Log
                                     </a>
-                                    <a href="{{ route('sager.papirkurv') }}" 
+
+                                    <a href="{{ route('sager.papirkurv') }}"
                                        class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.papirkurv') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>🗑️</span> Papirkurv
                                     </a>
@@ -312,49 +299,60 @@
 
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Parter</div>
-                            <a href="{{ route('kreditorer.index') }}" 
-                            wire:navigate
-                            class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditorer*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            <a href="{{ route('kreditorer.index') }}"
+                               wire:navigate
+                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditorer*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>🏢</span> Kreditorer
                             </a>
-                            <a href="{{ route('konsulenter.manage-konsulenter') }}" 
-                            wire:navigate
-                            class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('manage-konsulenter') || request()->routeIs('konsulenter*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            <a href="{{ route('konsulenter.manage-konsulenter') }}"
+                               wire:navigate
+                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('manage-konsulenter') || request()->routeIs('konsulenter*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>💼</span> Konsulenter
                             </a>
                         </div>
 
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Værktøjer & Admin</div>
-                            <a href="{{ route('sager.doctor') }}" 
+                            <a href="{{ route('sager.doctor') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('sager.doctor') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>🩺</span> Doctor Norton 3.0
                             </a>
-                            <a href="{{ route('autotekster.index') }}" 
+                            <a href="{{ route('autotekster.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('autotekster*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>💬</span> Autotekster
                             </a>
-                            <a href="{{ route('users.manage-users') }}" 
-                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('users*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                                <span>👤</span> Brugere & Roles
+                            <a href="{{ route('users.manage-users') }}"
+                               class="flex items-center justify-between px-3.5 py-2 rounded-xl transition {{ request()->routeIs('users*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                <span class="flex items-center gap-3">
+                                    <span>👤</span>
+                                    <span>Brugere & Roles</span>
+                                </span>
+
+                                @if(($unreadIpAlertsCount ?? 0) > 0)
+                                    <span
+                                        title="{{ $unreadIpAlertsCount }} ulæste login-forsøg fra forkert IP"
+                                        class="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-white bg-rose-600 rounded-full tabular-nums"
+                                    >
+                                        {{ $unreadIpAlertsCount }}
+                                    </span>
+                                @endif
                             </a>
-                            <a href="{{ route('admin.system-settings.index') }}" 
+                            <a href="{{ route('admin.system-settings.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('admin.system-settings.*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>⚙️</span> Systemindstillinger
                             </a>
-                            <a href="{{ route('backups.index') }}" 
+                            <a href="{{ route('backups.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('backups*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>💾</span> Backups
                             </a>
                         </div>
                     @endrole
-                    {{-- ============================================================ --}}
+
                     {{-- 🏢 KREDITOR MENU --}}
-                    {{-- ============================================================ --}}
                     @hasrole('Kreditor')
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Kreditor Overblik</div>
-                            <a href="{{ route('kreditor.dashboard') }}" 
+                            <a href="{{ route('kreditor.dashboard') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditor.dashboard') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>📊</span> Dashboard
                             </a>
@@ -362,15 +360,15 @@
 
                         <div class="space-y-1">
                             <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sagsstyring</div>
-                            <a href="{{ route('kreditor.sager.index') }}" 
+                            <a href="{{ route('kreditor.sager.index') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditor.sager.index') || request()->routeIs('kreditor.sag.*') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>📂</span> Alle sager
                             </a>
-                            <a href="{{ route('kreditor.search') }}" 
+                            <a href="{{ route('kreditor.search') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditor.search') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>🔍</span> Søg i sager
                             </a>
-                            <a href="{{ route('kreditor.sag.create') }}" 
+                            <a href="{{ route('kreditor.sag.create') }}"
                                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('kreditor.sag.create') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>➕</span> Opret ny sag
                             </a>
@@ -395,30 +393,28 @@
 
         {{-- HOVED INDHOLDSOMRÅDE --}}
         <div class="flex-1 flex flex-col min-w-0 w-full">
-
             <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5 flex items-center justify-between sticky top-0 z-20 shadow-sm">
-                
                 <div class="flex items-center gap-4">
-                    <button 
+                    <button
                         @click="toggleSidebar"
                         type="button"
                         class="p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition flex items-center gap-2 text-xs font-bold shadow-sm cursor-pointer"
                         title="Åbn/Skjul hovedmenu"
                     >
                         <svg class="w-4 h-4 text-[var(--theme-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                         <span x-text="sidebarOpen ? 'Skjul menu' : 'Hovedmenu'">Hovedmenu</span>
                     </button>
 
-                    <div 
-                        x-data="{ 
-                            time: '', 
-                            updateClock() { 
-                                const now = new Date(); 
-                                this.time = now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); 
-                            } 
-                        }" 
+                    <div
+                        x-data="{
+                            time: '',
+                            updateClock() {
+                                const now = new Date();
+                                this.time = now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                            }
+                        }"
                         x-init="updateClock(); setInterval(() => updateClock(), 1000)"
                         class="hidden md:flex items-center gap-2 border-l border-slate-200 pl-4 text-xs text-slate-500"
                     >
@@ -433,7 +429,6 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                    
                     @auth
                         <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                             <div class="w-6 h-6 rounded-lg bg-[var(--theme-primary)] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
@@ -446,25 +441,40 @@
                                 </span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-3">
-                    <div x-data="{ 
-                        seconds: {{ $sessionSeconds ?? 0 }},
-                        formatTime(sec) {
-                            let h = String(Math.floor(sec / 3600)).padStart(2, '0');
-                            let m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-                            let s = String(sec % 60).padStart(2, '0');
-                            return `${h}:${m}:${s}`;
-                        }
-                    }" 
-                    x-init="setInterval(() => seconds++, 1000)"
-                    class="hidden rounded-xl bg-slate-100 px-3.5 py-2 text-sm text-slate-600 sm:block">
-                        Session:
-                        <span x-text="formatTime(seconds)" class="font-mono font-bold text-slate-900">00:00:00</span>
-                    </div>
-                </div>
+
+                        <div
+                            x-data="{
+                                seconds: {{ $sessionSeconds ?? 0 }},
+                                formatTime(sec) {
+                                    let h = String(Math.floor(sec / 3600)).padStart(2, '0');
+                                    let m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+                                    let s = String(sec % 60).padStart(2, '0');
+                                    return `${h}:${m}:${s}`;
+                                }
+                            }"
+                            x-init="setInterval(() => seconds++, 1000)"
+                            class="hidden rounded-xl bg-slate-100 px-3.5 py-2 text-sm text-slate-600 sm:block"
+                        >
+                            Session:
+                            <span x-text="formatTime(seconds)" class="font-mono font-bold text-slate-900">00:00:00</span>
+                        </div>
                     @endauth
 
                     @role('Admin')
+                        @if(($unreadIpAlertsCount ?? 0) > 0)
+                            <a
+                                href="{{ route('dashboard') }}"
+                                title="{{ $unreadIpAlertsCount }} ulæste IP-loginadvarsler"
+                                class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 transition shadow-sm"
+                            >
+                                <span>🚨</span>
+                                <span class="hidden md:inline">IP-alarmer</span>
+                                <span class="px-1.5 py-0.5 text-[10px] font-bold bg-rose-600 text-white rounded-full tabular-nums">
+                                    {{ $unreadIpAlertsCount }}
+                                </span>
+                            </a>
+                        @endif
+
                         <button
                             @click="$dispatch('open-quick-menu')"
                             type="button"
@@ -478,8 +488,8 @@
                     @auth
                         <form method="POST" action="{{ route('logout') }}" class="inline">
                             @csrf
-                            <button 
-                                type="submit" 
+                            <button
+                                type="submit"
                                 class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 hover:border-rose-300 font-bold text-xs transition shadow-sm cursor-pointer"
                                 title="Log af systemet"
                             >
@@ -490,7 +500,6 @@
                             </button>
                         </form>
                     @endauth
-
                 </div>
             </header>
 
@@ -500,233 +509,237 @@
             </main>
         </div>
     </div>
+
     <livewire:admin.quick-menu />
     @livewireScripts
-<script>
-window.releaseActiveSagLock = function () {
-    const sagId = window.__activeSagId ?? null;
-    if (!sagId || !navigator.sendBeacon) return;
 
-    const formData = new FormData();
-    formData.append('sag_id', sagId);
-    formData.append('_token', '{{ csrf_token() }}');
-    navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
-    window.__activeSagId = null;
-};
+    <script>
+        window.releaseActiveSagLock = function () {
+            const sagId = window.__activeSagId ?? null;
+            if (!sagId || !navigator.sendBeacon) return;
 
-document.addEventListener("DOMContentLoaded", function () {
-    let warningDelay = 900 * 1000; // 15 minutter (brug f.eks. 30 * 1000 til 30 sek. test)
-    let countdownTime = 30; // 30 sekunder nedtælling
+            const formData = new FormData();
+            formData.append('sag_id', sagId);
+            formData.append('_token', '{{ csrf_token() }}');
+            navigator.sendBeacon('{{ route('sager.release-lock') }}', formData);
+            window.__activeSagId = null;
+        };
 
-    let warningTimer;
-    let countdownInterval;
-    let isWarningVisible = false;
+        document.addEventListener("DOMContentLoaded", function () {
+            let warningDelay = 900 * 1000; // 15 minutter (brug f.eks. 30 * 1000 til 30 sek. test)
+            let countdownTime = 30; // 30 sekunder nedtælling
 
-    function startTimers() {
-        if (isWarningVisible) return;
-        clearTimeout(warningTimer);
-        clearInterval(countdownInterval);
+            let warningTimer;
+            let countdownInterval;
+            let isWarningVisible = false;
 
-        warningTimer = setTimeout(showModal, warningDelay);
-    }
-
-    function showModal() {
-        isWarningVisible = true;
-        const modal = document.getElementById('session-warning');
-        const countdownEl = document.getElementById('countdown');
-        let timeLeft = countdownTime;
-
-        if (countdownEl) {
-            countdownEl.innerText = timeLeft;
-        }
-
-        if (modal) {
-            modal.style.display = 'flex';
-        }
-
-        clearInterval(countdownInterval);
-        countdownInterval = setInterval(() => {
-            timeLeft--;
-            if (countdownEl) {
-                countdownEl.innerText = timeLeft;
-            }
-
-            if (timeLeft <= 0) {
+            function startTimers() {
+                if (isWarningVisible) return;
+                clearTimeout(warningTimer);
                 clearInterval(countdownInterval);
-                if (typeof window.releaseActiveSagLock === 'function') {
-                    window.releaseActiveSagLock();
-                }
-                window.location.href = '/internal/force-logout';
+
+                warningTimer = setTimeout(showModal, warningDelay);
             }
-        }, 1000);
-    }
 
-    window.addEventListener('click', startTimers);
-    window.addEventListener('keypress', startTimers);
+            function showModal() {
+                isWarningVisible = true;
+                const modal = document.getElementById('session-warning');
+                const countdownEl = document.getElementById('countdown');
+                let timeLeft = countdownTime;
 
-    startTimers();
-});
-    window.printPreview = function () {
-        const printEl = document.getElementById('print-container');
-        if (!printEl) {
-            alert('Ingen forhåndsvisning fundet til udskrivning.');
-            return;
-        }
+                if (countdownEl) {
+                    countdownEl.innerText = timeLeft;
+                }
 
-        // Tving blur på aktivt element (f.eks. emne, sub-emne eller WYSIWYG-editor), så ændringer synkroniseres
-        const activeEl = document.activeElement;
-        if (activeEl && printEl.contains(activeEl) && typeof activeEl.blur === 'function') {
-            activeEl.blur();
-        }
+                if (modal) {
+                    modal.style.display = 'flex';
+                }
 
-        const openPrintWindow = () => {
-            // 1. Klon hele #print-container, så A4-ramme, farver og positionering bevares
-            const clone = printEl.cloneNode(true);
+                clearInterval(countdownInterval);
+                countdownInterval = setInterval(() => {
+                    timeLeft--;
+                    if (countdownEl) {
+                        countdownEl.innerText = timeLeft;
+                    }
 
-            // 2. Fjern alle værktøjslinjer, knapper, inputfelter, tekstfelter og skjulte elementer fra kopien
-            const unwantedElements = clone.querySelectorAll(
-                '.print\\:hidden, button, input, select, textarea, [x-ref="toolbar"], .wysiwyg-toolbar'
-            );
-            unwantedElements.forEach((el) => el.remove());
+                    if (timeLeft <= 0) {
+                        clearInterval(countdownInterval);
+                        if (typeof window.releaseActiveSagLock === 'function') {
+                            window.releaseActiveSagLock();
+                        }
+                        window.location.href = '/internal/force-logout';
+                    }
+                }, 1000);
+            }
 
-            // Fjern eventuelle skærm-specifikke skygger/afrundinger på klonen
-            clone.style.boxShadow = 'none';
-            clone.style.borderRadius = '0';
-            clone.style.margin = '0';
+            window.addEventListener('click', startTimers);
+            window.addEventListener('keypress', startTimers);
 
-            // Kopiér stylesheets fra hovedsiden, så Tailwind- og app-CSS også gælder i printvinduet
-            const headAssets = Array.from(
-                document.querySelectorAll('link[rel="stylesheet"], style')
-            )
-                .map((el) => el.outerHTML)
-                .join('\n');
+            startTimers();
+        });
 
-            const printOuterHtml = clone.outerHTML;
-
-            // 3. Åbn udskrivningsvinduet med præcis A4-ramme og bevarede sort-nuancer
-            const printWindow = window.open('', '_blank', 'height=800,width=900');
-            if (!printWindow) {
-                alert('Tillad pop-up-vinduer i browseren for at udskrive brevet.');
+        window.printPreview = function () {
+            const printEl = document.getElementById('print-container');
+            if (!printEl) {
+                alert('Ingen forhåndsvisning fundet til udskrivning.');
                 return;
             }
 
-            printWindow.document.open();
-            printWindow.document.write(`
-                <!DOCTYPE html>
-                <html lang="da">
-                <head>
-                    <meta charset="utf-8">
-                    <title>Udskriv brev</title>
-                    ${headAssets}
-                    <style>
-                        @page {
-                            size: A4 portrait;
-                            margin: 0;
-                        }
+            // Tving blur på aktivt element (f.eks. emne, sub-emne eller WYSIWYG-editor), så ændringer synkroniseres
+            const activeEl = document.activeElement;
+            if (activeEl && printEl.contains(activeEl) && typeof activeEl.blur === 'function') {
+                activeEl.blur();
+            }
 
-                        *, *::before, *::after {
-                            box-sizing: border-box;
-                            -webkit-print-color-adjust: exact !important;
-                            print-color-adjust: exact !important;
-                        }
+            const openPrintWindow = () => {
+                // 1. Klon hele #print-container, så A4-ramme, farver og positionering bevares
+                const clone = printEl.cloneNode(true);
 
-                        html, body {
-                            margin: 0 !important;
-                            padding: 0 !important;
-                            width: 210mm;
-                            height: 297mm;
-                            background: #ffffff !important;
-                        }
+                // 2. Fjern alle værktøjslinjer, knapper, inputfelter, tekstfelter og skjulte elementer fra kopien
+                const unwantedElements = clone.querySelectorAll(
+                    '.print\\:hidden, button, input, select, textarea, [x-ref="toolbar"], .wysiwyg-toolbar'
+                );
+                unwantedElements.forEach((el) => el.remove());
 
-                        #print-container {
-                            position: relative !important;
-                            width: 210mm !important;
-                            height: 297mm !important;
-                            margin: 0 !important;
-                            padding: 0 !important;
-                            overflow: hidden !important;
-                            background: #ffffff !important;
-                            box-shadow: none !important;
-                            border-radius: 0 !important;
-                        }
+                // Fjern eventuelle skærm-specifikke skygger/afrundinger på klonen
+                clone.style.boxShadow = 'none';
+                clone.style.borderRadius = '0';
+                clone.style.margin = '0';
 
-                        /* Sikr at emne (h3) og sub-emne ikke får ekstra standard-margin i print */
-                        #print-container h3 {
-                            margin-top: 0 !important;
-                            margin-bottom: 0 !important;
-                        }
+                // Kopiér stylesheets fra hovedsiden, så Tailwind- og app-CSS også gælder i printvinduet
+                const headAssets = Array.from(
+                    document.querySelectorAll('link[rel="stylesheet"], style')
+                )
+                    .map((el) => el.outerHTML)
+                    .join('\n');
 
-                        /* Standard-tabeller i brevteksten */
-                        #print-container table:not(.firma-brevhoved-tabel) {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin: 12px 0;
-                        }
+                const printOuterHtml = clone.outerHTML;
 
-                        #print-container table:not(.firma-brevhoved-tabel) th,
-                        #print-container table:not(.firma-brevhoved-tabel) td {
-                            border: 1px solid #cbd5e1;
-                            padding: 6px 10px;
-                            text-align: left;
-                        }
+                // 3. Åbn udskrivningsvinduet med præcis A4-ramme og bevarede sort-nuancer
+                const printWindow = window.open('', '_blank', 'height=800,width=900');
+                if (!printWindow) {
+                    alert('Tillad pop-up-vinduer i browseren for at udskrive brevet.');
+                    return;
+                }
 
-                        /* Brevhoved-tabellen skal være helt uden cellekanter og ekstra margin */
-                        .firma-brevhoved-tabel,
-                        .firma-brevhoved-tabel tr,
-                        .firma-brevhoved-tabel td,
-                        .firma-brevhoved-tabel th {
-                            width: auto !important;
-                            margin: 0 !important;
-                            border: none !important;
-                            border-width: 0 !important;
-                            outline: none !important;
-                            box-shadow: none !important;
-                            background: transparent !important;
-                        }
+                printWindow.document.open();
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html lang="da">
+                    <head>
+                        <meta charset="utf-8">
+                        <title>Udskriv brev</title>
+                        ${headAssets}
+                        <style>
+                            @page {
+                                size: A4 portrait;
+                                margin: 0;
+                            }
 
-                        .firma-brevhoved-tabel td {
-                            padding: 1px 12px 1px 0 !important;
-                            vertical-align: top !important;
-                        }
+                            *, *::before, *::after {
+                                box-sizing: border-box;
+                                -webkit-print-color-adjust: exact !important;
+                                print-color-adjust: exact !important;
+                            }
 
-                        .print\\:hidden,
-                        button,
-                        input,
-                        select,
-                        textarea,
-                        [x-ref="toolbar"],
-                        .wysiwyg-toolbar {
-                            display: none !important;
-                        }
-                    </style>
-                </head>
-                <body>
-                    ${printOuterHtml}
-                </body>
-                </html>
-            `);
-            printWindow.document.close();
-            printWindow.focus();
+                            html, body {
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                width: 210mm;
+                                height: 297mm;
+                                background: #ffffff !important;
+                            }
 
-            const triggerPrintAndClose = () => {
+                            #print-container {
+                                position: relative !important;
+                                width: 210mm !important;
+                                height: 297mm !important;
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                overflow: hidden !important;
+                                background: #ffffff !important;
+                                box-shadow: none !important;
+                                border-radius: 0 !important;
+                            }
+
+                            /* Sikr at emne (h3) og sub-emne ikke får ekstra standard-margin i print */
+                            #print-container h3 {
+                                margin-top: 0 !important;
+                                margin-bottom: 0 !important;
+                            }
+
+                            /* Standard-tabeller i brevteksten */
+                            #print-container table:not(.firma-brevhoved-tabel) {
+                                width: 100%;
+                                border-collapse: collapse;
+                                margin: 12px 0;
+                            }
+
+                            #print-container table:not(.firma-brevhoved-tabel) th,
+                            #print-container table:not(.firma-brevhoved-tabel) td {
+                                border: 1px solid #cbd5e1;
+                                padding: 6px 10px;
+                                text-align: left;
+                            }
+
+                            /* Brevhoved-tabellen skal være helt uden cellekanter og ekstra margin */
+                            .firma-brevhoved-tabel,
+                            .firma-brevhoved-tabel tr,
+                            .firma-brevhoved-tabel td,
+                            .firma-brevhoved-tabel th {
+                                width: auto !important;
+                                margin: 0 !important;
+                                border: none !important;
+                                border-width: 0 !important;
+                                outline: none !important;
+                                box-shadow: none !important;
+                                background: transparent !important;
+                            }
+
+                            .firma-brevhoved-tabel td {
+                                padding: 1px 12px 1px 0 !important;
+                                vertical-align: top !important;
+                            }
+
+                            .print\\:hidden,
+                            button,
+                            input,
+                            select,
+                            textarea,
+                            [x-ref="toolbar"],
+                            .wysiwyg-toolbar {
+                                display: none !important;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        ${printOuterHtml}
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
                 printWindow.focus();
-                printWindow.print();
-                printWindow.close();
+
+                const triggerPrintAndClose = () => {
+                    printWindow.focus();
+                    printWindow.print();
+                    printWindow.close();
+                };
+
+                if (printWindow.document.readyState === 'complete') {
+                    setTimeout(triggerPrintAndClose, 250);
+                } else {
+                    printWindow.addEventListener('load', () => setTimeout(triggerPrintAndClose, 250), { once: true });
+                }
             };
 
-            if (printWindow.document.readyState === 'complete') {
-                setTimeout(triggerPrintAndClose, 250);
-            } else {
-                printWindow.addEventListener('load', () => setTimeout(triggerPrintAndClose, 250), { once: true });
-            }
+            // Kort pause så Livewire/Alpine nåede at opdatere DOM'en efter blur
+            setTimeout(openPrintWindow, 180);
         };
+    </script>
 
-        // Kort pause så Livewire/Alpine nåede at opdatere DOM'en efter blur
-        setTimeout(openPrintWindow, 180);
-    };
-</script>
-{{-- GLOBAL TOAST CONTAINER (Lytter automatisk på alle dispatches fra Livewire-komponenter) --}}
-<x-toaster />
-@livewire('active-locks-manager')
+    {{-- GLOBAL TOAST CONTAINER (Lytter automatisk på alle dispatches fra Livewire-komponenter) --}}
+    <x-toaster />
+    @livewire('active-locks-manager')
 </body>
 </html>

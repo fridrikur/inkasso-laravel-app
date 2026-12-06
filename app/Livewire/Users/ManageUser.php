@@ -23,6 +23,7 @@ class ManageUser extends Component
     public string $email = '';
     public string $selectedRole = 'Medarbejder';
     public ?int $assignedKreditorId = null;
+    public ?string $expectedIp = null;
 
     // Form felter (Password)
     public string $newPassword = '';
@@ -76,6 +77,7 @@ class ManageUser extends Component
         // 🟢 Hent den faktiske rolle fra databasen via relationen
         $this->selectedRole = $this->user->roles->first()?->name ?? 'Medarbejder';
         $this->assignedKreditorId = $this->user->kreditorer->first()?->id;
+        $this->expectedIp = $this->user->expected_ip;
 
         $this->showEditModal = true;
     }
@@ -91,15 +93,21 @@ class ManageUser extends Component
             return;
         }
 
+        $this->expectedIp = trim((string) $this->expectedIp) !== '' ? trim((string) $this->expectedIp) : null;
+
         $this->validate([
             'name'         => 'required|string|max:255',
             'email'        => 'required|email|max:255|unique:users,email,' . $this->user->id,
             'selectedRole' => 'required|string',
+            'expectedIp'   => 'nullable|ip',
+        ], [
+            'expectedIp.ip' => 'Indtast en gyldig IPv4- eller IPv6-adresse (f.eks. 85.218.219.70).',
         ]);
 
         $this->user->update([
-            'name'  => $this->name,
-            'email' => $this->email,
+            'name'        => $this->name,
+            'email'       => $this->email,
+            'expected_ip' => $this->expectedIp,
         ]);
 
         if (method_exists($this->user, 'syncRoles')) {
@@ -112,7 +120,6 @@ class ManageUser extends Component
             $this->user->kreditorer()->detach();
         }
 
-        // Hvis rollen ændres væk fra Medarbejder, fjernes de evt. fra notifikationer automatisk
         if ($this->selectedRole !== 'Medarbejder') {
             DB::table('notifybrugere')->where('brugerID', $this->user->id)->delete();
         }
@@ -121,6 +128,23 @@ class ManageUser extends Component
         $this->loadRelations();
 
         $this->dispatch('toast', ['message' => 'Brugeroplysninger opdateret.', 'type' => 'success']);
+    }
+
+    public function adoptLastLoginIp(): void
+    {
+        if (! $this->user->last_login_ip) {
+            return;
+        }
+
+        $this->user->update([
+            'expected_ip' => $this->user->last_login_ip,
+        ]);
+
+        $this->user->refresh();
+        $this->dispatch('toast', [
+            'message' => "Tilknyttet IP opdateret til {$this->user->last_login_ip}.",
+            'type'    => 'success',
+        ]);
     }
 
     // =========================================================================
