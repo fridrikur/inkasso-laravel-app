@@ -1,26 +1,32 @@
 <?php
 
-namespace App\Models;
+namespace App\Livewire\Admin;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\IpLoginAlert;
+use Livewire\Component;
 
-class IpLoginAlert extends Model
+class IpLoginAlerts extends Component
 {
-    protected $fillable = [
-        'user_id',
-        'expected_ip',
-        'attempted_ip',
-        'user_agent',
-        'seen_at',
-    ];
-
-    protected $casts = [
-        'seen_at' => 'datetime',
-    ];
-
-    public function user(): BelongsTo
+    public function markAsSeen(int $alertId): void
     {
-        return $this->belongsTo(User::class)->withTrashed();
+        IpLoginAlert::whereKey($alertId)->update(['seen_at' => now()]);
+    }
+
+    public function markAllAsSeen(): void
+    {
+        IpLoginAlert::whereNull('seen_at')->update(['seen_at' => now()]);
+    }
+
+    public function render()
+    {
+        $alerts = IpLoginAlert::with('user')
+            ->whereNull('seen_at')
+            ->latest()
+            ->take(10)
+            ->get();
+
+        return view('livewire.admin.ip-login-alerts', [
+            'alerts' => $alerts,
+        ]);
     }
 }
