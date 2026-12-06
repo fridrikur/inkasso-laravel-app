@@ -4,10 +4,6 @@
             <x-authentication-card-logo />
         </x-slot>
 
-        <div class="bg-amber-100 border border-amber-400 text-amber-700 px-4 py-2 text-xs text-center font-mono">
-            Din aktuelle IP registreret af systemet: {{ request()->ip() }}
-        </div>
-
         {{-- 🟢 Dynamisk overskrift baseret på hvilken URL der besøges --}}
         <div class="mb-4 text-center">
             <h2 class="text-lg font-bold text-slate-800">
