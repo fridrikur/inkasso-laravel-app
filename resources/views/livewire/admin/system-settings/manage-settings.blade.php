@@ -187,18 +187,19 @@
             </div>
         </div>
 
+    {{-- 🛡️ SIKKERHED, IP-WHITELIST & LANDEBEGRÆNSNING --}}
     <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-    <div>
-        <h3 class="text-sm font-bold text-slate-900">Sikkerhed & IP-Whitelist</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Angiv godkendte IP-adresser (én pr. linje eller adskilt af komma). Kun disse IP'er kan tilgå login-siderne.</p>
-    </div>
+        <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900 flex items-center gap-2">
+                <span>🛡️</span> Sikkerhed, IP-Whitelist & Landebegrænsning
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Begræns adgangen til godkendte IP-adresser / CIDR-intervaller og kræv danske IP-adresser (DK).
+            </p>
+        </div>
 
-    <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">Tilladte IP-adresser</label>
-        <textarea wire:model="allowed_ips" rows="3" placeholder="F.eks. 192.168.1.50, 10.0.0.5" class="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 bg-slate-50/50 outline-none focus:border-indigo-500 font-mono"></textarea>
-        <span class="text-[10px] text-slate-400 mt-1 block">Lad feltet være tomt for ikke at afkræve specifik IP-bekræftelse (anbefales ikke i produktion).</span>
+        <livewire:admin.ip-access-manager />
     </div>
-</div>
 
     {{-- 🧪 SANDKASSETILSTAND VÆRKTØJER (SKJULT NÅR SKARPT LIVE) --}}
     @if($environment !== 'live')
