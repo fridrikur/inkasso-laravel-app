@@ -187,9 +187,6 @@ Route::middleware(['ip.whitelist', 'login.ip.whitelist'])->group(function () {
         return null;
     };
 
-    // Dine GET/POST routes for $adminUrl, $medarbejderUrl og $kreditorUrl herunder...
-});
-
     Route::get($adminUrl, function () use ($redirectToDashboardIfAuthenticated) {
         if ($redirect = $redirectToDashboardIfAuthenticated()) return $redirect;
         session(['active_role_target' => 'Admin']);
