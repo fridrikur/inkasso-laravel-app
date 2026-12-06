@@ -110,52 +110,56 @@
         </div>
 
         {{-- Tabel over regler --}}
-        <div class="overflow-x-auto rounded-2xl border border-slate-200/80">
-            <table class="min-w-full text-xs text-left">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                    <tr>
-                        <th class="py-2.5 px-3.5">IP / CIDR</th>
-                        <th class="py-2.5 px-3.5">Beskrivelse</th>
-                        <th class="py-2.5 px-3.5">Status</th>
-                        <th class="py-2.5 px-3.5 text-right">Handlinger</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($rules as $rule)
-                        <tr class="hover:bg-slate-50/60">
-                            <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
-                            <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
-                            <td class="py-2.5 px-3.5">
-                                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ $rule->is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500' }}">
-                                    {{ $rule->is_active ? '✓ Aktiv' : 'Inaktiv' }}
-                                </span>
-                            </td>
-                            <td class="py-2.5 px-3.5 text-right space-x-3">
-                                <button
-                                    type="button"
-                                    wire:click="toggleRule({{ $rule->id }})"
-                                    class="text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
-                                >
-                                    {{ $rule->is_active ? 'Deaktiver' : 'Aktiver' }}
-                                </button>
-                                <button
-                                    type="button"
-                                    wire:click="deleteRule({{ $rule->id }})"
-                                    class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
-                                >
-                                    Slet
-                                </button>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="py-4 text-center text-slate-400">
-                                Ingen IP-regler tilføjet endnu.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
+<div class="overflow-x-auto rounded-2xl border border-slate-200/80">
+    <table class="min-w-full text-xs text-left">
+        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
+            <tr>
+                <th class="py-2.5 px-3.5">IP / CIDR</th>
+                <th class="py-2.5 px-3.5">Bruger</th>
+                <th class="py-2.5 px-3.5">Beskrivelse</th>
+                <th class="py-2.5 px-3.5">Status</th>
+                <th class="py-2.5 px-3.5 text-right">Handlinger</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            @forelse ($rules as $rule)
+                @php($ruleUser = $rule->user ?? auth()->user())
+                <tr wire:key="rule-{{ $rule->id }}" class="hover:bg-slate-50/60">
+                    <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
+                    <td class="py-2.5 px-3.5 text-slate-700 font-medium">
+                        {{ $ruleUser?->name ?? '—' }}
+                    </td>
+                    <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
+                    <td class="py-2.5 px-3.5">
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ $rule->is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500' }}">
+                            {{ $rule->is_active ? '✓ Aktiv' : 'Inaktiv' }}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3.5 text-right space-x-3">
+                        <button
+                            type="button"
+                            wire:click="toggleRule({{ $rule->id }})"
+                            class="text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
+                        >
+                            {{ $rule->is_active ? 'Deaktiver' : 'Aktiver' }}
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="deleteRule({{ $rule->id }})"
+                            class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                        >
+                            Slet
+                        </button>
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="5" class="py-4 text-center text-slate-400">
+                        Ingen IP-regler tilføjet endnu.
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div></div>
 </div>
