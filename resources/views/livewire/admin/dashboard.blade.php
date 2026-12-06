@@ -187,9 +187,11 @@
 
             <div class="space-y-6">
                 {{-- ALARM VED BLOKEREDE LOGIN-FORSØG PGA. FORKERT IP --}}
-                <livewire:admin.ip-login-alerts />
-
-                {{-- Resten af dit Admin-dashboard indhold... --}}
+                @if($alerts->isNotEmpty())
+                    <div class="bg-rose-50 border border-rose-200 rounded-3xl p-5 shadow-xs space-y-4">
+                        {{-- Indholdet af advarselsboksen... --}}
+                    </div>
+                @endif
             </div>
 
             {{-- Fane-navigation --}}
