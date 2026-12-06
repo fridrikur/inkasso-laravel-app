@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Http\Middleware\CheckLoginIpWhitelist;
 use App\Models\IpAccessRule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,9 @@ class IpAccessManager extends Component
     public string $ipOrCidr = '';
     public string $label = '';
     public string $currentIp = '';
+
+    public string $blacklistIpOrCidr = '';
+    public string $blacklistLabel = '';
 
     public function mount(): void
     {
@@ -48,6 +52,7 @@ class IpAccessManager extends Component
         ]);
 
         Cache::forget('ip_access_settings');
+        $this->clearRuleCaches();
         session()->flash('status', 'IP- og landeindstillinger er gemt.');
     }
 
@@ -62,7 +67,7 @@ class IpAccessManager extends Component
     {
         $this->validate([
             'ipOrCidr' => ['required', 'string', 'max:64', function ($attribute, $value, $fail) {
-                if (! $this->isValidIpOrCidr(trim($value))) {
+                if (! $this->isValidIpOrCidr(trim((string) $value))) {
                     $fail('Indtast en gyldig IPv4/IPv6-adresse eller et gyldigt CIDR-interval (f.eks. 192.0.2.0/24).');
                 }
             }],
@@ -70,31 +75,96 @@ class IpAccessManager extends Component
         ]);
 
         IpAccessRule::updateOrCreate(
-            ['ip_or_cidr' => trim($this->ipOrCidr)],
+            [
+                'ip_or_cidr' => trim($this->ipOrCidr),
+                'type'       => 'whitelist',
+            ],
             [
                 'label'     => trim($this->label) ?: null,
+                'user_id'   => auth()->id(),
                 'is_active' => true,
             ]
         );
 
         $this->ipOrCidr = '';
         $this->label = '';
-        Cache::forget('ip_access_active_rules');
-        session()->flash('status', 'IP-regel tilføjet.');
+        $this->clearRuleCaches();
+        session()->flash('status', 'IP-regel tilføjet til whitelist.');
     }
 
     public function toggleRule(int $id): void
     {
-        $rule = IpAccessRule::findOrFail($id);
+        $rule = IpAccessRule::where(function ($query) {
+            $query->where('type', 'whitelist')
+                ->orWhereNull('type');
+        })->findOrFail($id);
+
         $rule->update(['is_active' => ! $rule->is_active]);
-        Cache::forget('ip_access_active_rules');
+        $this->clearRuleCaches();
     }
 
     public function deleteRule(int $id): void
     {
-        IpAccessRule::whereKey($id)->delete();
-        Cache::forget('ip_access_active_rules');
+        IpAccessRule::where(function ($query) {
+            $query->where('type', 'whitelist')
+                ->orWhereNull('type');
+        })->whereKey($id)->delete();
+
+        $this->clearRuleCaches();
         session()->flash('status', 'IP-regel slettet.');
+    }
+
+    public function addBlacklistRule(): void
+    {
+        $this->validate([
+            'blacklistIpOrCidr' => ['required', 'string', 'max:64', function ($attribute, $value, $fail) {
+                if (! $this->isValidIpOrCidr(trim((string) $value))) {
+                    $fail('Indtast en gyldig IPv4/IPv6-adresse eller et gyldigt CIDR-interval (f.eks. 192.0.2.0/24).');
+                }
+            }],
+            'blacklistLabel' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        IpAccessRule::updateOrCreate(
+            [
+                'ip_or_cidr' => trim($this->blacklistIpOrCidr),
+                'type'       => 'blacklist',
+            ],
+            [
+                'label'     => trim($this->blacklistLabel) ?: null,
+                'user_id'   => auth()->id(),
+                'is_active' => true,
+            ]
+        );
+
+        $this->blacklistIpOrCidr = '';
+        $this->blacklistLabel = '';
+        $this->clearRuleCaches();
+        session()->flash('status', 'IP-regel tilføjet til blacklist.');
+    }
+
+    public function toggleBlacklistRule(int $id): void
+    {
+        $rule = IpAccessRule::where('type', 'blacklist')->findOrFail($id);
+        $rule->update(['is_active' => ! $rule->is_active]);
+        $this->clearRuleCaches();
+    }
+
+    public function deleteBlacklistRule(int $id): void
+    {
+        IpAccessRule::where('type', 'blacklist')
+            ->whereKey($id)
+            ->delete();
+
+        $this->clearRuleCaches();
+        session()->flash('status', 'Blacklist-regel slettet.');
+    }
+
+    private function clearRuleCaches(): void
+    {
+        Cache::forget('ip_access_active_rules');
+        Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
+        Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_BLACKLIST);
     }
 
     private function isValidIpOrCidr(string $entry): bool
@@ -116,8 +186,22 @@ class IpAccessManager extends Component
 
     public function render()
     {
+        $rules = IpAccessRule::with('user')
+            ->where(function ($query) {
+                $query->where('type', 'whitelist')
+                    ->orWhereNull('type');
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        $blacklistRules = IpAccessRule::with('user')
+            ->where('type', 'blacklist')
+            ->orderByDesc('id')
+            ->get();
+
         return view('livewire.admin.ip-access-manager', [
-            'rules' => IpAccessRule::orderByDesc('id')->get(),
+            'rules'          => $rules,
+            'blacklistRules' => $blacklistRules,
         ]);
     }
 }
