@@ -2,8 +2,9 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\CheckLoginIpWhitelist;
 use App\Livewire\Sager\ShowAabneSager;
-use App\Models\IpBlacklist;
+use App\Models\IpAccessRule;
 use App\Models\IpLoginAlert;
 use App\Models\User;
 use App\Services\PerformanceMonitor;
@@ -11,6 +12,7 @@ use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -88,7 +90,30 @@ class AppServiceProvider extends ServiceProvider
                 abort(403, 'Din IP-adresse er blokeret.');
             }
 
-            if (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
+            $updates = [
+                'last_login_at'      => now(),
+                'last_login_ip'      => $currentIp,
+                'last_login_browser' => request()->userAgent(),
+                'login_count'        => ($user->login_count ?? 0) + 1,
+            ];
+
+            if ($currentIp !== '' && blank($user->expected_ip)) {
+                $updates['expected_ip'] = $currentIp;
+
+                IpAccessRule::firstOrCreate(
+                    [
+                        'ip_or_cidr' => $currentIp,
+                        'type'       => 'whitelist',
+                    ],
+                    [
+                        'label'     => 'Auto: ' . ($user->name ?? 'Bruger'),
+                        'user_id'   => $user->id,
+                        'is_active' => true,
+                    ]
+                );
+
+                Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
+            } elseif (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
                 Log::warning('Bruger loggede ind fra ændret IP-adresse', [
                     'user_id'     => $user->id,
                     'email'       => $user->email,
@@ -97,12 +122,7 @@ class AppServiceProvider extends ServiceProvider
                 ]);
             }
 
-            $user->forceFill([
-                'last_login_at'      => now(),
-                'last_login_ip'      => $currentIp,
-                'last_login_browser' => request()->userAgent(),
-                'login_count'        => ($user->login_count ?? 0) + 1,
-            ])->save();
+            $user->forceFill($updates)->save();
         });
 
         if (config('app.debug')) {
@@ -131,15 +151,30 @@ class AppServiceProvider extends ServiceProvider
 
     private function isIpBlacklisted(string $ip): bool
     {
-        return IpBlacklist::active()
-            ->pluck('ip_or_cidr')
-            ->contains(fn (string $rule) => $this->ipMatchesRule($ip, $rule));
+        $rules = Cache::remember(CheckLoginIpWhitelist::CACHE_KEY_BLACKLIST, 60, function () {
+            return IpAccessRule::where('is_active', true)
+                ->where('type', 'blacklist')
+                ->pluck('ip_or_cidr')
+                ->all();
+        });
+
+        foreach ($rules as $rule) {
+            if ($this->ipMatchesRule($ip, trim((string) $rule))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function ipMatchesRule(string $ip, string $rule): bool
     {
+        if ($rule === '') {
+            return false;
+        }
+
         if (! str_contains($rule, '/')) {
-            return $ip === $rule;
+            return hash_equals($rule, $ip);
         }
 
         [$subnet, $maskBits] = explode('/', $rule, 2);
