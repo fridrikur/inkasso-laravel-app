@@ -185,7 +185,7 @@
             </div>
 
             {{-- ALARM VED BLOKEREDE LOGIN-FORSØG PGA. FORKERT IP --}}
-            
+            <livewire:admin.ip-login-alerts />
 
             {{-- Fane-navigation --}}
             @include('livewire.admin.partials.dashboard-tabs')
