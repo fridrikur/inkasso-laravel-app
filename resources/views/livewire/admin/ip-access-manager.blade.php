@@ -161,5 +161,97 @@
             @endforelse
         </tbody>
     </table>
-</div></div>
+</div>
+{{-- Blacklist: blokerede IP-adresser & CIDR-intervaller --}}
+    <div class="pt-5 border-t border-slate-100 space-y-3">
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            Blokerede IP-adresser & CIDR-intervaller (Blacklist)
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-5">
+                <input
+                    type="text"
+                    wire:model="blacklistIpOrCidr"
+                    placeholder="f.eks. 185.220.101.4 eller 185.220.101.0/24"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono bg-slate-50/50 focus:border-rose-500 outline-none"
+                >
+                @error('blacklistIpOrCidr')
+                    <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span>
+                @enderror
+            </div>
+
+            <div class="sm:col-span-4">
+                <input
+                    type="text"
+                    wire:model="blacklistLabel"
+                    placeholder="Årsag / beskrivelse (f.eks. Gentagne login-forsøg)"
+                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs bg-slate-50/50 focus:border-rose-500 outline-none"
+                >
+                @error('blacklistLabel')
+                    <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span>
+                @enderror
+            </div>
+
+            <div class="sm:col-span-3">
+                <button
+                    type="button"
+                    wire:click="addBlacklistRule"
+                    class="w-full px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                >
+                    + Blokér IP
+                </button>
+            </div>
+        </div>
+
+        {{-- Tabel over blacklist-regler --}}
+        <div class="overflow-x-auto rounded-2xl border border-slate-200/80">
+            <table class="min-w-full text-xs text-left">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
+                    <tr>
+                        <th class="py-2.5 px-3.5">IP / CIDR</th>
+                        <th class="py-2.5 px-3.5">Årsag</th>
+                        <th class="py-2.5 px-3.5">Status</th>
+                        <th class="py-2.5 px-3.5 text-right">Handlinger</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse (($blacklistRules ?? collect()) as $rule)
+                        <tr wire:key="blacklist-rule-{{ $rule->id }}" class="hover:bg-slate-50/60">
+                            <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
+                            <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
+                            <td class="py-2.5 px-3.5">
+                                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ $rule->is_active ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-500' }}">
+                                    {{ $rule->is_active ? 'Blokeret' : 'Inaktiv' }}
+                                </span>
+                            </td>
+                            <td class="py-2.5 px-3.5 text-right space-x-3">
+                                <button
+                                    type="button"
+                                    wire:click="toggleBlacklistRule({{ $rule->id }})"
+                                    class="text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
+                                >
+                                    {{ $rule->is_active ? 'Deaktiver' : 'Aktiver' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    wire:click="deleteBlacklistRule({{ $rule->id }})"
+                                    class="text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                                >
+                                    Slet
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-4 text-center text-slate-400">
+                                Ingen blokerede IP-adresser tilføjet endnu.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 </div>

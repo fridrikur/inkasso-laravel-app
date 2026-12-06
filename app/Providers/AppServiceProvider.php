@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Livewire\Sager\ShowAabneSager;
+use App\Models\IpBlacklist;
 use App\Models\IpLoginAlert;
 use App\Models\User;
 use App\Services\PerformanceMonitor;
@@ -19,9 +20,6 @@ use Illuminate\Validation\ValidationException;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         $this->app->singleton(PerformanceMonitor::class, function ($app) {
@@ -29,9 +27,6 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(PerformanceMonitor $monitor): void
     {
         $monitor->start();
@@ -40,6 +35,17 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Attempting::class, function (Attempting $event): void {
             $currentIp = (string) request()->ip();
+
+            if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
+                Log::warning('Login blokeret — IP findes på aktiv blacklist', [
+                    'ip'          => $currentIp,
+                    'credentials' => array_keys($event->credentials),
+                ]);
+
+                throw ValidationException::withMessages([
+                    'email' => ['Login nægtet: Denne IP-adresse er blokeret.'],
+                ]);
+            }
 
             $user = $this->resolveAttemptingUser($event->credentials);
 
@@ -75,6 +81,12 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, function (Login $event): void {
             $user = $event->user;
             $currentIp = (string) request()->ip();
+
+            if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
+                Auth::logout();
+
+                abort(403, 'Din IP-adresse er blokeret.');
+            }
 
             if (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
                 Log::warning('Bruger loggede ind fra ændret IP-adresse', [
@@ -115,6 +127,36 @@ class AppServiceProvider extends ServiceProvider
                 'unreadIpAlertsCount' => $unreadIpAlertsCount,
             ]);
         });
+    }
+
+    private function isIpBlacklisted(string $ip): bool
+    {
+        return IpBlacklist::active()
+            ->pluck('ip_or_cidr')
+            ->contains(fn (string $rule) => $this->ipMatchesRule($ip, $rule));
+    }
+
+    private function ipMatchesRule(string $ip, string $rule): bool
+    {
+        if (! str_contains($rule, '/')) {
+            return $ip === $rule;
+        }
+
+        [$subnet, $maskBits] = explode('/', $rule, 2);
+
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && filter_var($subnet, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $bits = (int) $maskBits;
+            if ($bits < 0 || $bits > 32) {
+                return false;
+            }
+            $ipLong = ip2long($ip);
+            $subnetLong = ip2long($subnet);
+            $mask = $bits === 0 ? 0 : (-1 << (32 - $bits));
+
+            return ($ipLong & $mask) === ($subnetLong & $mask);
+        }
+
+        return false;
     }
 
     private function resolveAttemptingUser(array $credentials): ?User
