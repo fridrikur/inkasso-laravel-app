@@ -9,15 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('expected_ip', 45)->nullable()->after('email');
-            $table->timestamp('last_login_ip')->nullable()->after('expected_ip');
+            $table->string('last_login_ip', 45)->nullable()->change();
+            $table->string('expected_ip', 45)->nullable()->change();
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn(['expected_ip', 'last_login_ip']);
-        });
+        // Bevidst tom så eksisterende IP-data ikke risikerer type-konvertering ved rollback
     }
 };
