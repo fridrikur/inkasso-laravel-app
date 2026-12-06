@@ -2,9 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\SettingsService;
 use Closure;
 use Illuminate\Http\Request;
-use App\Services\SettingsService;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckIpWhitelist
@@ -12,28 +13,88 @@ class CheckIpWhitelist
     public function handle(Request $request, Closure $next): Response
     {
         $settings = app(SettingsService::class);
-        $whitelistString = $settings->get('allowed_ips', '');
+        $whitelistString = trim((string) $settings->get('allowed_ips', ''));
 
-        // Hvis feltet er helt tomt, tillader vi enten alt eller spærrer. 
-        // Lad os sige, at hvis der ikke er sat nogen IP'er endnu, lader vi admin sætte dem op, 
-        // eller vi blokerer, hvis der er defineret en liste.
-        if (empty(trim($whitelistString))) {
+        // Tom liste = ingen IP-begrænsning aktiveret endnu
+        if ($whitelistString === '') {
             return $next($request);
         }
 
-        // Opdel IP-adresser med komma, semikolon eller linjeskift
-        $allowedIps = preg_split('/[\s,\;]+/', trim($whitelistString));
-        $allowedIps = array_filter(array_map('trim', $allowedIps));
+        $allowedEntries = preg_split('/[\s,;]+/', $whitelistString) ?: [];
+        $allowedEntries = array_values(array_filter(array_map('trim', $allowedEntries)));
 
-        // $clientIp = $request->ip();
-        $clientIp = '8.8.8.8'; // En tilfældig ekstern IP (f.eks. Google DNS)
+        // Hvis listen kun indeholdt skilletegn/tomme værdier, blokér ikke ved et uheld
+        if (empty($allowedEntries)) {
+            return $next($request);
+        }
 
-        // Tjek om klientens IP er på listen
-        if (!in_array($clientIp, $allowedIps)) {
-            // Vis en Forbidden (403) side, hvis IP'en ikke er godkendt
-            abort(403, 'Adgang nægtet: Din IP-adresse (' . $clientIp . ') er ikke godkendt til at tilgå dette system.');
+        $clientIp = (string) $request->ip();
+
+        if (! $this->isIpAllowed($clientIp, $allowedEntries)) {
+            Log::warning('Blokeret IP ved CheckIpWhitelist', [
+                'ip'   => $clientIp,
+                'path' => $request->path(),
+                'user' => optional($request->user())->id,
+            ]);
+
+            abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke godkendt til at tilgå dette system.");
         }
 
         return $next($request);
-    } 
+    }
+
+    private function isIpAllowed(string $ip, array $allowedEntries): bool
+    {
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+
+        foreach ($allowedEntries as $entry) {
+            if (str_contains($entry, '/')) {
+                if ($this->ipMatchesCidr($ip, $entry)) {
+                    return true;
+                }
+            } elseif (hash_equals($entry, $ip)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function ipMatchesCidr(string $ip, string $cidr): bool
+    {
+        [$subnet, $bits] = array_pad(explode('/', $cidr, 2), 2, null);
+        if ($bits === null || ! ctype_digit($bits)) {
+            return false;
+        }
+
+        $ipBin = @inet_pton($ip);
+        $subnetBin = @inet_pton(trim($subnet));
+        if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin)) {
+            return false;
+        }
+
+        $maxBits = strlen($ipBin) * 8;
+        $prefixLen = (int) $bits;
+        if ($prefixLen < 0 || $prefixLen > $maxBits) {
+            return false;
+        }
+
+        $fullBytes = intdiv($prefixLen, 8);
+        $remBits = $prefixLen % 8;
+
+        if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) {
+            return false;
+        }
+
+        if ($remBits > 0) {
+            $mask = (~0 << (8 - $remBits)) & 0xFF;
+            if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subnetBin[$fullBytes]) & $mask)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }

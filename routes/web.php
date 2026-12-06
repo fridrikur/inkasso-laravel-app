@@ -120,6 +120,7 @@ use App\Livewire\Admin\Breve\BrevFeltManager;
 use App\Livewire\Sager\SelectKreditorForImport;
 use App\Models\SagLock;
 use App\Models\SagActivity;
+use App\Livewire\Admin\IpAccessManager;
 
 Route::get('/internal/force-logout', function (Illuminate\Http\Request $request) {
     $roleTarget = session('active_role_target', 'Medarbejder');
@@ -215,14 +216,15 @@ Route::get('/', function () {
     abort(403, 'Adgang nægtet.');
 });
 /*
+/*
 |--------------------------------------------------------------------------
 | FÆLLES AUTHENTICATED ROUTES (GÆLDER ALLE LOGGEDE BRUGERE)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'ip.access'])->group(function () {
 
     Route::get('/admin/dropdowns', DropdownIndex::class)->name('dropdowns.index');
-    
+
     Route::get('/dashboard', function () {
         $user = auth()->user();
 
@@ -242,6 +244,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/keep-alive', function () {
         session(['last_activity' => time()]);
+
         return response()->json(['status' => 'session extended']);
     });
 
@@ -272,6 +275,8 @@ Route::middleware(['auth'])->group(function () {
         ], 422);
     });
 
+    Route::get('/admin/ip-adgang', IpAccessManager::class)
+        ->name('admin.ip-access');
 });
 
 /*

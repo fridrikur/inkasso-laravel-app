@@ -1,9 +1,10 @@
 <?php
 
+use App\Http\Middleware\CheckIpAndCountryAccess;
+use App\Http\Middleware\RedirectByRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use App\Http\Middleware\RedirectByRole;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,16 +14,18 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // ✅ Add to web group (this is the key part)
         $middleware->web(append: [
             \App\Http\Middleware\CheckSessionTimeout::class,
+            CheckIpAndCountryAccess::class,
         ]);
+
         $middleware->alias([
-        'is-admin' => \App\Http\Middleware\IsAdmin::class,
-        'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-        'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
-        'redirect.by.role' => RedirectByRole::class,
-        'ip.whitelist' => \App\Http\Middleware\CheckIpWhitelist::class,
+            'is-admin'         => \App\Http\Middleware\IsAdmin::class,
+            'role'             => \Spatie\Permission\Middleware\RoleMiddleware::class,
+            'permission'       => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'redirect.by.role' => RedirectByRole::class,
+            'ip.whitelist'     => \App\Http\Middleware\CheckIpWhitelist::class,
+            'ip.access'        => CheckIpAndCountryAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
