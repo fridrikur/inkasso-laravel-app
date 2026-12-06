@@ -81,49 +81,49 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(Login::class, function (Login $event): void {
-            $user = $event->user;
-            $currentIp = (string) request()->ip();
+    $user = $event->user;
+    $currentIp = (string) request()->ip();
 
-            if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
-                Auth::logout();
+    if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
+        Auth::logout();
 
-                abort(403, 'Din IP-adresse er blokeret.');
-            }
+        abort(403, 'Din IP-adresse er blokeret.');
+    }
 
-            $updates = [
-                'last_login_at'      => now(),
-                'last_login_ip'      => $currentIp,
-                'last_login_browser' => request()->userAgent(),
-                'login_count'        => ($user->login_count ?? 0) + 1,
-            ];
+    $updates = [
+        'last_login_at'      => now(),
+        'last_login_ip'      => $currentIp,
+        'last_login_browser' => request()->userAgent(),
+        'login_count'        => ($user->login_count ?? 0) + 1,
+    ];
 
-            if ($currentIp !== '' && blank($user->expected_ip)) {
-                $updates['expected_ip'] = $currentIp;
+    if ($currentIp !== '' && blank($user->expected_ip)) {
+        $updates['expected_ip'] = $currentIp;
 
-                IpAccessRule::firstOrCreate(
-                    [
-                        'ip_or_cidr' => $currentIp,
-                        'type'       => 'whitelist',
-                    ],
-                    [
-                        'label'     => 'Auto: ' . ($user->name ?? 'Bruger'),
-                        'user_id'   => $user->id,
-                        'is_active' => true,
-                    ]
-                );
+        IpAccessRule::firstOrCreate(
+            [
+                'ip_or_cidr' => $currentIp,
+                'type'       => 'whitelist',
+            ],
+            [
+                'label'     => 'Auto: ' . ($user->name ?? 'Bruger'),
+                'user_id'   => $user->id,
+                'is_active' => true,
+            ]
+        );
 
-                Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
-            } elseif (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
-                Log::warning('Bruger loggede ind fra ændret IP-adresse', [
-                    'user_id'     => $user->id,
-                    'email'       => $user->email,
-                    'expected_ip' => $user->expected_ip,
-                    'actual_ip'   => $currentIp,
-                ]);
-            }
+        Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
+    } elseif (! empty($user->expected_ip) && $user->expected_ip !== $currentIp) {
+        Log::warning('Bruger loggede ind fra ændret IP-adresse', [
+            'user_id'     => $user->id,
+            'email'       => $user->email,
+            'expected_ip' => $user->expected_ip,
+            'actual_ip'   => $currentIp,
+        ]);
+    }
 
-            $user->forceFill($updates)->save();
-        });
+    $user->forceFill($updates)->save();
+});
 
         if (config('app.debug')) {
             DB::listen(function ($query): void {
