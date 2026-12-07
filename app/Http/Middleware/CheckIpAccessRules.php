@@ -47,98 +47,60 @@ class CheckIpAccessRules
             abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.");
         }
 
-        // Undtag autentificeret Admin eller en Admin der forsøger at logge ind via email
+        // Tjek Admin mod sin egen godkendte IP-liste (både ved aktiv session og ved login via email)
         $user = $request->user();
-if (! $user) {
-    $email = trim((string) $request->input('email', ''));
-    if ($email !== '') {
-        $user = User::where('email', $email)->first();
-    }
-}
-
-if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
-    $adminAllowedRules = Cache::remember("ip_access_admin_{$user->id}", 60, function () use ($user) {
-        $rules = IpAccessRule::where('user_id', $user->id)
-            ->where('is_active', true)
-            ->where(function ($query) {
-                $query->where('type', 'whitelist')
-                    ->orWhereNull('type');
-            })
-            ->pluck('ip_or_cidr')
-            ->all();
-
-        if (filled($user->expected_ip)) {
-            $rules[] = (string) $user->expected_ip;
+        if (! $user) {
+            $email = trim((string) $request->input('email', ''));
+            if ($email !== '') {
+                $user = User::where('email', $email)->first();
+            }
         }
 
-        return array_values(array_unique($rules));
-    });
+        if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
+            $adminAllowedRules = Cache::remember("ip_access_admin_{$user->id}", 60, function () use ($user) {
+                $rules = IpAccessRule::where('user_id', $user->id)
+                    ->where('is_active', true)
+                    ->where(function ($query) {
+                        $query->where('type', 'whitelist')
+                            ->orWhereNull('type');
+                    })
+                    ->pluck('ip_or_cidr')
+                    ->all();
 
-    // Hvis Admin endnu ingen godkendte IP'er har fået tilknyttet, tillad adgang under opsætning
-    if (empty($adminAllowedRules)) {
-        return $next($request);
-    }
+                if (filled($user->expected_ip)) {
+                    $rules[] = (string) $user->expected_ip;
+                }
 
-    if (! $this->matchesAnyRule($clientIp, $adminAllowedRules)) {
-        Log::warning('Adgang blokeret — Admin-IP ikke på brugerens godkendte liste', [
-            'user_id'     => $user->id,
-            'email'       => $user->email,
-            'ip'          => $clientIp,
-            'allowed_ips' => $adminAllowedRules,
-            'path'        => $request->path(),
-        ]);
+                return array_values(array_unique($rules));
+            });
 
-        if ($request->expectsJson()) {
-            return response()->json([
-                'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser for denne Admin-konto.",
-            ], 403);
-        }
+            // Hvis Admin endnu ingen godkendte IP'er har fået tilknyttet, tillad adgang under opsætning
+            if (empty($adminAllowedRules)) {
+                return $next($request);
+            }
 
-        abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.");
-    }
+            if (! $this->matchesAnyRule($clientIp, $adminAllowedRules)) {
+                Log::warning('Adgang blokeret — Admin-IP ikke på brugerens godkendte liste', [
+                    'user_id'     => $user->id,
+                    'email'       => $user->email,
+                    'ip'          => $clientIp,
+                    'allowed_ips' => $adminAllowedRules,
+                    'path'        => $request->path(),
+                ]);
 
-    return $next($request);
-}
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser for denne Admin-konto.",
+                    ], 403);
+                }
 
-        $rules = Cache::remember('ip_access_active_rules', 60, function () {
-            return IpAccessRule::where('is_active', true)
-                ->where(function ($query) {
-                    $query->where('type', 'whitelist')
-                        ->orWhereNull('type');
-                })
-                ->pluck('ip_or_cidr')
-                ->all();
-        });
+                abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.");
+            }
 
-        // Tom whitelist = ingen aktive whitelist-regler oprettet endnu
-        if (empty($rules)) {
             return $next($request);
         }
 
-        if (! $this->matchesAnyRule($clientIp, $rules)) {
-            Log::warning('Adgang blokeret — IP ikke i ip_access_rules whitelist', [
-                'ip'    => $clientIp,
-                'email' => $request->input('email'),
-                'path'  => $request->path(),
-            ]);
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.",
-                ], 403);
-            }
-
-            if ($request->isMethod('post') && $request->headers->has('referer')) {
-                return back()
-                    ->withInput($request->except('password'))
-                    ->withErrors([
-                        'email' => "Adgang er kun tilladt fra godkendte IP-adresser. Din IP ({$clientIp}) er ikke på listen.",
-                    ]);
-            }
-
-            abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.");
-        }
-
+        // Ikke-admin brugere håndteres via 1-IP-låsning (expected_ip) ved login i AppServiceProvider
         return $next($request);
     }
 
