@@ -101,11 +101,10 @@ class AppServiceProvider extends ServiceProvider
                 'login_count'        => ($user->login_count ?? 0) + 1,
             ];
 
-            // Første login: lås ikke-admin bruger til denne ene IP og tilføj til whitelist
             if ($currentIp !== '' && ! $isAdmin && blank($user->expected_ip)) {
                 $updates['expected_ip'] = $currentIp;
 
-                IpAccessRule::firstOrCreate(
+                $rule = IpAccessRule::firstOrCreate(
                     [
                         'ip_or_cidr' => $currentIp,
                         'type'       => 'whitelist',
@@ -116,6 +115,13 @@ class AppServiceProvider extends ServiceProvider
                         'is_active' => true,
                     ]
                 );
+
+                Log::info('First login whitelist rule check', [
+                    'user_id'            => $user->id,
+                    'ip'                 => $currentIp,
+                    'rule_id'            => $rule->id,
+                    'was_recently_created' => $rule->wasRecentlyCreated,
+                ]);
 
                 Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
             } elseif (! $isAdmin && filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
