@@ -49,16 +49,56 @@ class CheckIpAccessRules
 
         // Undtag autentificeret Admin eller en Admin der forsøger at logge ind via email
         $user = $request->user();
-        if (! $user) {
-            $email = trim((string) $request->input('email', ''));
-            if ($email !== '') {
-                $user = User::where('email', $email)->first();
-            }
+if (! $user) {
+    $email = trim((string) $request->input('email', ''));
+    if ($email !== '') {
+        $user = User::where('email', $email)->first();
+    }
+}
+
+if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
+    $adminAllowedRules = Cache::remember("ip_access_admin_{$user->id}", 60, function () use ($user) {
+        $rules = IpAccessRule::where('user_id', $user->id)
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->where('type', 'whitelist')
+                    ->orWhereNull('type');
+            })
+            ->pluck('ip_or_cidr')
+            ->all();
+
+        if (filled($user->expected_ip)) {
+            $rules[] = (string) $user->expected_ip;
         }
 
-        if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
-            return $next($request);
+        return array_values(array_unique($rules));
+    });
+
+    // Hvis Admin endnu ingen godkendte IP'er har fået tilknyttet, tillad adgang under opsætning
+    if (empty($adminAllowedRules)) {
+        return $next($request);
+    }
+
+    if (! $this->matchesAnyRule($clientIp, $adminAllowedRules)) {
+        Log::warning('Adgang blokeret — Admin-IP ikke på brugerens godkendte liste', [
+            'user_id'     => $user->id,
+            'email'       => $user->email,
+            'ip'          => $clientIp,
+            'allowed_ips' => $adminAllowedRules,
+            'path'        => $request->path(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser for denne Admin-konto.",
+            ], 403);
         }
+
+        abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.");
+    }
+
+    return $next($request);
+}
 
         $rules = Cache::remember('ip_access_active_rules', 60, function () {
             return IpAccessRule::where('is_active', true)

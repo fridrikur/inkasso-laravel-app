@@ -33,6 +33,33 @@
                 <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
             </label>
         </div>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+    <div class="flex items-center gap-2">
+        <label for="filterAdminId" class="text-xs font-bold text-slate-700 shrink-0">
+            Filtrér på Admin:
+        </label>
+        <select
+            id="filterAdminId"
+            wire:model.live="filterAdminId"
+            class="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs focus:border-indigo-500 outline-none"
+        >
+            <option value="">Alle brugere / regler</option>
+            @foreach(($adminUsers ?? collect()) as $admin)
+                <option value="{{ $admin->id }}">{{ $admin->name }}</option>
+            @endforeach
+        </select>
+    </div>
+
+    @if(! is_null($filterAdminId))
+        <button
+            type="button"
+            wire:click="resetAdminFilter"
+            class="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer self-start sm:self-auto"
+        >
+            Nulstil filter
+        </button>
+    @endif
+</div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <div>
@@ -54,6 +81,21 @@
                 <input type="checkbox" wire:model="allowLocalIps" class="sr-only peer">
                 <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
             </label>
+        </div>
+
+        <div>
+            <label for="targetAdminId" class="block text-xs font-bold text-slate-700">
+                Tilknyt til Admin-bruger (valgfrit)
+            </label>
+            <select id="targetAdminId" wire:model="targetAdminId" class="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs focus:border-indigo-500 outline-none">
+                <option value="">-- Standard (egen / global whitelist) --</option>
+                @foreach(($adminUsers ?? collect()) as $admin)
+                    <option value="{{ $admin->id }}">{{ $admin->name }} ({{ $admin->email }})</option>
+                @endforeach
+            </select>
+            @error('targetAdminId')
+                <p class="mt-1 text-rose-500 text-[11px]">{{ $message }}</p>
+            @enderror
         </div>
 
         <div class="pt-2">
@@ -122,12 +164,11 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse ($rules as $rule)
-                        @php($ruleUser = $rule->user ?? auth()->user())
+                    @forelse (($rules ?? collect()) as $rule)
                         <tr wire:key="rule-{{ $rule->id }}" class="hover:bg-slate-50/60">
                             <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
                             <td class="py-2.5 px-3.5 text-slate-700 font-medium">
-                                {{ $ruleUser?->name ?? '—' }}
+                                {{ $rule->user?->name ?? '—' }}
                             </td>
                             <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
                             <td class="py-2.5 px-3.5">

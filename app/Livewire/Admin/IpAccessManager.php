@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Http\Middleware\CheckLoginIpWhitelist;
 use App\Models\IpAccessRule;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -17,9 +18,12 @@ class IpAccessManager extends Component
     public string $ipOrCidr = '';
     public string $label = '';
     public string $currentIp = '';
+    public ?int $targetAdminId = null;
 
     public string $blacklistIpOrCidr = '';
     public string $blacklistLabel = '';
+
+    public ?int $filterAdminId = null;
 
     public function mount(): void
     {
@@ -71,25 +75,29 @@ class IpAccessManager extends Component
                     $fail('Indtast en gyldig IPv4/IPv6-adresse eller et gyldigt CIDR-interval (f.eks. 192.0.2.0/24).');
                 }
             }],
-            'label' => ['nullable', 'string', 'max:120'],
+            'label'         => ['nullable', 'string', 'max:120'],
+            'targetAdminId' => ['nullable', 'integer', 'exists:users,id'],
         ]);
+
+        $assignedUserId = $this->targetAdminId ?: auth()->id();
 
         IpAccessRule::updateOrCreate(
             [
                 'ip_or_cidr' => trim($this->ipOrCidr),
                 'type'       => 'whitelist',
+                'user_id'    => $assignedUserId,
             ],
             [
                 'label'     => trim($this->label) ?: null,
-                'user_id'   => auth()->id(),
                 'is_active' => true,
             ]
         );
 
         $this->ipOrCidr = '';
         $this->label = '';
-        $this->clearRuleCaches();
-        session()->flash('status', 'IP-regel tilføjet til whitelist.');
+        $this->targetAdminId = null;
+        $this->clearRuleCaches($assignedUserId);
+        session()->flash('status', 'Godkendt IP tilføjet.');
     }
 
     public function toggleRule(int $id): void
@@ -100,18 +108,23 @@ class IpAccessManager extends Component
         })->findOrFail($id);
 
         $rule->update(['is_active' => ! $rule->is_active]);
-        $this->clearRuleCaches();
+        $this->clearRuleCaches($rule->user_id);
     }
 
     public function deleteRule(int $id): void
     {
-        IpAccessRule::where(function ($query) {
+        $rule = IpAccessRule::where(function ($query) {
             $query->where('type', 'whitelist')
                 ->orWhereNull('type');
-        })->whereKey($id)->delete();
+        })->find($id);
 
-        $this->clearRuleCaches();
-        session()->flash('status', 'IP-regel slettet.');
+        $userId = $rule?->user_id;
+
+        if ($rule) {
+            $rule->delete();
+            $this->clearRuleCaches($userId);
+            session()->flash('status', 'IP-regel slettet.');
+        }
     }
 
     public function addBlacklistRule(): void
@@ -160,11 +173,15 @@ class IpAccessManager extends Component
         session()->flash('status', 'Blacklist-regel slettet.');
     }
 
-    private function clearRuleCaches(): void
+    private function clearRuleCaches(?int $userId = null): void
     {
         Cache::forget('ip_access_active_rules');
         Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
         Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_BLACKLIST);
+
+        if ($userId !== null) {
+            Cache::forget("ip_access_admin_{$userId}");
+        }
     }
 
     private function isValidIpOrCidr(string $entry): bool
@@ -185,23 +202,37 @@ class IpAccessManager extends Component
     }
 
     public function render()
+{
+    $rulesQuery = IpAccessRule::with('user')
+        ->where(function ($query) {
+            $query->where('type', 'whitelist')
+                ->orWhereNull('type');
+        });
+
+    if (filled($this->filterAdminId)) {
+        $rulesQuery->where('user_id', (int) $this->filterAdminId);
+    }
+
+    $rules = $rulesQuery->orderByDesc('id')->get();
+
+    $blacklistRules = IpAccessRule::with('user')
+        ->where('type', 'blacklist')
+        ->orderByDesc('id')
+        ->get();
+
+    $adminUsers = User::whereHas('roles', function ($query) {
+        $query->where('name', 'Admin');
+    })->orderBy('name')->get();
+
+    return view('livewire.admin.ip-access-manager', [
+        'rules'          => $rules,
+        'blacklistRules' => $blacklistRules,
+        'adminUsers'     => $adminUsers,
+    ]);
+}
+
+    public function resetAdminFilter(): void
     {
-        $rules = IpAccessRule::with('user')
-            ->where(function ($query) {
-                $query->where('type', 'whitelist')
-                    ->orWhereNull('type');
-            })
-            ->orderByDesc('id')
-            ->get();
-
-        $blacklistRules = IpAccessRule::with('user')
-            ->where('type', 'blacklist')
-            ->orderByDesc('id')
-            ->get();
-
-        return view('livewire.admin.ip-access-manager', [
-            'rules'          => $rules,
-            'blacklistRules' => $blacklistRules,
-        ]);
+        $this->filterAdminId = null;
     }
 }
