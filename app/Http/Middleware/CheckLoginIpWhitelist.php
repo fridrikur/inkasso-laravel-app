@@ -70,12 +70,20 @@ class CheckLoginIpWhitelist
             return $next($request);
         }
 
-        // Tillad første login hvis brugeren endnu ikke har fået registreret expected_ip
         $email = trim((string) $request->input('email', ''));
         if ($email !== '') {
-            $user = User::where('email', $email)->first();
-            if ($user && blank($user->expected_ip)) {
-                return $next($request);
+            $attemptingUser = User::where('email', $email)->first();
+
+            if ($attemptingUser) {
+                // Admin er undtaget whitelist- og første-login-krav
+                if ($attemptingUser->isAdmin() || $attemptingUser->hasRole('Admin')) {
+                    return $next($request);
+                }
+
+                // Tillad første login, hvis brugeren endnu ikke har fået registreret expected_ip
+                if (blank($attemptingUser->expected_ip)) {
+                    return $next($request);
+                }
             }
         }
 
