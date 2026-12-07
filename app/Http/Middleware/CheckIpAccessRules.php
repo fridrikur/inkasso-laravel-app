@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\IpAccessRule;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -13,19 +14,69 @@ class CheckIpAccessRules
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $rules = Cache::remember('ip_access_active_rules', 60, function () {
-            return IpAccessRule::where('is_active', true)->pluck('ip_or_cidr')->all();
+        $clientIp = (string) $request->ip();
+
+        $blacklistRules = Cache::remember(CheckLoginIpWhitelist::CACHE_KEY_BLACKLIST, 60, function () {
+            return IpAccessRule::where('is_active', true)
+                ->where('type', 'blacklist')
+                ->pluck('ip_or_cidr')
+                ->all();
         });
 
-        // Tom liste = ingen aktive regler oprettet endnu (tillad adgang under opsætning)
+        if ($this->matchesAnyRule($clientIp, $blacklistRules)) {
+            Log::warning('Adgang blokeret — IP findes på aktiv blacklist', [
+                'ip'    => $clientIp,
+                'email' => $request->input('email'),
+                'path'  => $request->path(),
+            ]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.",
+                ], 403);
+            }
+
+            if ($request->isMethod('post') && $request->headers->has('referer')) {
+                return back()
+                    ->withInput($request->except('password'))
+                    ->withErrors([
+                        'email' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.",
+                    ]);
+            }
+
+            abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.");
+        }
+
+        // Undtag autentificeret Admin eller en Admin der forsøger at logge ind via email
+        $user = $request->user();
+        if (! $user) {
+            $email = trim((string) $request->input('email', ''));
+            if ($email !== '') {
+                $user = User::where('email', $email)->first();
+            }
+        }
+
+        if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
+            return $next($request);
+        }
+
+        $rules = Cache::remember('ip_access_active_rules', 60, function () {
+            return IpAccessRule::where('is_active', true)
+                ->where(function ($query) {
+                    $query->where('type', 'whitelist')
+                        ->orWhereNull('type');
+                })
+                ->pluck('ip_or_cidr')
+                ->all();
+        });
+
+        // Tom whitelist = ingen aktive whitelist-regler oprettet endnu
         if (empty($rules)) {
             return $next($request);
         }
 
-        $clientIp = (string) $request->ip();
-
         if (! $this->matchesAnyRule($clientIp, $rules)) {
-            Log::warning('Adgang blokeret — IP ikke i ip_access_rules', [
+            Log::warning('Adgang blokeret — IP ikke i ip_access_rules whitelist', [
                 'ip'    => $clientIp,
                 'email' => $request->input('email'),
                 'path'  => $request->path(),
