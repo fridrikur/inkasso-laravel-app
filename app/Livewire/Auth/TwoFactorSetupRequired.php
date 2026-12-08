@@ -2,14 +2,15 @@
 
 namespace App\Livewire\Auth;
 
-use Livewire\Component;
 use App\Models\User;
 use App\Services\SettingsService;
 use App\Services\TwilioService;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Laravel\Fortify\TwoFactorAuthenticationProvider;
-use Illuminate\Contracts\Encryption\DecryptException;
+use Livewire\Component;
 
 class TwoFactorSetupRequired extends Component
 {
@@ -21,10 +22,7 @@ class TwoFactorSetupRequired extends Component
     public bool $smsSent = false;
 
     /**
-     * QR-code secret used by the view.
-     *
-     * This is deliberately kept separate from the
-     * encrypted database value.
+     * Plain TOTP secret used by this component to render QR and verify TOTP.
      */
     public ?string $twoFactorSecret = null;
 
@@ -58,96 +56,49 @@ class TwoFactorSetupRequired extends Component
         */
 
         if ($this->providerType === 'totp') {
-
             $this->prepareTotp();
-
         } else {
-
             /*
             |--------------------------------------------------------------------------
             | Twilio
             |--------------------------------------------------------------------------
             */
 
-            $this->phone =
-                $this->user->mobil
+            $this->phone = $this->user->mobil
                 ?? $this->user->tlf
                 ?? '';
         }
     }
 
     /**
-     * Prepare a valid TOTP secret.
+     * Prepare a valid TOTP secret and store it encrypted in the database.
      */
     protected function prepareTotp(): void
     {
-        $provider = app(
-            TwoFactorAuthenticationProvider::class
-        );
-
-        $secret = null;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Try existing secret
-        |--------------------------------------------------------------------------
-        */
+        $provider = app(TwoFactorAuthenticationProvider::class);
+        $plainSecret = null;
 
         if (! empty($this->user->two_factor_secret)) {
-
             try {
-
-                /*
-                 * Fortify normally handles the encrypted
-                 * secret through the model's encryption.
-                 *
-                 * We simply access it here.
-                 */
-                $secret = $this->user->two_factor_secret;
-
+                $plainSecret = Crypt::decryptString($this->user->two_factor_secret);
             } catch (DecryptException $e) {
-
-                /*
-                 * Existing secret was encrypted with
-                 * another APP_KEY or is otherwise invalid.
-                 */
-                $secret = null;
+                $plainSecret = null;
             }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Generate a new secret when necessary
-        |--------------------------------------------------------------------------
-        */
+        if (blank($plainSecret)) {
+            $plainSecret = $provider->generateSecretKey();
 
-        if (empty($secret)) {
-
-            $secret = $provider->generateSecretKey();
-
-            /*
-             * Store the encrypted value exactly as Fortify expects.
-             *
-             * IMPORTANT:
-             * If your User model has an encrypted cast for this field,
-             * use the model assignment.
-             */
             $this->user->forceFill([
-                'two_factor_secret' => $secret,
-                'two_factor_confirmed_at' => null,
+                'two_factor_secret'         => Crypt::encryptString($plainSecret),
+                'two_factor_recovery_codes' => null,
+                'two_factor_confirmed_at'   => null,
             ])->save();
 
             $this->user->refresh();
-
-            /*
-             * Use the plain secret for this component.
-             */
-            $this->twoFactorSecret = $secret;
-
-        } else {
-
-            $this->twoFactorSecret = $secret;
         }
+
+        $this->twoFactorSecret = $plainSecret;
     }
 
     /*
@@ -163,7 +114,6 @@ class TwoFactorSetupRequired extends Component
         ]);
 
         if ($this->user->mobil !== $this->phone) {
-
             $this->user->update([
                 'mobil' => $this->phone,
             ]);
@@ -209,10 +159,7 @@ class TwoFactorSetupRequired extends Component
         */
 
         if ($this->providerType === 'twilio') {
-
-            $sessionCode = session(
-                '2fa_setup_sms_code'
-            );
+            $sessionCode = session('2fa_setup_sms_code');
 
             if (
                 ! $sessionCode ||
@@ -226,10 +173,7 @@ class TwoFactorSetupRequired extends Component
                 return;
             }
 
-            session()->forget(
-                '2fa_setup_sms_code'
-            );
-
+            session()->forget('2fa_setup_sms_code');
         }
 
         /*
@@ -239,9 +183,7 @@ class TwoFactorSetupRequired extends Component
         */
 
         else {
-
-            if (empty($this->twoFactorSecret)) {
-
+            if (blank($this->twoFactorSecret)) {
                 $this->addError(
                     'code',
                     '2FA-nøglen kunne ikke indlæses.'
@@ -250,12 +192,7 @@ class TwoFactorSetupRequired extends Component
                 return;
             }
 
-            if (
-                ! $provider->verify(
-                    $this->twoFactorSecret,
-                    $this->code
-                )
-            ) {
+            if (! $provider->verify($this->twoFactorSecret, $this->code)) {
                 $this->addError(
                     'code',
                     'Ugyldig godkendelseskode fra din app.'
