@@ -82,9 +82,7 @@
             >
                 💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
             </button>
-        </div>
-    </div></div>
-
+    
         <div>
             @if($isProtected)
                 <span class="text-xs text-rose-600 font-bold px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 flex items-center gap-1 shadow-xs animate-pulse">
