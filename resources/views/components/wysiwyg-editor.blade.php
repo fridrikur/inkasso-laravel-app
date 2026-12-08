@@ -90,7 +90,7 @@
                 </span>
             @endif
         </div>
-    </div>
+    
 
     {{-- 1. Visuel WYSIWYG Editor --}}
     <div
@@ -118,7 +118,7 @@
             padding-left: {{ (int) ($marginLeft ?? 0) }}px;
             padding-right: {{ (int) ($marginRight ?? 0) }}px;
         "
-    ></div></div>
+    ></div>
 
     {{-- 2. Rå HTML-kodevisning --}}
     <textarea
