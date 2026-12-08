@@ -28,7 +28,7 @@
         initialValue: @js($value ?? ''),
         isProtected: @js($isProtected),
     })"
->
+></div>
     {{-- WYSIWYG Værktøjslinje --}}
     <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
         <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl flex-wrap">
@@ -90,7 +90,7 @@
                 </span>
             @endif
         </div>
-    </div></div>
+    </div>
 
     {{-- 1. Visuel WYSIWYG Editor --}}
     <div
