@@ -138,9 +138,22 @@ class IpAccessManager extends Component
             'blacklistLabel' => ['nullable', 'string', 'max:120'],
         ]);
 
+        $ip = trim($this->blacklistIpOrCidr);
+
+        $existing = IpAccessRule::where('ip_or_cidr', $ip)->first();
+
+        if ($existing && $existing->type !== 'blacklist') {
+            $this->addError(
+                'blacklistIpOrCidr',
+                "IP-adressen ({$ip}) findes allerede på whitelist-listen. Fjern eller deaktiver den i whitelist først, før du blokerer den."
+            );
+
+            return;
+        }
+
         IpAccessRule::updateOrCreate(
             [
-                'ip_or_cidr' => trim($this->blacklistIpOrCidr),
+                'ip_or_cidr' => $ip,
                 'type'       => 'blacklist',
             ],
             [
@@ -154,23 +167,6 @@ class IpAccessManager extends Component
         $this->blacklistLabel = '';
         $this->clearRuleCaches();
         session()->flash('status', 'IP-regel tilføjet til blacklist.');
-    }
-
-    public function toggleBlacklistRule(int $id): void
-    {
-        $rule = IpAccessRule::where('type', 'blacklist')->findOrFail($id);
-        $rule->update(['is_active' => ! $rule->is_active]);
-        $this->clearRuleCaches();
-    }
-
-    public function deleteBlacklistRule(int $id): void
-    {
-        IpAccessRule::where('type', 'blacklist')
-            ->whereKey($id)
-            ->delete();
-
-        $this->clearRuleCaches();
-        session()->flash('status', 'Blacklist-regel slettet.');
     }
 
     private function clearRuleCaches(?int $userId = null): void
