@@ -1018,7 +1018,7 @@
                 <x-wysiwyg-editor
                     wire:key="editor-{{ $brevId }}-{{ $beskyttet ? 'prot' : 'unprot' }}-{{ $font_color }}"
                     wireModel="tekst"
-                    :value="$tekst"
+                    :value=""
                     :navnTopMargin="$navn_top_margin"
                     :datoMarginTop="$dato_margin_top"
                     :emneTopMargin="$emne_top_margin"
