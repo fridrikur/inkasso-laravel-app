@@ -83,7 +83,7 @@
                 💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
             </button>
         </div>
-    </div>
+    </div></div>
 
         <div>
             @if($isProtected)
