@@ -26,9 +26,10 @@
                 <div class="p-3 bg-white rounded-xl shadow-xs border border-slate-200">
                     @if ($twoFactorSecret && ! blank($user->two_factor_secret))
                         @php
+                            $qrSvg = null;
                             try {
                                 $qrSvg = $user->twoFactorQrCodeSvg();
-                            } catch (\Illuminate\Contracts\Encryption\DecryptException $e) {
+                            } catch (\Illuminate\Contracts\Encryption\DecryptException|\Throwable $e) {
                                 $qrSvg = null;
                             }
                         @endphp
@@ -37,7 +38,7 @@
                             {!! $qrSvg !!}
                         @else
                             <p class="text-xs text-rose-600 font-medium p-4 text-center">
-                                Kunne ikke generere QR-kode. Prøv at genindlæse siden.
+                                Kunne ikke generere QR-kode. Prøv at nulstille 2FA eller genindlæse siden.
                             </p>
                         @endif
                     @else
