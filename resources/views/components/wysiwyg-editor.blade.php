@@ -59,9 +59,33 @@
             this.syncToLivewire();
         },
         insertFlexRow() {
-            const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
-            this.insertHtml(flexHtml);
-        },
+    if (this.isProtected) {
+        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+        return;
+    }
+    if (!this.$refs.editor) return;
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display: flex; flex-direction: row; gap: 1px; align-items: baseline;';
+
+    const left = document.createElement('div');
+    left.style.cssText = 'padding-left: 6em; width: 16.66666667%;';
+    left.textContent = 'at';
+
+    const right = document.createElement('div');
+    right.style.cssText = 'width: 67.333333%; display: flex;';
+    right.textContent = 'tekst...';
+
+    row.appendChild(left);
+    row.appendChild(right);
+
+    this.insertHtml(row.outerHTML);
+},
+    if (!this.$refs.editor) return;
+
+    const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
+    this.insertHtml(flexHtml);
+},
         insertTroOgLove() {
             const troOgLoveHtml = [
                 '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
