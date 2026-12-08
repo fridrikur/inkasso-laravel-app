@@ -8,6 +8,7 @@ use App\Services\SettingsService;
 use App\Services\TwilioService;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\TwoFactorAuthenticationProvider;
+use Illuminate\Contracts\Encryption\DecryptException;
 
 class TwoFactorLogin extends Component
 {
@@ -35,11 +36,11 @@ class TwoFactorLogin extends Component
 
         $user = User::findOrFail($userId);
 
-        // 🟢 1. TWILIO SMS GODKENDELSE
+        // 1. TWILIO SMS GODKENDELSE
         if ($this->providerType === 'twilio') {
             $sessionCode = session('2fa_sms_code');
 
-            if ($sessionCode && (string)$this->code === (string)$sessionCode) {
+            if ($sessionCode && (string) $this->code === (string) $sessionCode) {
                 return $this->loginUser($user);
             }
 
@@ -47,9 +48,20 @@ class TwoFactorLogin extends Component
             return;
         }
 
-        // 🟢 2. AUTHENTICATOR APP (TOTP) GODKENDELSE
-        // $user->two_factor_secret dekrypteres automatisk af TwoFactorAuthenticatable traiten!
-        if ($fortifyProvider->verify($user->two_factor_secret, $this->code)) {
+        // 2. AUTHENTICATOR APP (TOTP) GODKENDELSE
+        if (blank($user->two_factor_secret)) {
+            $this->addError('code', '2FA er ikke opsat for denne bruger.');
+            return;
+        }
+
+        try {
+            $isValid = $fortifyProvider->verify($user->two_factor_secret, $this->code);
+        } catch (DecryptException $e) {
+            $this->addError('code', '2FA-nøglen kunne ikke dekrypteres. Nulstil 2FA på brugeren og prøv igen.');
+            return;
+        }
+
+        if ($isValid) {
             return $this->loginUser($user);
         }
 
