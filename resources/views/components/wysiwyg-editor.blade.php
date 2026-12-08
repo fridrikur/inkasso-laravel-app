@@ -41,18 +41,58 @@
             document.execCommand(command, false, null);
             this.syncToLivewire();
         },
+        formatHtml(html) {
+            if (!html) return '';
+
+            const cleaned = html.trim().replace(/>\s+</g, '><');
+
+            const withBreaks = cleaned
+                .replace(/(<\/?(?:div|p|br|hr|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|blockquote|pre|section|article|header|footer|span|strong|em|u|b|i|a)[^>]*>)/gi, '\n$1\n')
+                .replace(/\n{2,}/g, '\n')
+                .trim();
+
+            const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'area', 'base', 'col', 'embed', 'param', 'source', 'track', 'wbr']);
+            let indent = 0;
+
+            return withBreaks
+                .split('\n')
+                .map(line => line.trim())
+                .filter(line => line.length > 0)
+                .map(line => {
+                    const isClosing = /^<\/[^>]+>$/.test(line);
+                    const tagMatch = line.match(/^<([a-z0-9-]+)[^>]*\/?>$/i);
+                    const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
+                    const isSelfClosing = /\/>$/.test(line) || (tagName && voidTags.has(tagName));
+                    const isOpening = tagName && !isClosing && !isSelfClosing;
+
+                    if (isClosing) {
+                        indent = Math.max(0, indent - 1);
+                    }
+
+                    const indentedLine = `${'  '.repeat(indent)}${line}`;
+
+                    if (isOpening) {
+                        indent++;
+                    }
+
+                    return indentedLine;
+                })
+                .join('\n');
+        },
         toggleHtmlCode() {
             if (this.isProtected) {
                 alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
                 return;
             }
             if (!this.$refs.editor) return;
+
             if (this.showHtml) {
                 this.$refs.editor.innerHTML = this.htmlContent;
                 this.syncToLivewire();
             } else {
-                this.htmlContent = this.$refs.editor.innerHTML;
+                this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
             }
+
             this.showHtml = !this.showHtml;
         },
         updateFromTextarea() {
@@ -104,31 +144,32 @@
     }"
 >
     {{-- WYSIWYG Værktøjslinje --}}
-    <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl flex-wrap">
-        <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
-        <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
-        <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
+    <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
+        <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl flex-wrap">
+            <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
+            <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
+            <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
 
-        <div class="h-4 w-px bg-slate-300 mx-1"></div>
+            <div class="h-4 w-px bg-slate-300 mx-1"></div>
 
-        <button type="button" @click.prevent="format('justifyLeft')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Venstrejuster">⬅</button>
-        <button type="button" @click.prevent="format('justifyCenter')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Centrer tekst">↔</button>
-        <button type="button" @click.prevent="format('justifyRight')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Højrejuster">➡</button>
+            <button type="button" @click.prevent="format('justifyLeft')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Venstrejuster">⬅</button>
+            <button type="button" @click.prevent="format('justifyCenter')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Centrer tekst">↔</button>
+            <button type="button" @click.prevent="format('justifyRight')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Højrejuster">➡</button>
 
-        <div class="h-4 w-px bg-slate-300 mx-1"></div>
+            <div class="h-4 w-px bg-slate-300 mx-1"></div>
 
-        <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
+            <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
 
-        <button
-            type="button"
-            @click.prevent="toggleHtmlCode()"
-            class="px-3 py-1 rounded-lg text-xs font-bold border shadow-2xs cursor-pointer transition flex items-center gap-1.5"
-            :class="showHtml ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white hover:bg-slate-200 text-slate-800 border-slate-300'"
-            title="Vis eller skjul rå HTML-kode"
-        >
-            💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
-        </button>
-    </div>
+            <button
+                type="button"
+                @click.prevent="toggleHtmlCode()"
+                class="px-3 py-1 rounded-lg text-xs font-bold border shadow-2xs cursor-pointer transition flex items-center gap-1.5"
+                :class="showHtml ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white hover:bg-slate-200 text-slate-800 border-slate-300'"
+                title="Vis eller skjul rå HTML-kode"
+            >
+                💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
+            </button>
+        </div>
 
         <div>
             @if($isProtected)
@@ -137,7 +178,7 @@
                 </span>
             @endif
         </div>
-    
+    </div>
 
     {{-- 1. Visuel WYSIWYG Editor --}}
     <div
@@ -165,7 +206,7 @@
         "
     >{!! $value !!}</div>
 
-    {{-- 2. Rå HTML-kodevisning (større og i fuld bredde) --}}
+    {{-- 2. Rå HTML-kodevisning --}}
     <textarea
         x-show="showHtml"
         x-model="htmlContent"
