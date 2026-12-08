@@ -122,17 +122,16 @@
     ></div>
 
     {{-- 2. Rå HTML-kodevisning --}}
-    <textarea
-        wire:ignore
-        x-ref="htmlArea"
-        x-show="showHtml"
-        x-model="htmlContent"
-        @input="updateFromTextarea()"
-        @blur="updateFromTextarea()"
-        class="w-full min-h-[620px] font-mono text-xs sm:text-sm outline-none border border-slate-200 rounded-b-xl p-5 overflow-y-auto bg-slate-900 text-emerald-400 transition-all resize-y shadow-inner leading-relaxed"
-        style="height: 620px; margin-top: {{ $bodyMarginTop }}cm;"
-    ></textarea>
-</div>
+        <textarea
+            wire:ignore
+            x-ref="htmlArea"
+            x-show="showHtml"
+            x-model="htmlContent"
+            @input="updateFromTextarea()"
+            @blur="updateFromTextarea()"
+            class="w-full min-h-[620px] font-mono text-xs sm:text-sm outline-none border border-slate-200 rounded-b-xl p-5 overflow-y-auto bg-slate-900 text-emerald-400 transition-all resize-y shadow-inner leading-relaxed"
+            style="height: 620px; margin-top: {{ $bodyMarginTop }}cm;"
+        ></textarea>
 
 @once
     <script>
