@@ -1,4 +1,5 @@
-@props([
+<div>
+    @props([
     'wireModel' => 'tekst',
     'value' => '',
     'navnTopMargin' => null,
@@ -387,3 +388,4 @@
         });
     </script>
 @endonce
+</div>
