@@ -37,7 +37,7 @@
     }"
     @keydown.escape.window="if (confirmDialog.open) closeConfirm()"
 >
-    <x-toaster />
+    
 
     {{-- SKÆRM-BEKRÆFTELSESDIALOG (ERSTATTER BROWSERENS CONFIRM) --}}
     <template x-if="confirmDialog.open">
