@@ -1,5 +1,4 @@
-<div>
-    @props([
+@props([
     'wireModel' => 'tekst',
     'value' => '',
     'navnTopMargin' => null,
@@ -26,6 +25,7 @@
     {{ $attributes->merge(['class' => 'flex flex-col relative']) }}
     x-data="wysiwygEditor({
         wireModel: @js($wireModel),
+        initialValue: @js($value ?? ''),
         isProtected: @js($isProtected),
     })"
 >
@@ -95,11 +95,13 @@
 
     {{-- 1. Visuel WYSIWYG Editor --}}
     <div
+        wire:ignore
         x-show="!showHtml"
         x-ref="editor"
         contenteditable="{{ $isProtected ? 'false' : 'true' }}"
         @if(!$isProtected)
             @input="syncToLivewire()"
+            @blur="syncToLivewire()"
             @dragover.prevent
             @drop="handleDrop($event)"
         @endif
@@ -117,13 +119,16 @@
             padding-left: {{ (int) ($marginLeft ?? 0) }}px;
             padding-right: {{ (int) ($marginRight ?? 0) }}px;
         "
-    >{!! $value !!}</div>
+    ></div>
 
     {{-- 2. Rå HTML-kodevisning --}}
     <textarea
+        wire:ignore
+        x-ref="htmlArea"
         x-show="showHtml"
         x-model="htmlContent"
         @input="updateFromTextarea()"
+        @blur="updateFromTextarea()"
         class="w-full min-h-[620px] font-mono text-xs sm:text-sm outline-none border border-slate-200 rounded-b-xl p-5 overflow-y-auto bg-slate-900 text-emerald-400 transition-all resize-y shadow-inner leading-relaxed"
         style="height: 620px; margin-top: {{ $bodyMarginTop }}cm;"
     ></textarea>
@@ -132,15 +137,52 @@
 @once
     <script>
         document.addEventListener('alpine:init', () => {
-            Alpine.data('wysiwygEditor', ({ wireModel, isProtected }) => ({
+            Alpine.data('wysiwygEditor', ({ wireModel, initialValue, isProtected }) => ({
                 showHtml: false,
                 htmlContent: '',
                 isProtected: Boolean(isProtected),
                 wireModel,
+                isSyncingFromLivewire: false,
+
+                init() {
+                    const startHtml = this.$wire?.get(this.wireModel) ?? initialValue ?? '';
+                    if (this.$refs.editor) {
+                        this.$refs.editor.innerHTML = startHtml;
+                    }
+                    this.htmlContent = startHtml;
+
+                    if (this.$wire && this.wireModel) {
+                        this.$watch(`$wire.${this.wireModel}`, (newVal) => {
+                            if (this.isSyncingFromLivewire) return;
+
+                            const nextHtml = newVal ?? '';
+                            const activeEl = document.activeElement;
+                            const isEditingEditor = this.$refs.editor && this.$refs.editor.contains(activeEl);
+                            const isEditingTextarea = this.$refs.htmlArea && activeEl === this.$refs.htmlArea;
+
+                            if (!isEditingEditor && this.$refs.editor && this.$refs.editor.innerHTML !== nextHtml) {
+                                this.$refs.editor.innerHTML = nextHtml;
+                            }
+
+                            if (!isEditingTextarea && this.htmlContent !== nextHtml) {
+                                this.htmlContent = this.showHtml ? this.formatHtml(nextHtml) : nextHtml;
+                            }
+                        });
+                    }
+                },
+
+                setLivewireValue(html) {
+                    if (!this.$wire || !this.wireModel) return;
+                    this.isSyncingFromLivewire = true;
+                    this.$wire.set(this.wireModel, html, false);
+                    queueMicrotask(() => {
+                        this.isSyncingFromLivewire = false;
+                    });
+                },
 
                 syncToLivewire() {
                     if (!this.$refs.editor) return;
-                    this.$wire.set(this.wireModel, this.$refs.editor.innerHTML, false);
+                    this.setLivewireValue(this.$refs.editor.innerHTML);
                 },
 
                 format(command) {
@@ -202,7 +244,7 @@
                         '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
                         '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
                         '  <div class="pagebreak"></div>',
-                        '  <div style="width: 67.333333%; display: flex;">private ejendele ved aflevering/afhentning af køretøjet er fjernet. {firmanavn} bærer ikke ansvaret for eventuelle efterladte effekter, og kan ikke gøres erstatningsan-svarlig herfor.</div>',
+                        '  <div style="width: 67.333333%; display: flex;">private ejendele ved aflevering/afhentning af køretøjet er fjernet. {firmanavn} bærer ikke ansvaret for eventuelle efterladte effekter, og kan ikke gøres erstatningsansvarlig herfor.</div>',
                         '</div>'
                     ].join('\n');
 
@@ -388,4 +430,3 @@
         });
     </script>
 @endonce
-</div>
