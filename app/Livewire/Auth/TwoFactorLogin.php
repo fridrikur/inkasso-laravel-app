@@ -2,13 +2,13 @@
 
 namespace App\Livewire\Auth;
 
-use Livewire\Component;
 use App\Models\User;
 use App\Services\SettingsService;
 use App\Services\TwilioService;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\TwoFactorAuthenticationProvider;
-use Illuminate\Contracts\Encryption\DecryptException;
+use Livewire\Component;
 
 class TwoFactorLogin extends Component
 {
@@ -21,7 +21,7 @@ class TwoFactorLogin extends Component
         $userId = session('2fa_user_id');
         abort_unless($userId, 403);
 
-        // 🟢 Hent fra SettingsService i stedet for SystemSetting::get(...)
+        // Hent fra SettingsService i stedet for SystemSetting::get(...)
         $this->providerType = $settings->get('two_factor_provider', 'totp');
     }
 
@@ -70,7 +70,9 @@ class TwoFactorLogin extends Component
 
     public function resendSms(SettingsService $settings): void
     {
-        if ($this->providerType !== 'twilio') return;
+        if ($this->providerType !== 'twilio') {
+            return;
+        }
 
         $userId = session('2fa_user_id');
         $user = User::findOrFail($userId);
@@ -79,7 +81,7 @@ class TwoFactorLogin extends Component
         session(['2fa_sms_code' => $smsCode]);
 
         app(TwilioService::class)->sendSms(
-            $user->mobil ?? $user->tlf, 
+            $user->mobil ?? $user->tlf,
             "Din nye login-kode er: {$smsCode}"
         );
 
@@ -91,7 +93,7 @@ class TwoFactorLogin extends Component
         Auth::login($user);
         session()->forget(['2fa_user_id', '2fa_sms_code']);
 
-        // 🟢 Sender brugeren til den rigtige startside baseret på deres rolle
+        // Sender brugeren til den rigtige startside baseret på deres rolle
         return redirect()->intended(route($user->dashboardRoute()));
     }
 
