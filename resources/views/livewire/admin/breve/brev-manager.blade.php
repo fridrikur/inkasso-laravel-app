@@ -37,7 +37,7 @@
     }"
     @keydown.escape.window="if (confirmDialog.open) closeConfirm()"
 >
-    
+    <x-toaster />
 
     {{-- SKÆRM-BEKRÆFTELSESDIALOG (ERSTATTER BROWSERENS CONFIRM) --}}
     <template x-if="confirmDialog.open">
@@ -1013,28 +1013,7 @@
 
             </div> {{-- Lukker #brev_preview --}}
 
-            {{-- 4. BREVTEKST (WYSIWYG) --}}
-            <div style="margin-top: {{ $bodyTop }}em;" class="w-full">
-                <x-wysiwyg-editor
-                    wire:key="editor-{{ $brevId }}-{{ $beskyttet ? 'prot' : 'unprot' }}-{{ $font_color }}"
-                    wireModel="tekst"
-                    :value="$tekst"
-                    :navnTopMargin="$navn_top_margin"
-                    :datoMarginTop="$dato_margin_top"
-                    :emneTopMargin="$emne_top_margin"
-                    :bodyMarginTop="0"
-                    :navnFontSize="$navn_font_size"
-                    :emneFontSize="$emne_font_size"
-                    :bodyFontSize="$body_font_size"
-                    :fontFamily="$font_family"
-                    :fontColor="$font_color"
-                    :marginLeft="$margin_left"
-                    :marginRight="$margin_right"
-                    :linjeafstand="$linjeafstand"
-                    :beskyttet="$beskyttet"
-                    height="420px"
-                />
-            </div>
+            
         @endif
     </div> {{-- Lukker 2. SKABELONINDHOLD --}}
 
