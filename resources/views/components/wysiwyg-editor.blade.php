@@ -41,6 +41,27 @@
             document.execCommand(command, false, null);
             this.syncToLivewire();
         },
+        insertHtml(html) {
+            if (this.isProtected) {
+                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                return;
+            }
+            if (!this.$refs.editor) return;
+
+            this.$refs.editor.focus();
+
+            if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+                document.execCommand('insertHTML', false, html);
+            } else {
+                this.$refs.editor.innerHTML = (this.$refs.editor.innerHTML || '') + html;
+            }
+
+            this.syncToLivewire();
+        },
+        insertFlexRow() {
+            const flexHtml = `<div style=&quot;display: flex; flex-direction: row; gap: 1px; align-items: baseline;&quot;><div style=&quot;padding-left: 6em; width: 16.66666667%;&quot;>at</div><div style=&quot;width: 67.333333%; display: flex;&quot;>tekst...</div></div>`;
+            this.insertHtml(flexHtml);
+        },
         formatHtml(html) {
             if (!html) return '';
 
@@ -159,6 +180,15 @@
             <div class="h-4 w-px bg-slate-300 mx-1"></div>
 
             <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
+
+            <button
+                type="button"
+                @click.prevent="insertFlexRow()"
+                class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}"
+                title="Indsæt flex-række (display: flex)"
+            >
+                ↔ Flex-række
+            </button>
 
             <button
                 type="button"
