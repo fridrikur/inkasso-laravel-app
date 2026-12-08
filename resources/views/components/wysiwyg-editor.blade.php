@@ -23,272 +23,10 @@
 
 <div
     {{ $attributes->merge(['class' => 'flex flex-col relative']) }}
-    x-data="{
-        showHtml: false,
-        htmlContent: '',
+    x-data="wysiwygEditor({
+        wireModel: @js($wireModel),
         isProtected: @js($isProtected),
-        syncToLivewire() {
-            if (!this.$refs.editor) return;
-            $wire.set(@js($wireModel), this.$refs.editor.innerHTML, false);
-        },
-        format(command) {
-            if (this.isProtected) {
-                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet og kan ikke formateres.');
-                return;
-            }
-            if (!this.$refs.editor) return;
-            this.$refs.editor.focus();
-            document.execCommand(command, false, null);
-            this.syncToLivewire();
-        },
-        insertHtml(html) {
-            if (this.isProtected) {
-                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
-                return;
-            }
-            if (!this.$refs.editor) return;
-
-            this.$refs.editor.focus();
-
-            if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
-                document.execCommand('insertHTML', false, html);
-            } else {
-                this.$refs.editor.innerHTML = (this.$refs.editor.innerHTML || '') + html;
-            }
-
-            this.syncToLivewire();
-        },
-        insertFlexRow() {
-    if (this.isProtected) {
-        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
-        return;
-    }
-    if (!this.$refs.editor) return;
-
-    const row = document.createElement('div');
-    row.style.cssText = 'display: flex; flex-direction: row; gap: 1px; align-items: baseline;';
-
-    const left = document.createElement('div');
-    left.style.cssText = 'padding-left: 6em; width: 16.66666667%;';
-    left.textContent = 'at';
-
-    const right = document.createElement('div');
-    right.style.cssText = 'width: 67.333333%; display: flex;';
-    right.textContent = 'tekst...';
-
-    row.appendChild(left);
-    row.appendChild(right);
-
-    this.insertHtml(row.outerHTML);
-},
-    if (!this.$refs.editor) return;
-
-    const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
-    this.insertHtml(flexHtml);
-},
-        insertTroOgLove() {
-            const troOgLoveHtml = [
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div style="width: 67.333333%; display: flex;">jeg/vi frivilligt har afleveret den købte bil til {firmanavn}, og jeg/vi giver samtidig {firmanavn} fuldmagt til at sælge bilen bedst muligt, eventuelt på auktion, således at salgsprovenuet anvendes til nedbringelse af {firmanavn} krav i henhold til købekontrakten,</div>',
-                '</div>',
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div style="width: 67.333333%; display: flex;">jeg/vi således ikke længere har råd til at have bilen og således ej anskaffer anden bil i forbindelse med nærværende,</div>',
-                '</div>',
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div style="width: 67.333333%; display: flex;">bilen på afleveringstidspunktet indeholder det samme udstyr m.v. som på købstidspunktet, og at der således ikke er fjernet udstyr fra bilen,</div>',
-                '</div>',
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div style="width: 67.333333%; display: flex;">der ikke er foretaget udlæg, pantsætning eller lignende af bilen, og</div>',
-                '</div>',
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div style="width: 67.333333%; display: flex;">{firmanavn} på mine/vore vegne kan rekvirere en ny registreringsattest, såfremt den originale er bortkommet.</div>',
-                '</div>',
-                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
-                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
-                '  <div class="pagebreak"></div>',
-                '  <div style="width: 67.333333%; display: flex;">private ejendele ved aflevering/afhentning af køretøjet er fjernet. {firmanavn} bærer ikke ansvaret for eventuelle efterladte effekter, og kan ikke gøres erstatningsan-svarlig herfor.</div>',
-                '</div>'
-            ].join('\n');
-
-            this.insertHtml(troOgLoveHtml);
-        },
-        fixA4Layout() {
-            if (this.isProtected) {
-                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
-                return;
-            }
-            if (!this.$refs.editor) return;
-
-            const container = document.createElement('div');
-            container.innerHTML = this.$refs.editor.innerHTML || '';
-
-            container.querySelectorAll('*').forEach((el) => {
-                Array.from(el.attributes).forEach((attr) => {
-                    if (attr.name.startsWith('data-mce-')) {
-                        el.removeAttribute(attr.name);
-                    }
-                });
-
-                const pos = (el.style.position || '').toLowerCase();
-                if (pos === 'absolute' || pos === 'fixed') {
-                    el.style.position = 'static';
-                    el.style.left = '';
-                    el.style.right = '';
-                    el.style.top = '';
-                    el.style.bottom = '';
-                }
-
-                if (el.style.maxWidth === '' && ['div', 'table', 'p'].includes(el.tagName.toLowerCase())) {
-                    el.style.maxWidth = '100%';
-                    el.style.boxSizing = 'border-box';
-                }
-
-                const displayVal = (el.style.display || '').toLowerCase();
-if (displayVal.includes('flex') && el.children.length >= 2) {
-    const leftCol = el.children[0];
-    const rightCol = el.children[el.children.length - 1];
-
-    el.style.display = 'flex';
-    el.style.flexDirection = 'row';
-    el.style.alignItems = 'baseline';
-    el.style.gap = '12px';
-    el.style.width = '100%';
-    el.style.maxWidth = '100%';
-
-    leftCol.style.flex = '0 0 90px';
-    leftCol.style.width = '90px';
-    leftCol.style.paddingLeft = '2em';
-    leftCol.style.boxSizing = 'border-box';
-
-    rightCol.style.flex = '1 1 auto';
-    rightCol.style.width = 'auto';
-    rightCol.style.minWidth = '0';
-    rightCol.style.display = 'block';
-    rightCol.style.boxSizing = 'border-box';
-}
-            });
-
-            container.querySelectorAll('p, div.clearfix').forEach((el) => {
-                const text = (el.textContent || '').replace(/\u00a0/g, '').trim();
-                const hasMediaOrTable = el.querySelector('table, img, br, hr');
-                if (!text && !hasMediaOrTable) {
-                    el.remove();
-                }
-            });
-
-            this.$refs.editor.innerHTML = container.innerHTML;
-            this.syncToLivewire();
-
-            if (this.showHtml) {
-                this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
-            }
-        },
-        formatHtml(html) {
-            if (!html) return '';
-
-            const cleaned = html.trim().replace(/>\s+</g, '><');
-
-            const withBreaks = cleaned
-                .replace(/(<\/?(?:div|p|br|hr|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|blockquote|pre|section|article|header|footer|span|strong|em|u|b|i|a)[^>]*>)/gi, '\n$1\n')
-                .replace(/\n{2,}/g, '\n')
-                .trim();
-
-            const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'area', 'base', 'col', 'embed', 'param', 'source', 'track', 'wbr']);
-            let indent = 0;
-
-            return withBreaks
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line.length > 0)
-                .map(line => {
-                    const isClosing = /^<\/[^>]+>$/.test(line);
-                    const tagMatch = line.match(/^<([a-z0-9-]+)[^>]*\/?>$/i);
-                    const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
-                    const isSelfClosing = /\/>$/.test(line) || (tagName && voidTags.has(tagName));
-                    const isOpening = tagName && !isClosing && !isSelfClosing;
-
-                    if (isClosing) {
-                        indent = Math.max(0, indent - 1);
-                    }
-
-                    const indentedLine = `${'  '.repeat(indent)}${line}`;
-
-                    if (isOpening) {
-                        indent++;
-                    }
-
-                    return indentedLine;
-                })
-                .join('\n');
-        },
-        toggleHtmlCode() {
-            if (this.isProtected) {
-                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
-                return;
-            }
-            if (!this.$refs.editor) return;
-
-            if (this.showHtml) {
-                this.$refs.editor.innerHTML = this.htmlContent;
-                this.syncToLivewire();
-            } else {
-                this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
-            }
-
-            this.showHtml = !this.showHtml;
-        },
-        updateFromTextarea() {
-            if (!this.$refs.editor) return;
-            this.$refs.editor.innerHTML = this.htmlContent;
-            this.syncToLivewire();
-        },
-        handleDrop(event) {
-            if (this.isProtected || this.showHtml || !this.$refs.editor) {
-                return;
-            }
-
-            const token = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
-            if (!token) {
-                return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-
-            const editor = this.$refs.editor;
-            editor.focus();
-
-            if (document.caretRangeFromPoint) {
-                const range = document.caretRangeFromPoint(event.clientX, event.clientY);
-                if (range) {
-                    const sel = window.getSelection();
-                    sel.removeAllRanges();
-                    sel.addRange(range);
-                }
-            }
-
-            const sel = window.getSelection();
-            if (sel && sel.rangeCount > 0) {
-                const range = sel.getRangeAt(0);
-                range.deleteContents();
-                const node = document.createTextNode(token);
-                range.insertNode(node);
-                range.setStartAfter(node);
-                range.collapse(true);
-                sel.removeAllRanges();
-                sel.addRange(range);
-            } else {
-                editor.innerHTML = (editor.innerHTML || '') + token;
-            }
-
-            this.syncToLivewire();
-        }
-    }"
+    })"
 >
     {{-- WYSIWYG Værktøjslinje --}}
     <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
@@ -389,3 +127,263 @@ if (displayVal.includes('flex') && el.children.length >= 2) {
         style="height: 620px; margin-top: {{ $bodyMarginTop }}cm;"
     ></textarea>
 </div>
+
+@once
+    <script>
+        document.addEventListener('alpine:init', () => {
+            Alpine.data('wysiwygEditor', ({ wireModel, isProtected }) => ({
+                showHtml: false,
+                htmlContent: '',
+                isProtected: Boolean(isProtected),
+                wireModel,
+
+                syncToLivewire() {
+                    if (!this.$refs.editor) return;
+                    this.$wire.set(this.wireModel, this.$refs.editor.innerHTML, false);
+                },
+
+                format(command) {
+                    if (this.isProtected) {
+                        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet og kan ikke formateres.');
+                        return;
+                    }
+                    if (!this.$refs.editor) return;
+                    this.$refs.editor.focus();
+                    document.execCommand(command, false, null);
+                    this.syncToLivewire();
+                },
+
+                insertHtml(html) {
+                    if (this.isProtected) {
+                        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                        return;
+                    }
+                    if (!this.$refs.editor) return;
+
+                    this.$refs.editor.focus();
+
+                    if (document.queryCommandSupported && document.queryCommandSupported('insertHTML')) {
+                        document.execCommand('insertHTML', false, html);
+                    } else {
+                        this.$refs.editor.innerHTML = (this.$refs.editor.innerHTML || '') + html;
+                    }
+
+                    this.syncToLivewire();
+                },
+
+                insertFlexRow() {
+                    const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
+                    this.insertHtml(flexHtml);
+                },
+
+                insertTroOgLove() {
+                    const troOgLoveHtml = [
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div style="width: 67.333333%; display: flex;">jeg/vi frivilligt har afleveret den købte bil til {firmanavn}, og jeg/vi giver samtidig {firmanavn} fuldmagt til at sælge bilen bedst muligt, eventuelt på auktion, således at salgsprovenuet anvendes til nedbringelse af {firmanavn} krav i henhold til købekontrakten,</div>',
+                        '</div>',
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div style="width: 67.333333%; display: flex;">jeg/vi således ikke længere har råd til at have bilen og således ej anskaffer anden bil i forbindelse med nærværende,</div>',
+                        '</div>',
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div style="width: 67.333333%; display: flex;">bilen på afleveringstidspunktet indeholder det samme udstyr m.v. som på købstidspunktet, og at der således ikke er fjernet udstyr fra bilen,</div>',
+                        '</div>',
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div style="width: 67.333333%; display: flex;">der ikke er foretaget udlæg, pantsætning eller lignende af bilen, og</div>',
+                        '</div>',
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div style="width: 67.333333%; display: flex;">{firmanavn} på mine/vore vegne kan rekvirere en ny registreringsattest, såfremt den originale er bortkommet.</div>',
+                        '</div>',
+                        '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                        '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                        '  <div class="pagebreak"></div>',
+                        '  <div style="width: 67.333333%; display: flex;">private ejendele ved aflevering/afhentning af køretøjet er fjernet. {firmanavn} bærer ikke ansvaret for eventuelle efterladte effekter, og kan ikke gøres erstatningsan-svarlig herfor.</div>',
+                        '</div>'
+                    ].join('\n');
+
+                    this.insertHtml(troOgLoveHtml);
+                },
+
+                fixA4Layout() {
+                    if (this.isProtected) {
+                        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                        return;
+                    }
+                    if (!this.$refs.editor) return;
+
+                    const container = document.createElement('div');
+                    container.innerHTML = this.$refs.editor.innerHTML || '';
+
+                    container.querySelectorAll('*').forEach((el) => {
+                        Array.from(el.attributes).forEach((attr) => {
+                            if (attr.name.startsWith('data-mce-')) {
+                                el.removeAttribute(attr.name);
+                            }
+                        });
+
+                        const pos = (el.style.position || '').toLowerCase();
+                        if (pos === 'absolute' || pos === 'fixed') {
+                            el.style.position = 'static';
+                            el.style.left = '';
+                            el.style.right = '';
+                            el.style.top = '';
+                            el.style.bottom = '';
+                        }
+
+                        if (el.style.maxWidth === '' && ['div', 'table', 'p'].includes(el.tagName.toLowerCase())) {
+                            el.style.maxWidth = '100%';
+                            el.style.boxSizing = 'border-box';
+                        }
+
+                        const displayVal = (el.style.display || '').toLowerCase();
+                        if (displayVal.includes('flex') && el.children.length >= 2) {
+                            const leftCol = el.children[0];
+                            const rightCol = el.children[el.children.length - 1];
+
+                            el.style.display = 'flex';
+                            el.style.flexDirection = 'row';
+                            el.style.alignItems = 'baseline';
+                            el.style.gap = '12px';
+                            el.style.width = '100%';
+                            el.style.maxWidth = '100%';
+
+                            leftCol.style.flex = '0 0 90px';
+                            leftCol.style.width = '90px';
+                            leftCol.style.paddingLeft = '2em';
+                            leftCol.style.boxSizing = 'border-box';
+
+                            rightCol.style.flex = '1 1 auto';
+                            rightCol.style.width = 'auto';
+                            rightCol.style.minWidth = '0';
+                            rightCol.style.display = 'block';
+                            rightCol.style.boxSizing = 'border-box';
+                        }
+                    });
+
+                    container.querySelectorAll('p, div.clearfix').forEach((el) => {
+                        const text = (el.textContent || '').replace(/\u00a0/g, '').trim();
+                        const hasMediaOrTable = el.querySelector('table, img, br, hr');
+                        if (!text && !hasMediaOrTable) {
+                            el.remove();
+                        }
+                    });
+
+                    this.$refs.editor.innerHTML = container.innerHTML;
+                    this.syncToLivewire();
+
+                    if (this.showHtml) {
+                        this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
+                    }
+                },
+
+                formatHtml(html) {
+                    if (!html) return '';
+
+                    const cleaned = html.trim().replace(/>\s+</g, '><');
+
+                    const withBreaks = cleaned
+                        .replace(/(<\/?(?:div|p|br|hr|ul|ol|li|table|thead|tbody|tr|td|th|h[1-6]|blockquote|pre|section|article|header|footer|span|strong|em|u|b|i|a)[^>]*>)/gi, '\n$1\n')
+                        .replace(/\n{2,}/g, '\n')
+                        .trim();
+
+                    const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'area', 'base', 'col', 'embed', 'param', 'source', 'track', 'wbr']);
+                    let indent = 0;
+
+                    return withBreaks
+                        .split('\n')
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0)
+                        .map(line => {
+                            const isClosing = /^<\/[^>]+>$/.test(line);
+                            const tagMatch = line.match(/^<([a-z0-9-]+)[^>]*\/?>$/i);
+                            const tagName = tagMatch ? tagMatch[1].toLowerCase() : null;
+                            const isSelfClosing = /\/>$/.test(line) || (tagName && voidTags.has(tagName));
+                            const isOpening = tagName && !isClosing && !isSelfClosing;
+
+                            if (isClosing) {
+                                indent = Math.max(0, indent - 1);
+                            }
+
+                            const indentedLine = `${'  '.repeat(indent)}${line}`;
+
+                            if (isOpening) {
+                                indent++;
+                            }
+
+                            return indentedLine;
+                        })
+                        .join('\n');
+                },
+
+                toggleHtmlCode() {
+                    if (this.isProtected) {
+                        alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                        return;
+                    }
+                    if (!this.$refs.editor) return;
+
+                    if (this.showHtml) {
+                        this.$refs.editor.innerHTML = this.htmlContent;
+                        this.syncToLivewire();
+                    } else {
+                        this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
+                    }
+
+                    this.showHtml = !this.showHtml;
+                },
+
+                updateFromTextarea() {
+                    if (!this.$refs.editor) return;
+                    this.$refs.editor.innerHTML = this.htmlContent;
+                    this.syncToLivewire();
+                },
+
+                handleDrop(event) {
+                    if (this.isProtected || this.showHtml || !this.$refs.editor) {
+                        return;
+                    }
+
+                    const token = event.dataTransfer ? event.dataTransfer.getData('text/plain') : '';
+                    if (!token) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    const editor = this.$refs.editor;
+                    editor.focus();
+
+                    if (document.caretRangeFromPoint) {
+                        const range = document.caretRangeFromPoint(event.clientX, event.clientY);
+                        if (range) {
+                            const sel = window.getSelection();
+                            sel.removeAllRanges();
+                            sel.addRange(range);
+                        }
+                    }
+
+                    const sel = window.getSelection();
+                    if (sel && sel.rangeCount > 0) {
+                        const range = sel.getRangeAt(0);
+                        range.deleteContents();
+                        const node = document.createTextNode(token);
+                        range.insertNode(node);
+                        range.setStartAfter(node);
+                        range.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                    } else {
+                        editor.innerHTML = (editor.innerHTML || '') + token;
+                    }
+
+                    this.syncToLivewire();
+                },
+            }));
+        });
+    </script>
+@endonce
