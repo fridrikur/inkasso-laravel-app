@@ -59,8 +59,39 @@
             this.syncToLivewire();
         },
         insertFlexRow() {
-            const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
+            const flexHtml = '<div style=display: flex; flex-direction: row; gap: 1px; align-items: baseline;padding-left: 6em; width: 16.66666667%;>at</div><div style=width: 67.333333%; display: flex;>tekst...</div></div>';
             this.insertHtml(flexHtml);
+        },
+        insertTroOgLove() {
+            const troOgLoveHtml = [
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div style="width: 67.333333%; display: flex;">jeg/vi frivilligt har afleveret den købte bil til {firmanavn}, og jeg/vi giver samtidig {firmanavn} fuldmagt til at sælge bilen bedst muligt, eventuelt på auktion, således at salgsprovenuet anvendes til nedbringelse af {firmanavn} krav i henhold til købekontrakten,</div>',
+                '</div>',
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div style="width: 67.333333%; display: flex;">jeg/vi således ikke længere har råd til at have bilen og således ej anskaffer anden bil i forbindelse med nærværende,</div>',
+                '</div>',
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div style="width: 67.333333%; display: flex;">bilen på afleveringstidspunktet indeholder det samme udstyr m.v. som på købstidspunktet, og at der således ikke er fjernet udstyr fra bilen,</div>',
+                '</div>',
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div style="width: 67.333333%; display: flex;">der ikke er foretaget udlæg, pantsætning eller lignende af bilen, og</div>',
+                '</div>',
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div style="width: 67.333333%; display: flex;">{firmanavn} på mine/vore vegne kan rekvirere en ny registreringsattest, såfremt den originale er bortkommet.</div>',
+                '</div>',
+                '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;">',
+                '  <div style="padding-left: 6em; width: 16.66666667%;">at</div>',
+                '  <div class="pagebreak"></div>',
+                '  <div style="width: 67.333333%; display: flex;">private ejendele ved aflevering/afhentning af køretøjet er fjernet. {firmanavn} bærer ikke ansvaret for eventuelle efterladte effekter, og kan ikke gøres erstatningsan-svarlig herfor.</div>',
+                '</div>'
+            ].join('\n');
+
+            this.insertHtml(troOgLoveHtml);
         },
         fixA4Layout() {
             if (this.isProtected) {
@@ -94,28 +125,28 @@
                 }
 
                 const displayVal = (el.style.display || '').toLowerCase();
-                if (displayVal.includes('flex') && el.children.length >= 2) {
-                    const leftCol = el.children[0];
-                    const rightCol = el.children[el.children.length - 1];
+if (displayVal.includes('flex') && el.children.length >= 2) {
+    const leftCol = el.children[0];
+    const rightCol = el.children[el.children.length - 1];
 
-                    el.style.display = 'flex';
-                    el.style.flexDirection = 'row';
-                    el.style.alignItems = 'baseline';
-                    el.style.gap = '12px';
-                    el.style.width = '100%';
-                    el.style.maxWidth = '100%';
+    el.style.display = 'flex';
+    el.style.flexDirection = 'row';
+    el.style.alignItems = 'baseline';
+    el.style.gap = '12px';
+    el.style.width = '100%';
+    el.style.maxWidth = '100%';
 
-                    leftCol.style.flex = '0 0 90px';
-                    leftCol.style.width = '90px';
-                    leftCol.style.paddingLeft = '2em';
-                    leftCol.style.boxSizing = 'border-box';
+    leftCol.style.flex = '0 0 90px';
+    leftCol.style.width = '90px';
+    leftCol.style.paddingLeft = '2em';
+    leftCol.style.boxSizing = 'border-box';
 
-                    rightCol.style.flex = '1 1 auto';
-                    rightCol.style.width = 'auto';
-                    rightCol.style.minWidth = '0';
-                    rightCol.style.display = 'block';
-                    rightCol.style.boxSizing = 'border-box';
-                }
+    rightCol.style.flex = '1 1 auto';
+    rightCol.style.width = 'auto';
+    rightCol.style.minWidth = '0';
+    rightCol.style.display = 'block';
+    rightCol.style.boxSizing = 'border-box';
+}
             });
 
             container.querySelectorAll('p, div.clearfix').forEach((el) => {
@@ -259,6 +290,15 @@
                 title="Indsæt flex-række (display: flex)"
             >
                 ↔ Flex-række
+            </button>
+
+            <button
+                type="button"
+                @click.prevent="insertTroOgLove()"
+                class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}"
+                title="Indsæt Tro og love-blok med præcis opstilling"
+            >
+                📜 Tro og love
             </button>
 
             <button
