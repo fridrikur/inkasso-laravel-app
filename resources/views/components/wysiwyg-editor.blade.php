@@ -59,7 +59,7 @@
             this.syncToLivewire();
         },
         insertFlexRow() {
-            const flexHtml = '<div style=display: flex; flex-direction: row; gap: 1px; align-items: baseline;padding-left: 6em; width: 16.66666667%;>at</div><div style=width: 67.333333%; display: flex;>tekst...</div></div>';
+            const flexHtml = '<div style="display: flex; flex-direction: row; gap: 1px; align-items: baseline;"><div style="padding-left: 6em; width: 16.66666667%;">at</div><div style="width: 67.333333%; display: flex;">tekst...</div></div>';
             this.insertHtml(flexHtml);
         },
         insertTroOgLove() {
