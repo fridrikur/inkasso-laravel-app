@@ -115,14 +115,29 @@
                 </div>
             </div>
 
-            {{-- FANE-SEKTION (Ægte browser-/mappefaner der smelter sammen med indholdsboksen) --}}
+            {{-- SYSTEMSIKKERHED (ALTID ÅBEN ØVERST) --}}
+            <div class="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm font-bold">🛡️</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Systemsikkerhed & IP-adgang</h2>
+                            <p class="text-xs text-slate-500">Blokerede login-forsøg, whitelist og blacklist</p>
+                        </div>
+                    </div>
+                </div>
+
+                <livewire:admin.ip-login-alerts />
+                <livewire:admin.ip-access-manager />
+            </div>
+
+            {{-- FANE-SEKTION FOR ØVRIGE OMRÅDER --}}
             @php
                 $urgentCount = $this->urgentRequests->count();
                 $warningCount = count($systemWarnings ?? []);
                 $tabs = [
                     'overview'        => ['label' => 'Overblik',           'icon' => '📊', 'badge' => 0],
                     'takeovers'       => ['label' => 'Live & Overtagelse', 'icon' => '🔄', 'badge' => $urgentCount],
-                    'security'        => ['label' => 'Systemsikkerhed',    'icon' => '🛡️', 'badge' => 0],
                     'unhandled'       => ['label' => 'Ubehandlede',        'icon' => '📥', 'badge' => 0],
                     'incoming'        => ['label' => 'Indkomne',           'icon' => '📨', 'badge' => 0],
                     'live_editing'    => ['label' => 'Under behandling',   'icon' => '✍️', 'badge' => 0],
@@ -134,7 +149,6 @@
             @endphp
 
             <div>
-                {{-- Selve fane-rækken (klik sætter activeTab direkte via $wire.set så alle faner virker) --}}
                 <div role="tablist" aria-label="Dashboard faner" class="flex flex-wrap items-end gap-1 px-2 border-b border-slate-200">
                     @foreach ($tabs as $key => $tab)
                         @php $isActive = ($activeTab === $key); @endphp
@@ -148,7 +162,6 @@
                                     ? '-mb-px border-slate-200 border-b-white bg-white text-indigo-600 shadow-[0_-2px_8px_rgba(15,23,42,0.03)] z-10'
                                     : 'border-transparent bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 mb-0.5' }}"
                         >
-                            {{-- Top-markør på aktiv fane --}}
                             @if ($isActive)
                                 <span class="absolute inset-x-3 top-0 h-0.5 rounded-full bg-indigo-600"></span>
                             @endif
@@ -166,7 +179,6 @@
                     @endforeach
                 </div>
 
-                {{-- FANE-INDHOLD CONTAINER (smelter sammen med aktiv fane) --}}
                 <div class="rounded-b-3xl rounded-tr-3xl border border-t-0 border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
 
                     {{-- 1. OVERBLIK --}}
@@ -309,7 +321,7 @@
                         </div>
                     @endif
 
-                    {{-- 2. LIVE & OVERTAGELSE (Med ægte underfaner) --}}
+                    {{-- 2. LIVE & OVERTAGELSE --}}
                     @if ($activeTab === 'takeovers')
                         <div x-data="{ subTab: 'urgent' }" class="space-y-5">
                             <div class="flex flex-wrap items-end gap-1 border-b border-slate-200">
@@ -345,7 +357,6 @@
                                 </button>
                             </div>
 
-                            {{-- Underfane: Overtagelses-anmodninger --}}
                             <div x-show="subTab === 'urgent'" wire:poll.10s class="space-y-4">
                                 @if($this->urgentRequests->isEmpty())
                                     <p class="text-xs text-slate-400 py-8 text-center">Ingen udestående overtagelses-anmodninger lige nu.</p>
@@ -380,7 +391,6 @@
                                 @endif
                             </div>
 
-                            {{-- Underfane: Åbne sager --}}
                             <div x-show="subTab === 'open'" x-cloak wire:poll.5s>
                                 @if($this->activeEditingLocks->isEmpty())
                                     <p class="text-xs text-slate-400 py-8 text-center">Ingen sager er åbnet i øjeblikket.</p>
@@ -411,7 +421,6 @@
                                 @endif
                             </div>
 
-                            {{-- Underfane: Kaffepause --}}
                             <div x-show="subTab === 'coffee'" x-cloak>
                                 @if($this->activeCoffeeLocks->isEmpty())
                                     <p class="text-xs text-slate-400 py-8 text-center">Ingen medarbejdere holder kaffepause i øjeblikket.</p>
@@ -444,35 +453,27 @@
                         </div>
                     @endif
 
-                    {{-- 3. SYSTEMSIKKERHED --}}
-                    @if ($activeTab === 'security')
-                        <div class="space-y-6">
-                            <livewire:admin.ip-login-alerts />
-                            <livewire:admin.ip-access-manager />
-                        </div>
-                    @endif
-
-                    {{-- 4. UBEHANDLEDE --}}
+                    {{-- 3. UBEHANDLEDE --}}
                     @if ($activeTab === 'unhandled')
                         <livewire:sager.sager-data-table mode="unhandled" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'unhandled-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 5. INDKOMNE --}}
+                    {{-- 4. INDKOMNE --}}
                     @if ($activeTab === 'incoming')
                         <livewire:sager.sager-data-table mode="incoming" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'incoming-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 6. UNDER BEHANDLING --}}
+                    {{-- 5. UNDER BEHANDLING --}}
                     @if ($activeTab === 'live_editing')
                         <livewire:sager.sager-data-table mode="live_editing" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'live_editing-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 7. ULÆSTE BESKEDER --}}
+                    {{-- 6. ULÆSTE BESKEDER --}}
                     @if ($activeTab === 'unread_messages')
                         <livewire:sager.sager-data-table mode="unread_messages" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'unread_messages-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 8. ALLE SAGER --}}
+                    {{-- 7. ALLE SAGER --}}
                     @if ($activeTab === 'sager')
                         <div>
                             <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -490,7 +491,7 @@
                         </div>
                     @endif
 
-                    {{-- 9. BRUGERE & ROLLER --}}
+                    {{-- 8. BRUGERE & ROLLER --}}
                     @if ($activeTab === 'users')
                         <div class="space-y-6">
                             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -529,7 +530,7 @@
                         </div>
                     @endif
 
-                    {{-- 10. SYSTEMSTATUS --}}
+                    {{-- 9. SYSTEMSTATUS --}}
                     @if ($activeTab === 'warnings')
                         <div class="rounded-2xl border border-slate-200 p-5">
                             <h2 class="text-lg font-semibold text-slate-900">Systemstatus</h2>
