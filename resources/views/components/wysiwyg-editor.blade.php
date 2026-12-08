@@ -90,7 +90,7 @@
                 </span>
             @endif
         </div>
-    
+    </div></div>
 
     {{-- 1. Visuel WYSIWYG Editor --}}
     <div
