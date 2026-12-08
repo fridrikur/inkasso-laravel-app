@@ -27,10 +27,21 @@
                     @if ($twoFactorSecret && ! blank($user->two_factor_secret))
                         @php
                             $qrSvg = null;
-                            try {
-                                $qrSvg = $user->twoFactorQrCodeSvg();
-                            } catch (\Illuminate\Contracts\Encryption\DecryptException|\Throwable $e) {
-                                $qrSvg = null;
+
+                            if (! empty($twoFactorSecret)) {
+                                try {
+                                    $company = urlencode(config('app.name', 'App'));
+                                    $account = urlencode($user->email ?? $user->name ?? 'bruger');
+                                    $otpauthUrl = "otpauth://totp/{$company}:{$account}?secret={$twoFactorSecret}&issuer={$company}";
+
+                                    $renderer = new \BaconQrCode\Renderer\ImageRenderer(
+                                        new \BaconQrCode\Renderer\RendererStyle\RendererStyle(192),
+                                        new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+                                    );
+                                    $qrSvg = (new \BaconQrCode\Writer($renderer))->writeString($otpauthUrl);
+                                } catch (\Throwable $e) {
+                                    $qrSvg = null;
+                                }
                             }
                         @endphp
 
