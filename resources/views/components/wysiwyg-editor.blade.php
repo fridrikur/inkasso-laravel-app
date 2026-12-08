@@ -104,24 +104,31 @@
     }"
 >
     {{-- WYSIWYG Værktøjslinje --}}
-    <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
-        <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl">
-            <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
-            <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
-            <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
-            <div class="h-4 w-px bg-slate-300 mx-1"></div>
-            <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
+    <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl flex-wrap">
+        <button type="button" @click.prevent="format('bold')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Fed"><b>B</b></button>
+        <button type="button" @click.prevent="format('italic')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs italic border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Kursiv"><i>I</i></button>
+        <button type="button" @click.prevent="format('underline')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs underline border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Understreget"><u>U</u></button>
 
-            <button
-                type="button"
-                @click.prevent="toggleHtmlCode()"
-                class="px-3 py-1 rounded-lg text-xs font-bold border shadow-2xs cursor-pointer transition flex items-center gap-1.5"
-                :class="showHtml ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white hover:bg-slate-200 text-slate-800 border-slate-300'"
-                title="Vis eller skjul rå HTML-kode"
-            >
-                💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
-            </button>
-        </div>
+        <div class="h-4 w-px bg-slate-300 mx-1"></div>
+
+        <button type="button" @click.prevent="format('justifyLeft')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Venstrejuster">⬅</button>
+        <button type="button" @click.prevent="format('justifyCenter')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Centrer tekst">↔</button>
+        <button type="button" @click.prevent="format('justifyRight')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Højrejuster">➡</button>
+
+        <div class="h-4 w-px bg-slate-300 mx-1"></div>
+
+        <button type="button" @click.prevent="format('insertUnorderedList')" class="px-2.5 py-1 bg-white hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold border border-slate-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}" title="Punktopstilling">List</button>
+
+        <button
+            type="button"
+            @click.prevent="toggleHtmlCode()"
+            class="px-3 py-1 rounded-lg text-xs font-bold border shadow-2xs cursor-pointer transition flex items-center gap-1.5"
+            :class="showHtml ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-white hover:bg-slate-200 text-slate-800 border-slate-300'"
+            title="Vis eller skjul rå HTML-kode"
+        >
+            💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
+        </button>
+    </div>
 
         <div>
             @if($isProtected)
@@ -158,12 +165,12 @@
         "
     >{!! $value !!}</div>
 
-    {{-- 2. Rå HTML-kodevisning --}}
+    {{-- 2. Rå HTML-kodevisning (større og i fuld bredde) --}}
     <textarea
         x-show="showHtml"
         x-model="htmlContent"
         @input="updateFromTextarea()"
-        class="font-mono text-xs sm:text-sm outline-none border border-slate-200 rounded-b-xl p-4 overflow-y-auto bg-slate-900 text-emerald-400 transition-all resize-none shadow-inner"
-        style="height: {{ $height }}; font-family: {{ $fontFamily }}; font-size: {{ $bodyFontSize ?: 9.5 }}pt; margin-top: {{ $bodyMarginTop }}cm; margin-left: {{ (int) ($marginLeft ?? 0) }}px; margin-right: {{ (int) ($marginRight ?? 0) }}px; line-height: 1.5;"
+        class="w-full min-h-[620px] font-mono text-xs sm:text-sm outline-none border border-slate-200 rounded-b-xl p-5 overflow-y-auto bg-slate-900 text-emerald-400 transition-all resize-y shadow-inner leading-relaxed"
+        style="height: 620px; margin-top: {{ $bodyMarginTop }}cm;"
     ></textarea>
 </div>
