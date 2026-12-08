@@ -34,32 +34,32 @@
             </label>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-    <div class="flex items-center gap-2">
-        <label for="filterAdminId" class="text-xs font-bold text-slate-700 shrink-0">
-            Filtrér på Admin:
-        </label>
-        <select
-            id="filterAdminId"
-            wire:model.live="filterAdminId"
-            class="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs focus:border-indigo-500 outline-none"
-        >
-            <option value="">Alle brugere / regler</option>
-            @foreach(($adminUsers ?? collect()) as $admin)
-                <option value="{{ $admin->id }}">{{ $admin->name }}</option>
-            @endforeach
-        </select>
-    </div>
+            <div class="flex items-center gap-2">
+                <label for="filterAdminId" class="text-xs font-bold text-slate-700 shrink-0">
+                    Filtrér på Admin:
+                </label>
+                <select
+                    id="filterAdminId"
+                    wire:model.live="filterAdminId"
+                    class="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs focus:border-indigo-500 outline-none"
+                >
+                    <option value="">Alle brugere / regler</option>
+                    @foreach(($adminUsers ?? collect()) as $admin)
+                        <option value="{{ $admin->id }}">{{ $admin->name }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-    @if(! is_null($filterAdminId))
-        <button
-            type="button"
-            wire:click="resetAdminFilter"
-            class="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer self-start sm:self-auto"
-        >
-            Nulstil filter
-        </button>
-    @endif
-</div>
+            @if(! is_null($filterAdminId))
+                <button
+                    type="button"
+                    wire:click="resetAdminFilter"
+                    class="text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer self-start sm:self-auto"
+                >
+                    Nulstil filter
+                </button>
+            @endif
+        </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <div>
@@ -158,6 +158,7 @@
                     <tr>
                         <th class="py-2.5 px-3.5">IP / CIDR</th>
                         <th class="py-2.5 px-3.5">Bruger</th>
+                        <th class="py-2.5 px-3.5">Rolle</th>
                         <th class="py-2.5 px-3.5">Beskrivelse</th>
                         <th class="py-2.5 px-3.5">Status</th>
                         <th class="py-2.5 px-3.5 text-right">Handlinger</th>
@@ -165,10 +166,22 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse (($rules ?? collect()) as $rule)
+                        @php
+                            $roleNames = $rule->user?->roles?->pluck('name')->filter()->implode(', ');
+                        @endphp
                         <tr wire:key="rule-{{ $rule->id }}" class="hover:bg-slate-50/60">
                             <td class="py-2.5 px-3.5 font-mono font-semibold text-slate-900">{{ $rule->ip_or_cidr }}</td>
                             <td class="py-2.5 px-3.5 text-slate-700 font-medium">
                                 {{ $rule->user?->name ?? '—' }}
+                            </td>
+                            <td class="py-2.5 px-3.5 text-slate-600">
+                                @if ($roleNames)
+                                    <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        {{ $roleNames }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
                             <td class="py-2.5 px-3.5 text-slate-600">{{ $rule->label ?: '—' }}</td>
                             <td class="py-2.5 px-3.5">
@@ -195,7 +208,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-4 text-center text-slate-400">
+                            <td colspan="6" class="py-4 text-center text-slate-400">
                                 Ingen IP-regler tilføjet endnu.
                             </td>
                         </tr>

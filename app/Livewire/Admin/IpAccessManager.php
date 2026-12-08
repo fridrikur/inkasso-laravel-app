@@ -224,10 +224,17 @@ class IpAccessManager extends Component
         $query->where('name', 'Admin');
     })->orderBy('name')->get();
 
+    $rulesQuery = IpAccessRule::with(['user.roles'])
+    ->where(function ($query) {
+        $query->where('type', 'whitelist')
+            ->orWhereNull('type');
+    });
+
     return view('livewire.admin.ip-access-manager', [
         'rules'          => $rules,
         'blacklistRules' => $blacklistRules,
         'adminUsers'     => $adminUsers,
+        'rulesQuery'     => $rulesQuery,
     ]);
 }
 
