@@ -27,7 +27,8 @@
         wireModel: @js($wireModel),
         initialValue: @js($value ?? ''),
         isProtected: @js($isProtected),
-    })">
+    })"
+>
     {{-- WYSIWYG Værktøjslinje --}}
     <div class="flex items-center justify-between bg-slate-100 border border-slate-200 border-b-0 rounded-t-xl px-3 py-2 flex-wrap gap-2 print:hidden">
         <div class="flex items-center gap-1 p-2 bg-slate-100 rounded-t-xl flex-wrap">
@@ -82,6 +83,7 @@
                 💻 <span x-text="showHtml ? 'Vis brev' : 'Vis kode'"></span>
             </button>
         </div>
+
         <div>
             @if($isProtected)
                 <span class="text-xs text-rose-600 font-bold px-2.5 py-1 bg-rose-50 rounded-lg border border-rose-200 flex items-center gap-1 shadow-xs animate-pulse">
@@ -92,7 +94,32 @@
     </div>
 
     {{-- 1. Visuel WYSIWYG Editor --}}
-
+    <div
+        wire:ignore
+        x-show="!showHtml"
+        x-ref="editor"
+        contenteditable="{{ $isProtected ? 'false' : 'true' }}"
+        @if(!$isProtected)
+            @input="syncToLivewire()"
+            @blur="syncToLivewire()"
+            @dragover.prevent
+            @drop="handleDrop($event)"
+        @endif
+        @if($isProtected)
+            @click="alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet mod ændringer.');"
+        @endif
+        class="outline-none border border-slate-200 rounded-b-xl p-4 overflow-y-auto transition-all {{ $isProtected ? 'bg-slate-100 text-slate-500 cursor-not-allowed select-none opacity-90' : 'bg-slate-50/50' }}"
+        style="
+            height: {{ $height }};
+            font-family: {{ $fontFamily }};
+            color: {{ $isProtected ? '#64748b' : $fontColor }};
+            font-size: {{ $bodyFontSize ?: 9.5 }}pt;
+            line-height: {{ $linjeafstand }};
+            margin-top: {{ $bodyMarginTop }}cm;
+            padding-left: {{ (int) ($marginLeft ?? 0) }}px;
+            padding-right: {{ (int) ($marginRight ?? 0) }}px;
+        "
+    ></div>
 
     {{-- 2. Rå HTML-kodevisning --}}
     <textarea
