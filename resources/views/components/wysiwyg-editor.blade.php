@@ -62,6 +62,77 @@
             const flexHtml = `<div style=&quot;display: flex; flex-direction: row; gap: 1px; align-items: baseline;&quot;><div style=&quot;padding-left: 6em; width: 16.66666667%;&quot;>at</div><div style=&quot;width: 67.333333%; display: flex;&quot;>tekst...</div></div>`;
             this.insertHtml(flexHtml);
         },
+        fixA4Layout() {
+            if (this.isProtected) {
+                alert('🚫 Adgang forbudt: Denne brevskabelon er beskyttet.');
+                return;
+            }
+            if (!this.$refs.editor) return;
+
+            const container = document.createElement('div');
+            container.innerHTML = this.$refs.editor.innerHTML || '';
+
+            container.querySelectorAll('*').forEach((el) => {
+                Array.from(el.attributes).forEach((attr) => {
+                    if (attr.name.startsWith('data-mce-')) {
+                        el.removeAttribute(attr.name);
+                    }
+                });
+
+                const pos = (el.style.position || '').toLowerCase();
+                if (pos === 'absolute' || pos === 'fixed') {
+                    el.style.position = 'static';
+                    el.style.left = '';
+                    el.style.right = '';
+                    el.style.top = '';
+                    el.style.bottom = '';
+                }
+
+                if (el.style.maxWidth === '' && ['div', 'table', 'p'].includes(el.tagName.toLowerCase())) {
+                    el.style.maxWidth = '100%';
+                    el.style.boxSizing = 'border-box';
+                }
+
+                const displayVal = (el.style.display || '').toLowerCase();
+                if (displayVal.includes('flex') && el.children.length === 2) {
+                    const leftCol = el.children[0];
+                    const rightCol = el.children[1];
+
+                    el.style.display = 'flex';
+                    el.style.flexDirection = 'row';
+                    el.style.alignItems = 'baseline';
+                    el.style.gap = '12px';
+                    el.style.width = '100%';
+                    el.style.maxWidth = '100%';
+
+                    leftCol.style.flex = '0 0 90px';
+                    leftCol.style.width = '90px';
+                    leftCol.style.paddingLeft = '2em';
+                    leftCol.style.boxSizing = 'border-box';
+
+                    rightCol.style.flex = '1 1 auto';
+                    rightCol.style.width = 'auto';
+                    rightCol.style.minWidth = '0';
+                    rightCol.style.display = 'block';
+                    rightCol.style.boxSizing = 'border-box';
+                }
+            });
+
+            container.querySelectorAll('p, div.clearfix').forEach((el) => {
+                const text = (el.textContent || '').replace(/\u00a0/g, '').trim();
+                const hasMediaOrTable = el.querySelector('table, img, br, hr');
+                if (!text && !hasMediaOrTable) {
+                    el.remove();
+                }
+            });
+
+            this.$refs.editor.innerHTML = container.innerHTML;
+            this.syncToLivewire();
+
+            if (this.showHtml) {
+                this.htmlContent = this.formatHtml(this.$refs.editor.innerHTML);
+            }
+        },
         formatHtml(html) {
             if (!html) return '';
 
@@ -188,6 +259,15 @@
                 title="Indsæt flex-række (display: flex)"
             >
                 ↔ Flex-række
+            </button>
+
+            <button
+                type="button"
+                @click.prevent="fixA4Layout()"
+                class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-xs font-bold border border-amber-300 shadow-2xs {{ $isProtected ? 'cursor-not-allowed opacity-60' : 'cursor-pointer' }}"
+                title="Ryd position: absolute, for brede bokse og gamle editor-fejl til A4"
+            >
+                🛠️ Fix A4
             </button>
 
             <button
