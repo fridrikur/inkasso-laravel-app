@@ -125,28 +125,28 @@
                 }
 
                 const displayVal = (el.style.display || '').toLowerCase();
-                if (displayVal.includes('flex') && el.children.length === 2) {
-                    const leftCol = el.children[0];
-                    const rightCol = el.children[1];
+if (displayVal.includes('flex') && el.children.length >= 2) {
+    const leftCol = el.children[0];
+    const rightCol = el.children[el.children.length - 1];
 
-                    el.style.display = 'flex';
-                    el.style.flexDirection = 'row';
-                    el.style.alignItems = 'baseline';
-                    el.style.gap = '12px';
-                    el.style.width = '100%';
-                    el.style.maxWidth = '100%';
+    el.style.display = 'flex';
+    el.style.flexDirection = 'row';
+    el.style.alignItems = 'baseline';
+    el.style.gap = '12px';
+    el.style.width = '100%';
+    el.style.maxWidth = '100%';
 
-                    leftCol.style.flex = '0 0 90px';
-                    leftCol.style.width = '90px';
-                    leftCol.style.paddingLeft = '2em';
-                    leftCol.style.boxSizing = 'border-box';
+    leftCol.style.flex = '0 0 90px';
+    leftCol.style.width = '90px';
+    leftCol.style.paddingLeft = '2em';
+    leftCol.style.boxSizing = 'border-box';
 
-                    rightCol.style.flex = '1 1 auto';
-                    rightCol.style.width = 'auto';
-                    rightCol.style.minWidth = '0';
-                    rightCol.style.display = 'block';
-                    rightCol.style.boxSizing = 'border-box';
-                }
+    rightCol.style.flex = '1 1 auto';
+    rightCol.style.width = 'auto';
+    rightCol.style.minWidth = '0';
+    rightCol.style.display = 'block';
+    rightCol.style.boxSizing = 'border-box';
+}
             });
 
             container.querySelectorAll('p, div.clearfix').forEach((el) => {
