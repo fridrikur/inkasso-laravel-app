@@ -115,29 +115,17 @@
                 </div>
             </div>
 
-            {{-- SYSTEMSIKKERHED (ALTID ÅBEN ØVERST) --}}
-            <div class="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm font-bold">🛡️</span>
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900">Systemsikkerhed & IP-adgang</h2>
-                            <p class="text-xs text-slate-500">Blokerede login-forsøg, whitelist og blacklist</p>
-                        </div>
-                    </div>
-                </div>
+            {{-- KUN IP-ADVARSLEN FAST ÅBEN ØVERST --}}
+            <livewire:admin.ip-login-alerts />
 
-                <livewire:admin.ip-login-alerts />
-                <livewire:admin.ip-access-manager />
-            </div>
-
-            {{-- FANE-SEKTION FOR ØVRIGE OMRÅDER --}}
+            {{-- FANE-SEKTION --}}
             @php
                 $urgentCount = $this->urgentRequests->count();
                 $warningCount = count($systemWarnings ?? []);
                 $tabs = [
                     'overview'        => ['label' => 'Overblik',           'icon' => '📊', 'badge' => 0],
                     'takeovers'       => ['label' => 'Live & Overtagelse', 'icon' => '🔄', 'badge' => $urgentCount],
+                    'security'        => ['label' => 'Systemsikkerhed',    'icon' => '🛡️', 'badge' => 0],
                     'unhandled'       => ['label' => 'Ubehandlede',        'icon' => '📥', 'badge' => 0],
                     'incoming'        => ['label' => 'Indkomne',           'icon' => '📨', 'badge' => 0],
                     'live_editing'    => ['label' => 'Under behandling',   'icon' => '✍️', 'badge' => 0],
@@ -453,27 +441,34 @@
                         </div>
                     @endif
 
-                    {{-- 3. UBEHANDLEDE --}}
+                    {{-- 3. SYSTEMSIKKERHED --}}
+                    @if ($activeTab === 'security')
+                        <div class="space-y-6">
+                            <livewire:admin.ip-access-manager />
+                        </div>
+                    @endif
+
+                    {{-- 4. UBEHANDLEDE --}}
                     @if ($activeTab === 'unhandled')
                         <livewire:sager.sager-data-table mode="unhandled" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'unhandled-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 4. INDKOMNE --}}
+                    {{-- 5. INDKOMNE --}}
                     @if ($activeTab === 'incoming')
                         <livewire:sager.sager-data-table mode="incoming" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'incoming-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 5. UNDER BEHANDLING --}}
+                    {{-- 6. UNDER BEHANDLING --}}
                     @if ($activeTab === 'live_editing')
                         <livewire:sager.sager-data-table mode="live_editing" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'live_editing-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 6. ULÆSTE BESKEDER --}}
+                    {{-- 7. ULÆSTE BESKEDER --}}
                     @if ($activeTab === 'unread_messages')
                         <livewire:sager.sager-data-table mode="unread_messages" ui-mode="table" :selected-kreditor="$selectedKreditor" :key="'unread_messages-'.$selectedKreditor" />
                     @endif
 
-                    {{-- 7. ALLE SAGER --}}
+                    {{-- 8. ALLE SAGER --}}
                     @if ($activeTab === 'sager')
                         <div>
                             <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -491,7 +486,7 @@
                         </div>
                     @endif
 
-                    {{-- 8. BRUGERE & ROLLER --}}
+                    {{-- 9. BRUGERE & ROLLER --}}
                     @if ($activeTab === 'users')
                         <div class="space-y-6">
                             <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -530,7 +525,7 @@
                         </div>
                     @endif
 
-                    {{-- 9. SYSTEMSTATUS --}}
+                    {{-- 10. SYSTEMSTATUS --}}
                     @if ($activeTab === 'warnings')
                         <div class="rounded-2xl border border-slate-200 p-5">
                             <h2 class="text-lg font-semibold text-slate-900">Systemstatus</h2>
