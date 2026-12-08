@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use Twilio\Rest\Client;
-use App\Models\Setting;
+use App\Services\SettingsServicesService;
 
 class TwilioService
 {
@@ -12,9 +12,9 @@ class TwilioService
 
     public function __construct()
     {
-        $sid       = Setting::get('twilio_sid', config('services.twilio.sid'));
-        $token     = Setting::get('twilio_token', config('services.twilio.token'));
-        $this->verifySid = Setting::get('twilio_verify_sid', config('services.twilio.verify_sid'));
+        $sid       = SettingsService::get('twilio_sid', config('services.twilio.sid'));
+        $token     = SettingsService::get('twilio_token', config('services.twilio.token'));
+        $this->verifySid = SettingsService::get('twilio_verify_sid', config('services.twilio.verify_sid'));
 
         if ($sid && $token) {
             $this->client = new Client($sid, $token);
