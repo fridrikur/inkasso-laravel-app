@@ -21,17 +21,6 @@
         </div>
     </div>
 
-    <form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
-        @csrf
-        <input type="hidden" name="disk" value="local">
-        <button
-            type="submit"
-            class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
-        >
-            Importér dokumenter fra det gamle DKG system
-        </button>
-    </form>
-
     {{-- REAKTIV SØGEBAR & FILTRE (LIVEWIRE) --}}
     <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div class="flex items-center gap-3 w-full sm:w-1/2 pl-2">
@@ -67,6 +56,33 @@
             @foreach($sager as $sag)
                 <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" 
                      x-data="{ open: true }">
+
+                     {{-- STATUSBESKED FRA IMPORT --}}
+                        @if (session('success'))
+                            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">
+                                {{ session('success') }}
+                            </div>
+                        @endif
+
+                        @if (session('error'))
+                            <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold">
+                                {{ session('error') }}
+                            </div>
+                        @endif
+
+                        @role('Admin')
+                            <form action="{{ route('dokumenter.import-legacy') }}" method="POST" class="inline">
+                                @csrf
+                                <input type="hidden" name="disk" value="local">
+                                <button
+                                    type="submit"
+                                    class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
+                                >
+                                    Importér dokumenter fra det gamle DKG system
+                                </button>
+                            </form>
+                        @endrole
+
                     
                     {{-- MAPPE-HEADER (SAG) --}}
                     <div @click="open = !open" class="p-4 sm:p-5 bg-slate-50/70 hover:bg-slate-100/70 transition flex items-center justify-between cursor-pointer select-none">
