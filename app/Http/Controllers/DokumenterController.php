@@ -62,41 +62,45 @@ class DokumenterController extends Controller
             return view('sager.dokumenter.index', compact('sag', 'dokumenter'));
         }
 
-        public function download(Sager $sag, Dokument $dokument)
-        {
-            $user = auth()->user();
-            
-            if (!$user->hasAnyRole(['Admin', 'Medarbejder', 'Kreditor'])) {
-                abort(403);
-            }
+    public function download(Sager $sag, Dokument $dokument)
+    {
+        $user = auth()->user();
 
-            if ($dokument->sag_id !== $sag->id) {
-                abort(404);
-            }
-
-            // Rens fil-stien, så vi fjerner evt. foranstillet '/storage/' eller 'storage/'
-            $cleanPath = ltrim(str_replace('/storage', '', $dokument->file_path), '/');
-
-            // 1. Tjek i standard Laravel storage (storage/app/public/...)
-            $fullPath = storage_path('app/public/' . $cleanPath);
-            if (file_exists($fullPath)) {
-                return response()->download($fullPath, $dokument->file_name);
-            }
-
-            // 2. Tjek direkte på filnavnet i public/storage mappen
-            $publicPath = public_path('storage/' . $cleanPath);
-            if (file_exists($publicPath)) {
-                return response()->download($publicPath, $dokument->file_name);
-            }
-
-            // 3. Fallback: Hvis filen ligger et helt andet sted eller bruger det rå filnavn
-            $altPath = storage_path('app/public/' . $dokument->file_name);
-            if (file_exists($altPath)) {
-                return response()->download($altPath, $dokument->file_name);
-            }
-
-            abort(404, 'Fysisk fil blev ikke fundet på serveren (Søgt på: ' . $fullPath . ')');
+        if (! $user->hasAnyRole(['Admin', 'Medarbejder', 'Kreditor'])) {
+            abort(403);
         }
+
+        if ((int) $dokument->sag_id !== (int) $sag->id) {
+            abort(404);
+        }
+
+        $cleanPath = ltrim(str_replace(['/storage/', 'storage/'], '', (string) $dokument->file_path), '/');
+        $downloadName = $dokument->file_name ?: basename($cleanPath);
+
+        // 1. Tjek 'public'-disken (brugt af DokumenterController::store)
+        if ($cleanPath !== '' && Storage::disk('public')->exists($cleanPath)) {
+            return Storage::disk('public')->download($cleanPath, $downloadName);
+        }
+
+        // 2. Tjek 'local'-disken (brugt af Livewire Dokumenter-komponenten)
+        if ($cleanPath !== '' && Storage::disk('local')->exists($cleanPath)) {
+            return Storage::disk('local')->download($cleanPath, $downloadName);
+        }
+
+        // 3. Fallback på rå filnavn i begge disks
+        $rawFile = ltrim((string) $dokument->file_name, '/');
+        if ($rawFile !== '' && Storage::disk('public')->exists($rawFile)) {
+            return Storage::disk('public')->download($rawFile, $downloadName);
+        }
+        if ($rawFile !== '' && Storage::disk('local')->exists($rawFile)) {
+            return Storage::disk('local')->download($rawFile, $downloadName);
+        }
+
+        $searchedPublic = Storage::disk('public')->path($cleanPath);
+        $searchedLocal = Storage::disk('local')->path($cleanPath);
+
+        abort(404, 'Fysisk fil blev ikke fundet på serveren (Søgt på: ' . $searchedPublic . ' og ' . $searchedLocal . ')');
+    }
 
         public function downloadAll(Sager $sag)
         {
@@ -136,5 +140,4 @@ class DokumenterController extends Controller
             // Send zip-filen til download og slet den midlertidigt fra serveren bagefter
             return response()->download($zipPath)->deleteFileAfterSend(true);
         }
-
 }
