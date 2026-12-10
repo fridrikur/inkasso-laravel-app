@@ -44,6 +44,32 @@
         </div>
     </div>
 
+    {{-- STATUSBESKED FRA SAMLET IMPORT --}}
+    @if (session('success'))
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    @role('Admin')
+        <form action="{{ route('dokumenter.import-legacy') }}" method="POST" class="inline" wire:ignore>
+            @csrf
+            <input type="hidden" name="disk" value="local">
+            <button
+                type="submit"
+                class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
+            >
+                Kopiér alle dokumenter fra dkg-root/upload til storage
+            </button>
+        </form>
+    @endrole
+
     {{-- TRÆSTRUKTUR / MAPPE-OVERBLIK (BIRD'S EYE VIEW) --}}
     <div class="space-y-4">
         @if($sager->isEmpty())
@@ -57,34 +83,7 @@
                 <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" 
                      x-data="{ open: true }">
 
-                     {{-- STATUSBESKED FRA IMPORT --}}
-                        @if (session('success'))
-                            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">
-                                {{ session('success') }}
-                            </div>
-                        @endif
-
-                        @if (session('error'))
-                            <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold">
-                                {{ session('error') }}
-                            </div>
-                        @endif
-
-                        @role('Admin')
-                            <form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
-                                @csrf
-                                <input type="hidden" name="disk" value="local">
-                                <button
-                                    type="submit"
-                                    class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
-                                >
-                                    Importér dokumenter fra det gamle DKG system
-                                </button>
-                            </form>
-                        @endrole
-
-                    
-                    {{-- MAPPE-HEADER (SAG) --}}
+                     {-- MAPPE-HEADER (SAG) --}}
                     <div @click="open = !open" class="p-4 sm:p-5 bg-slate-50/70 hover:bg-slate-100/70 transition flex items-center justify-between cursor-pointer select-none">
                         <div class="flex items-center gap-3.5">
                             <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shadow-inner font-bold shrink-0">
