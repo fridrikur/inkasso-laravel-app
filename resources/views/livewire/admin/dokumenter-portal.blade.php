@@ -83,7 +83,7 @@
                 <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" 
                      x-data="{ open: true }">
 
-                     {-- MAPPE-HEADER (SAG) --}}
+                     {{-- MAPPE-HEADER (SAG) --}}
                     <div @click="open = !open" class="p-4 sm:p-5 bg-slate-50/70 hover:bg-slate-100/70 transition flex items-center justify-between cursor-pointer select-none">
                         <div class="flex items-center gap-3.5">
                             <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shadow-inner font-bold shrink-0">
