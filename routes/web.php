@@ -553,7 +553,7 @@ Route::middleware(['auth', 'verified', 'role:Admin|Medarbejder|Kreditor'])
     });
 
 Route::middleware(['auth', 'verified', 'role:Admin'])
-    ->prefix('sager/{sag}/dokumenter')
+    ->prefix('sager/dokumenter')
     ->name('sager.dokumenter.')
     ->group(function () {
         Route::post('/import-legacy', [DokumenterController::class, 'importLegacy'])
