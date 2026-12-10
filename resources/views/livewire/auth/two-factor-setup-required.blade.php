@@ -141,7 +141,7 @@
 
                     @if ($smsSent)
                         <p class="text-[11px] text-emerald-700 font-medium mt-1.5">
-                            SMS-kode sendt. Indtast koden nedenfor.
+                            SMS-kode sendt ({{ $phone }}). Indtast koden nedenfor.
                         </p>
                     @endif
                 </div>

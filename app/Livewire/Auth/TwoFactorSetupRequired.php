@@ -110,25 +110,45 @@ class TwoFactorSetupRequired extends Component
     public function sendSmsCode()
     {
         $this->validate([
-            'phone' => 'required|string|min:8',
+            'phone' => ['required', 'string', 'min:8', 'max:25'],
         ]);
 
-        if ($this->user->mobil !== $this->phone) {
+        $normalizedPhone = $this->normalizePhoneNumber($this->phone);
+
+        if (blank($normalizedPhone)) {
+            $this->addError('phone', 'Indtast et gyldigt telefonnummer.');
+            return;
+        }
+
+        $this->phone = $normalizedPhone;
+
+        if ($this->user->mobil !== $normalizedPhone) {
             $this->user->update([
-                'mobil' => $this->phone,
+                'mobil' => $normalizedPhone,
             ]);
         }
 
         $smsCode = random_int(100000, 999999);
 
+        try {
+            $sent = app(TwilioService::class)->sendSms(
+                $normalizedPhone,
+                "Din verifikationskode til 2FA-opsætning er: {$smsCode}"
+            );
+
+            if ($sent === false) {
+                $this->addError('phone', 'SMS-koden kunne ikke sendes. Kontrollér telefonnummeret og prøv igen.');
+                return;
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            $this->addError('phone', 'Der opstod en fejl under afsendelse af SMS.');
+            return;
+        }
+
         session([
             '2fa_setup_sms_code' => $smsCode,
         ]);
-
-        app(TwilioService::class)->sendSms(
-            $this->phone,
-            "Din verifikationskode til 2FA-opsætning er: {$smsCode}"
-        );
 
         $this->smsSent = true;
 
@@ -137,6 +157,26 @@ class TwoFactorSetupRequired extends Component
             message: 'Verifikationskode sendt på SMS!',
             type: 'success'
         );
+    }
+
+    private function normalizePhoneNumber(string $rawPhone): ?string
+    {
+        if (method_exists($this->user, 'mfaPhone')) {
+            $temp = clone $this->user;
+            $temp->mobil = $rawPhone;
+            return $temp->mfaPhone();
+        }
+
+        $cleaned = preg_replace('/[^\d+]/', '', $rawPhone);
+        if (! $cleaned) {
+            return null;
+        }
+
+        if (! str_starts_with($cleaned, '+') && strlen($cleaned) === 8) {
+            return '+45' . $cleaned;
+        }
+
+        return $cleaned;
     }
 
     /*

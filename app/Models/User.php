@@ -19,7 +19,7 @@ class User extends Authenticatable
 {
     use HasApiTokens;
     use SoftDeletes;
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<\Database\Factories\UserFactory> */ 
     use HasFactory;
     use HasProfilePhoto;
     use Notifiable;
@@ -189,5 +189,24 @@ class User extends Authenticatable
             && filled($this->last_login_ip)
             && $this->expected_ip !== $this->last_login_ip;
     }
-    
+
+    public function mfaPhone(): ?string
+    {
+        $raw = $this->mobil ?? $this->tlf;
+        if (blank($raw)) {
+            return null;
+        }
+
+        $digits = preg_replace('/[^\d+]/', '', (string) $raw);
+        if (! $digits) {
+            return null;
+        }
+
+        // Tilføj dansk landekode +45 hvis et 8-cifret nummer er indtastet uden +
+        if (! str_starts_with($digits, '+') && strlen($digits) === 8) {
+            return '+45' . $digits;
+        }
+
+        return $digits;
+    }
 }
