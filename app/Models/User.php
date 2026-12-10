@@ -35,6 +35,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'mobil',
         'expected_ip',
         'last_login_ip',
         'last_login_at',
