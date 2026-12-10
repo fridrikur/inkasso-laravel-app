@@ -4,7 +4,7 @@
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
             <button type="button" wire:click="closeModal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition cursor-pointer">&times;</button>
             <h2 class="text-lg font-bold text-slate-900">{{ $editingId ? 'Rediger bruger' : 'Opret ny bruger' }}</h2>
-            
+
             <form wire:submit.prevent="save" class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Navn</label>
@@ -12,11 +12,19 @@
                     @error('name') <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p> @enderror
                 </div>
 
+                {{-- INDSÆT HER (MELLEM NAVN OG ADGANGSKODE) --}}
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">E-mail</label>
                     <input type="email" wire:model="email" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-xs focus:outline-hidden">
                     @error('email') <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p> @enderror
                 </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Mobilnummer (MFA/SMS)</label>
+                    <input type="text" wire:model="mobil" placeholder="+4512345678 eller 12345678" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-800 shadow-xs focus:outline-hidden">
+                    @error('mobil') <p class="text-xs text-rose-600 font-medium mt-1">{{ $message }}</p> @enderror
+                </div>
+                {{-- SLUT PÅ INDSÆTTELSE --}}
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">

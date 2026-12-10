@@ -57,8 +57,8 @@
         {{-- FORMULAR --}}
         <form wire:submit="save" class="space-y-5">
 
-            {{-- NAVN OG EMAIL --}}
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {{-- NAVN, EMAIL OG MOBIL (MFA) --}}
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">
                         Navn *
@@ -85,6 +85,21 @@
                         placeholder="mail@firma.dk"
                     >
                     @error('email') 
+                        <span class="text-xs text-rose-600 font-medium mt-1 block">{{ $message }}</span> 
+                    @enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                        Mobilnummer (MFA/SMS)
+                    </label>
+                    <input 
+                        type="text" 
+                        wire:model.blur="mobil" 
+                        class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 outline-none" 
+                        placeholder="+4512345678 eller 12345678"
+                    >
+                    @error('mobil') 
                         <span class="text-xs text-rose-600 font-medium mt-1 block">{{ $message }}</span> 
                     @enderror
                 </div>
