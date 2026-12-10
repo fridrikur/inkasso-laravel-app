@@ -71,7 +71,7 @@
                         @endif
 
                         @role('Admin')
-                            <form action="{{ route('sager.dokumenter.import-legacy') }}" method="POST" class="inline">
+                            <form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
                                 @csrf
                                 <input type="hidden" name="disk" value="local">
                                 <button
