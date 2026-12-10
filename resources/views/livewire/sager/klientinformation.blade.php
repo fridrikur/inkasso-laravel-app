@@ -116,7 +116,7 @@
                             👤 {{ $senderName }}
                         </span>
 
-                        @if($isReadByKreditor)
+                        @if($isReadByKreditor && ! $senderIsKreditor)
                             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 Læst af kreditor
                             </span>
@@ -193,7 +193,7 @@
             </div>
         @endforelse
     </div>
-    
+
     {{-- MODAL TIL TILFØJELSE AF MEDDEBITOR OG UBETALTE MÅNEDER --}}
     @if($showMeddebitorModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
