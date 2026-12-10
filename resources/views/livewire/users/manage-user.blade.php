@@ -193,6 +193,12 @@
                         </span>
                     @endif
                 </div>
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-1">
+                    <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">Mobilnummer (MFA/SMS)</span>
+                    <p class="font-mono font-bold text-slate-800">
+                        {{ $user->mobil ?: 'Ikke tilknyttet' }}
+                    </p>
+                </div>
 
                 @if($hasIpMismatch)
                     <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -284,6 +290,20 @@
                         <input type="email" wire:model="email" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500">
                         @error('email') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
+
+                    @role('Admin')
+                        <div>
+                            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Mobilnummer (MFA/SMS)</label>
+                            <input
+                                type="text"
+                                wire:model="mobil"
+                                placeholder="+4512345678 eller 12345678"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-mono text-slate-800 outline-none focus:border-indigo-500"
+                            >
+                            <p class="text-[11px] text-slate-400 mt-1">Kun Admin kan ændre mobilnummeret til 2FA/SMS. 8-cifrede danske numre får +45.</p>
+                            @error('mobil') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    @endrole
 
                     <div>
                         <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Rolle</label>

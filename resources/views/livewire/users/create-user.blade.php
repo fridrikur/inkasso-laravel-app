@@ -91,7 +91,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">
-                        Mobilnummer (MFA/SMS)
+                        Mobilnummer (MFA/SMS) {{ $role === 'Kreditor' ? '*' : '' }}
                     </label>
                     <input 
                         type="text" 

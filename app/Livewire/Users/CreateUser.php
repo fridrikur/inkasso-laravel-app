@@ -28,6 +28,8 @@ class CreateUser extends Component
 
     protected function rules(): array
     {
+        $isKreditor = $this->role === 'Kreditor';
+
         $rules = [
             'role' => [
                 'required',
@@ -51,7 +53,7 @@ class CreateUser extends Component
             ],
 
             'mobil' => [
-                'nullable',
+                $isKreditor ? 'required' : 'nullable',
                 'string',
                 'min:8',
                 'max:25',
@@ -64,7 +66,7 @@ class CreateUser extends Component
             ],
         ];
 
-        if ($this->role === 'Kreditor') {
+        if ($isKreditor) {
             $rules['kreditor_id'] = [
                 'required',
                 'exists:kreditors,id',
