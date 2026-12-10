@@ -110,7 +110,7 @@
                                 <div class="text-[10px] font-bold uppercase tracking-widest text-[#000080]/80">
                                     SAGSNUMMER
                                 </div>
-                                <h2 class="text-xl sm:text-2xl font-black tracking-wider text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
+                                <h2 class="text-xl sm:text-2xl font-black tracking-wider text-organe drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
                                     #{{ $sag->sagsnr ?? $sag->id }}
                                 </h2>
                             </div>
