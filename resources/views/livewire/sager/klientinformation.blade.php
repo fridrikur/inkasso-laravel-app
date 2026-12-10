@@ -71,38 +71,71 @@
                 Sendes som: <strong>{{ auth()->user()->name }}</strong>
             </span>
 
-            <button type="submit" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-lg shadow-sm transition cursor-pointer">
-                Send besked
+            <button
+                type="submit"
+                class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-sm transition cursor-pointer inline-flex items-center gap-1.5"
+            >
+                <span>✉️ Send besked</span>
             </button>
         </div>
     </form>
 
     {{-- BESKEDER / BOBLE-LISTE --}}
+    @php
+        $kreditorUserIds = $dialogMessages
+            ->filter(fn ($m) => $m->sender?->hasRole('Kreditor'))
+            ->pluck('sender_id')
+            ->unique()
+            ->all();
+    @endphp
+
     <div class="space-y-3 mt-4">
         @forelse($dialogMessages as $message)
             @php
                 $isOwn = (int) $message->sender_id === (int) auth()->id();
-                $isKreditor = (bool) auth()->user()?->hasRole('Kreditor');
-                $canEditMessage = ! $isKreditor && $isOwn;
-                $canDeleteMessage = ! $isKreditor;
+                $isKreditorUser = (bool) auth()->user()?->hasRole('Kreditor');
+                $senderIsKreditor = (bool) $message->sender?->hasRole('Kreditor');
+
+                $isReadByKreditor = filled($message->read_at ?? $message->laest_at ?? null);
+                $hasKreditorReplyAfter = $dialogMessages->contains(function ($other) use ($message, $kreditorUserIds) {
+                    $otherFromKreditor = in_array($other->sender_id, $kreditorUserIds, true)
+                        || (bool) $other->sender?->hasRole('Kreditor');
+
+                    return $otherFromKreditor && $other->id > $message->id;
+                });
+
+                $isLocked = $isReadByKreditor || $hasKreditorReplyAfter;
+                $canModifyOwnMessage = ! $isKreditorUser && $isOwn && ! $senderIsKreditor && ! $isLocked;
                 $senderName = $message->sender?->name ?? 'System';
             @endphp
 
             <div class="p-4 rounded-2xl border mb-3 transition-all {{ $isOwn ? 'bg-indigo-50/80 border-indigo-100 ml-6' : 'bg-white border-slate-200 mr-6 shadow-sm' }}">
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-sm font-bold {{ $isOwn ? 'text-indigo-900' : 'text-slate-800' }}">
-                        👤 {{ $senderName }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold {{ $isOwn ? 'text-indigo-900' : 'text-slate-800' }}">
+                            👤 {{ $senderName }}
+                        </span>
+
+                        @if($isReadByKreditor)
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Læst af kreditor
+                            </span>
+                        @elseif($hasKreditorReplyAfter)
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                                Besvaret
+                            </span>
+                        @endif
+                    </div>
 
                     <div class="flex items-center gap-3">
                         <span class="text-xs text-slate-400">
                             {{ \Carbon\Carbon::parse($message->dato)->format('d-m-Y H:i') }}
                         </span>
 
-                        {{-- REDIGER (KUN EGNE BESKEDER FOR IKKE-KREDITOR) & SLET (KUN IKKE-KREDITOR) --}}
-                        @if($canEditMessage || $canDeleteMessage)
+                        {{-- REDIGER & SLET: KUN EGNE BESKEDER FOR IKKE-KREDITOR, IKKE LÆST ELLER BESVARET --}}
+                        @if($canModifyOwnMessage)
                             <div class="flex items-center gap-2">
-                                @if($canEditMessage && $editingMessageId !== $message->id)
+                                @if($editingMessageId !== $message->id)
                                     <button 
                                         type="button" 
                                         wire:click="editMessage({{ $message->id }})"
@@ -112,22 +145,20 @@
                                     </button>
                                 @endif
 
-                                @if($canDeleteMessage)
-                                    <button 
-                                        type="button" 
-                                        wire:click="confirmDeleteMessage({{ $message->id }})"
-                                        class="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
-                                        title="Flyt til papirkurv"
-                                    >
-                                        🗑 Slet
-                                    </button>
-                                @endif
+                                <button 
+                                    type="button" 
+                                    wire:click="confirmDeleteMessage({{ $message->id }})"
+                                    class="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                                    title="Flyt til papirkurv"
+                                >
+                                    🗑 Slet
+                                </button>
                             </div>
                         @endif
                     </div>
                 </div>
 
-                @if($canEditMessage && $editingMessageId === $message->id)
+                @if($canModifyOwnMessage && $editingMessageId === $message->id)
                     <div class="space-y-2 mt-2">
                         <textarea 
                             wire:model="editingText" 
@@ -162,7 +193,7 @@
             </div>
         @endforelse
     </div>
-
+    
     {{-- MODAL TIL TILFØJELSE AF MEDDEBITOR OG UBETALTE MÅNEDER --}}
     @if($showMeddebitorModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
