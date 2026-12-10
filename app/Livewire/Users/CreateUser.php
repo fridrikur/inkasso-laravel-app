@@ -21,6 +21,8 @@ class CreateUser extends Component
 
     public ?int $kreditor_id = null;
 
+    public string $mobil = '';
+
     #[Url]
     public string $role = 'Medarbejder';
 
@@ -48,6 +50,13 @@ class CreateUser extends Component
                 'unique:users,email',
             ],
 
+            'mobil' => [
+                'nullable',
+                'string',
+                'min:8',
+                'max:25',
+            ],
+
             'password' => [
                 'required',
                 'min:8',
@@ -56,7 +65,6 @@ class CreateUser extends Component
         ];
 
         if ($this->role === 'Kreditor') {
-
             $rules['kreditor_id'] = [
                 'required',
                 'exists:kreditors,id',
@@ -70,12 +78,21 @@ class CreateUser extends Component
     {
         $validated = $this->validate();
 
+        $normalizedMobil = null;
+        if (filled($validated['mobil'] ?? null)) {
+            $digits = preg_replace('/[^\d+]/', '', (string) $validated['mobil']);
+            if ($digits) {
+                $normalizedMobil = (! str_starts_with($digits, '+') && strlen($digits) === 8)
+                    ? '+45' . $digits
+                    : $digits;
+            }
+        }
+
         $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make(
-                $validated['password']
-            ),
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'mobil'    => $normalizedMobil,
+            'password' => Hash::make($validated['password']),
         ]);
 
         /*
@@ -96,9 +113,8 @@ class CreateUser extends Component
             $validated['role'] === 'Kreditor'
             && !empty($validated['kreditor_id'])
         ) {
-
             $user->kreditorer()->sync([
-                $validated['kreditor_id']
+                $validated['kreditor_id'],
             ]);
         }
 
