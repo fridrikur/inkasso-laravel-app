@@ -21,6 +21,17 @@
         </div>
     </div>
 
+    <form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
+        @csrf
+        <input type="hidden" name="disk" value="local">
+        <button
+            type="submit"
+            class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
+        >
+            Importér dokumenter fra det gamle DKG system
+        </button>
+    </form>
+
     {{-- REAKTIV SØGEBAR & FILTRE (LIVEWIRE) --}}
     <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div class="flex items-center gap-3 w-full sm:w-1/2 pl-2">
@@ -134,14 +145,4 @@
             </div>
         @endif
     </div>
-<form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
-    @csrf
-    <input type="hidden" name="disk" value="local">
-    <button
-        type="submit"
-        class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
-    >
-        Importer fra dkg-root/upload
-    </button>
-</form>
 </div>
