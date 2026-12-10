@@ -134,5 +134,14 @@
             </div>
         @endif
     </div>
-
+<form action="{{ route('sager.dokumenter.import-legacy', $sag) }}" method="POST" class="inline">
+    @csrf
+    <input type="hidden" name="disk" value="local">
+    <button
+        type="submit"
+        class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
+    >
+        Importer fra dkg-root/upload
+    </button>
+</form>
 </div>

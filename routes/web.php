@@ -547,10 +547,18 @@ Route::middleware(['auth', 'verified', 'role:Admin|Medarbejder|Kreditor'])
         Route::post('/', [DokumenterController::class, 'store'])->name('store');
         Route::get('/{dokument}/download', [DokumenterController::class, 'download'])->name('download');
         Route::delete('/{dokument}', [DokumenterController::class, 'destroy'])->name('destroy');
-        
-        // 🟢 RETTET: Fjern det overskydende prefix, da gruppen allerede lægger det på
+
         Route::get('/download-all', [DokumenterController::class, 'downloadAll'])
             ->name('downloadAll');
     });
+
+Route::middleware(['auth', 'verified', 'role:Admin'])
+    ->prefix('sager/{sag}/dokumenter')
+    ->name('sager.dokumenter.')
+    ->group(function () {
+        Route::post('/import-legacy', [DokumenterController::class, 'importLegacy'])
+            ->name('import-legacy');
+    });
+    
 
     Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
