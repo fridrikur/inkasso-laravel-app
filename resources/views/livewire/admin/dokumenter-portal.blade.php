@@ -1,163 +1,208 @@
-<div class="max-w-7xl mx-auto space-y-6">
+<div class="max-w-7xl mx-auto space-y-4 font-mono text-xs text-cyan-100 bg-[#000080] p-4 sm:p-5 border-2 border-cyan-300 shadow-2xl">
 
-    {{-- HEADER & GLOBALE STATISTIKKER --}}
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
+    {{-- TOP STATUSBAR (NORTON COMMANDER STYLE) --}}
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-[#0000aa] border border-cyan-400 px-4 py-3">
         <div>
-            <div class="flex items-center gap-2">
-                <span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-full text-[10px] font-bold uppercase tracking-wider">Globalt Arkiv</span>
-                <span class="text-xs text-slate-400">·</span>
-                <span class="text-xs text-slate-500 font-medium">{{ number_format($totalDokumenterCount, 0, ',', '.') }} filer i alt</span>
+            <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider text-yellow-300 font-bold">
+                <span>NC // DKG-ARKIV</span>
+                <span class="text-cyan-400">|</span>
+                <span>{{ number_format($totalDokumenterCount, 0, ',', '.') }} FILER</span>
             </div>
-            <h1 class="text-xl font-bold text-slate-900 mt-1">
-                Fugleperspektiv: Dokumenter & Sagshierarki
+            <h1 class="text-base sm:text-lg font-bold text-white tracking-wide mt-0.5">
+                FUGLEPERSPEKTIV: DOKUMENTER &amp; SAGSHIERARKI
             </h1>
         </div>
 
-        {{-- HURTIG STAT-BADGE --}}
-        <div class="flex items-center gap-3">
-            <div class="px-4 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-600 flex items-center gap-2">
-                <span>💾</span> Samlet forbrug: <strong class="text-slate-900">{{ round($totalStorageSize / 1024 / 1024, 1) }} MB</strong>
-            </div>
+        <div class="bg-[#000080] border border-cyan-300 px-3.5 py-2 text-xs text-yellow-200 font-bold shrink-0">
+            DISK: {{ round($totalStorageSize / 1024 / 1024, 1) }} MB
         </div>
     </div>
 
-    {{-- REAKTIV SØGEBAR & FILTRE (LIVEWIRE) --}}
-    <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div class="flex items-center gap-3 w-full sm:w-1/2 pl-2">
-            <span class="text-slate-400">🔍</span>
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Søg på tværs af alle filer og sagsnumre..." class="w-full text-xs text-slate-800 bg-transparent outline-none border-0 focus:ring-0">
+    {{-- SØGEBAR & FILTRE (LIVEWIRE) --}}
+    <div class="bg-[#0000aa] border border-cyan-400 p-3 flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div class="flex items-center gap-2 w-full sm:w-1/2 bg-[#000080] border border-cyan-500/70 px-3 py-2">
+            <span class="text-yellow-300 font-bold">C:\SAGER&gt;</span>
+            <input
+                type="text"
+                wire:model.live.debounce.300ms="search"
+                placeholder="Søg sagsnr eller filnavn..."
+                class="w-full text-xs text-white placeholder-cyan-400/70 bg-transparent outline-none border-0 focus:ring-0 font-mono"
+            >
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <select wire:model.live="filterType" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none">
-                <option value="">Alle filtyper</option>
-                <option value="pdf">PDF dokumenter</option>
-                <option value="xlsx">Excel ark</option>
-                <option value="jpg">Billeder (JPG/PNG)</option>
+            <select
+                wire:model.live="filterType"
+                class="bg-[#000080] border border-cyan-400 text-cyan-100 px-3 py-2 text-xs outline-none font-mono cursor-pointer"
+            >
+                <option value="">*.* (Alle filtyper)</option>
+                <option value="pdf">*.PDF</option>
+                <option value="xlsx">*.XLSX</option>
+                <option value="jpg">*.JPG / *.PNG</option>
             </select>
 
             @if($search || $filterType)
-                <button type="button" wire:click="$set('search', ''); $set('filterType', '');" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer">
-                    Nulstil
+                <button
+                    type="button"
+                    wire:click="$set('search', ''); $set('filterType', '');"
+                    class="px-3 py-2 bg-cyan-300 hover:bg-yellow-300 text-[#000080] font-bold text-xs transition cursor-pointer"
+                >
+                    NULSTIL
                 </button>
             @endif
         </div>
     </div>
 
-    {{-- STATUSBESKED FRA SAMLET IMPORT --}}
+    {{-- STATUSBESKED FRA IMPORT --}}
     @if (session('success'))
-        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">
-            {{ session('success') }}
+        <div class="bg-[#003300] border border-emerald-300 text-emerald-200 px-4 py-3 text-xs font-bold">
+            [OK] {{ session('success') }}
         </div>
     @endif
 
     @if (session('error'))
-        <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl text-xs font-bold">
-            {{ session('error') }}
+        <div class="bg-[#4a0000] border border-rose-300 text-rose-200 px-4 py-3 text-xs font-bold">
+            [FEJL] {{ session('error') }}
         </div>
     @endif
 
+    {{-- ENKELT IMPORT-KNAP FOR ADMIN --}}
     @role('Admin')
-        <form action="{{ route('sager.dokumenter.import-legacy') }}" method="POST" class="inline" wire:ignore>
-            @csrf
-            <input type="hidden" name="disk" value="local">
-            <button
-                type="submit"
-                class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs rounded-xl transition cursor-pointer"
-            >
-                Kopiér alle dokumenter fra dkg-root/upload til storage
-            </button>
-        </form>
+        <div class="bg-[#0000aa] border border-cyan-400/80 px-3.5 py-2.5 flex items-center justify-between gap-4">
+            <span class="text-[11px] text-cyan-200">
+                Kilde: <strong class="text-yellow-300">dkg-root/upload</strong> &rarr; <strong class="text-yellow-300">storage (local)</strong> (kopierer uden at slette)
+            </span>
+
+            <form action="{{ route('sager.dokumenter.import-legacy') }}" method="POST" class="inline shrink-0" wire:ignore>
+                @csrf
+                <input type="hidden" name="disk" value="local">
+                <button
+                    type="submit"
+                    class="px-3.5 py-1.5 bg-yellow-300 hover:bg-white text-[#000080] font-bold text-xs border border-yellow-100 transition cursor-pointer"
+                >
+                    [F5] KOPIÉR FRA DKG-ROOT/UPLOAD
+                </button>
+            </form>
+        </div>
     @endrole
 
-    {{-- TRÆSTRUKTUR / MAPPE-OVERBLIK (BIRD'S EYE VIEW) --}}
+    {{-- SAGSPANELER (NORTON COMMANDER STYLE) --}}
     <div class="space-y-4">
         @if($sager->isEmpty())
-            <div class="bg-white rounded-3xl border border-slate-200/80 p-12 text-center space-y-3 shadow-xs">
-                <div class="mx-auto w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-400 text-xl">📂</div>
-                <h4 class="text-sm font-bold text-slate-800">Ingen sager eller filer matcher din søgning</h4>
-                <p class="text-xs text-slate-500">Prøv at ændre dine søgekriterier.</p>
+            <div class="bg-[#0000aa] border border-cyan-400 p-10 text-center space-y-2">
+                <div class="text-yellow-300 text-sm font-bold">[ INGEN SAGSMATCH ]</div>
+                <p class="text-xs text-cyan-200">Ingen sager eller filer matcher søgningen.</p>
             </div>
         @else
             @foreach($sager as $sag)
-                <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" 
-                     x-data="{ open: true }">
+                <div class="bg-[#0000aa] border-2 border-cyan-400 overflow-hidden" x-data="{ open: true }">
 
-                     {{-- MAPPE-HEADER (SAG) --}}
-                    <div @click="open = !open" class="p-4 sm:p-5 bg-slate-50/70 hover:bg-slate-100/70 transition flex items-center justify-between cursor-pointer select-none">
-                        <div class="flex items-center gap-3.5">
-                            <div class="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shadow-inner font-bold shrink-0">
-                                📁
-                            </div>
+                    {{-- MAJOR HEADER: SAGSNUMMER SOM FOKUSPUNKET --}}
+                    <div
+                        @click="open = !open"
+                        class="bg-[#00aaaa] text-[#000080] px-4 py-3 border-b-2 border-cyan-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none"
+                    >
+                        <div class="flex items-center gap-3">
+                            <span class="px-2 py-1 bg-[#000080] text-yellow-300 text-[11px] font-bold border border-cyan-200">
+                                SAG
+                            </span>
                             <div>
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <h3 class="text-xs font-bold text-slate-900">
-                                        Sag #{{ $sag->sagsnr ?? $sag->id }}
-                                    </h3>
-                                    <span class="px-2 py-0.5 bg-indigo-100/80 text-indigo-800 rounded-md text-[10px] font-bold">
-                                        {{ $sag->dokumenter->count() }} filer
-                                    </span>
+                                <div class="text-[10px] font-bold uppercase tracking-widest text-[#000080]/80">
+                                    SAGSNUMMER
                                 </div>
-                                <p class="text-[11px] text-slate-500 mt-0.5">
-                                    Oprettet: {{ $sag->created_at ? $sag->created_at->format('d/m/Y') : 'Ukendt' }} 
-                                    @if($sag->kreditor && $sag->kreditor->isNotEmpty()) 
-                                        · Kreditor: <span class="font-semibold text-slate-700">{{ $sag->kreditor->first()->navn ?? 'Ikke angivet' }}</span>
-                                    @endif
-                                </p>
+                                <h2 class="text-xl sm:text-2xl font-black tracking-wider text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
+                                    #{{ $sag->sagsnr ?? $sag->id }}
+                                </h2>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-3">
-                            <a href="{{ route('sager.dokumenter.index', $sag->id) }}" @click.stop class="px-3.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs">
-                                Gå til sag ➔
+                        <div class="flex items-center gap-3 self-end sm:self-center">
+                            <span class="px-2.5 py-1 bg-[#000080] text-cyan-200 border border-cyan-200 text-[11px] font-bold">
+                                {{ $sag->dokumenter->count() }} FILER
+                            </span>
+
+                            <a
+                                href="{{ route('sager.dokumenter.index', $sag->id) }}"
+                                @click.stop
+                                class="px-3 py-1.5 bg-yellow-300 hover:bg-white text-[#000080] font-bold text-xs border border-[#000080] transition"
+                            >
+                                ÅBN SAG &rarr;
                             </a>
-                            <span class="text-slate-400 transition-transform duration-200 w-5 h-5 flex items-center justify-center rounded-lg hover:bg-slate-200/60" :class="open ? 'rotate-180' : ''">▼</span>
+
+                            <span
+                                class="px-2 py-1 bg-[#000080] text-yellow-300 border border-cyan-200 text-xs font-bold transition-transform duration-150"
+                                :class="open ? '' : '-rotate-90'"
+                            >
+                                v
+                            </span>
                         </div>
                     </div>
 
-                    {{-- FIL-LISTE UNDER SAGEN (TRÆETS GRENE) --}}
-                    <div x-show="open" x-transition class="divide-y divide-slate-100 bg-white border-t border-slate-100">
-                        @foreach($sag->dokumenter as $dok)
+                    {{-- SAGSMETA-LINJE --}}
+                    <div class="bg-[#000099] px-4 py-2 border-b border-cyan-500/60 text-[11px] text-cyan-200 flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                            OPRETTET: <strong class="text-white">{{ $sag->created_at ? $sag->created_at->format('d/m/Y') : 'UKENDT' }}</strong>
+                        </span>
+                        @if($sag->kreditor && $sag->kreditor->isNotEmpty())
+                            <span>
+                                KREDITOR: <strong class="text-yellow-200">{{ $sag->kreditor->first()->navn ?? 'IKKE ANGIVET' }}</strong>
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- FILLISTE UNDER SAGEN --}}
+                    <div x-show="open" class="divide-y divide-cyan-500/30 bg-[#000080]">
+                        @forelse($sag->dokumenter as $dok)
                             @php
-                                $ext = strtolower(pathinfo($dok->file_name, PATHINFO_EXTENSION));
-                                $icon = match($ext) {
-                                    'pdf' => '📄',
-                                    'doc', 'docx' => '📝',
-                                    'xls', 'xlsx', 'csv' => '📊',
-                                    'jpg', 'jpeg', 'png', 'webp' => '🖼️',
-                                    default => '📎'
-                                };
+                                $ext = strtoupper(pathinfo($dok->file_name, PATHINFO_EXTENSION) ?: 'FIL');
                                 $sizeKb = round(($dok->file_size ?? 0) / 1024, 1);
                                 $sizeFormatted = $sizeKb > 1024 ? round($sizeKb / 1024, 1) . ' MB' : $sizeKb . ' KB';
                             @endphp
 
-                            <div class="py-3 px-6 pl-14 hover:bg-slate-50/60 transition flex items-center justify-between gap-4">
+                            <div class="py-2.5 px-4 hover:bg-[#00aaaa] hover:text-[#000080] group transition flex items-center justify-between gap-4">
                                 <div class="flex items-center gap-3 min-w-0">
-                                    <span class="text-base shrink-0 p-2 bg-slate-50 rounded-xl border border-slate-100 shadow-2xs">{{ $icon }}</span>
+                                    <span class="px-1.5 py-0.5 bg-[#0000aa] group-hover:bg-[#000080] text-yellow-300 border border-cyan-400/60 text-[10px] font-bold shrink-0">
+                                        {{ $ext }}
+                                    </span>
                                     <div class="min-w-0">
-                                        <h4 class="text-xs font-bold text-slate-800 truncate" title="{{ $dok->file_name }}">
+                                        <div class="text-xs font-bold text-white group-hover:text-[#000080] truncate" title="{{ $dok->file_name }}">
                                             {{ $dok->file_name }}
-                                        </h4>
-                                        <span class="text-[10px] text-slate-400 font-mono">{{ $sizeFormatted }} · Uploadet {{ $dok->created_at ? $dok->created_at->format('d/m/Y H:i') : '' }}</span>
+                                        </div>
+                                        <div class="text-[10px] text-cyan-300 group-hover:text-[#000080]/80">
+                                            {{ $sizeFormatted }} &middot; {{ $dok->created_at ? $dok->created_at->format('d/m/Y H:i') : '' }}
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div class="flex items-center gap-2 shrink-0">
-                                    <a href="{{ route('sager.dokumenter.download', [$sag->id, $dok->id]) }}" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs">
-                                        <span>⬇️</span> Download
-                                    </a>
-                                </div>
+                                <a
+                                    href="{{ route('sager.dokumenter.download', [$sag->id, $dok->id]) }}"
+                                    class="px-3 py-1 bg-cyan-300 group-hover:bg-[#000080] text-[#000080] group-hover:text-yellow-300 font-bold text-[11px] border border-cyan-200 shrink-0 transition"
+                                >
+                                    [ENTER] HENT
+                                </a>
                             </div>
-                        @endforeach
+                        @empty
+                            <div class="px-4 py-4 text-[11px] text-cyan-300/80">
+                                -- Ingen dokumenter registreret på denne sag --
+                            </div>
+                        @endforelse
                     </div>
 
                 </div>
             @endforeach
 
-            {{-- Livewire Pagination --}}
-            <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs mt-6">
+            {{-- PAGINATION --}}
+            <div class="bg-[#0000aa] border border-cyan-400 p-3 text-cyan-100">
                 {{ $sager->links() }}
             </div>
         @endif
+    </div>
+
+    {{-- NORTON COMMANDER BUNDLINJE --}}
+    <div class="bg-cyan-300 text-[#000080] px-3 py-1.5 text-[11px] font-bold flex flex-wrap items-center justify-between gap-2 border border-white">
+        <span><strong class="bg-[#000080] text-yellow-300 px-1.5 py-0.5 mr-1">1</strong>SAGSNUMMER FREMHÆVET</span>
+        <span><strong class="bg-[#000080] text-yellow-300 px-1.5 py-0.5 mr-1">2</strong>SØG &amp; FILTER</span>
+        <span><strong class="bg-[#000080] text-yellow-300 px-1.5 py-0.5 mr-1">5</strong>KOPIÉR LEGACY</span>
+        <span><strong class="bg-[#000080] text-yellow-300 px-1.5 py-0.5 mr-1">ENTER</strong>DOWNLOAD</span>
     </div>
 </div>
