@@ -21,6 +21,7 @@ class ManageUser extends Component
     // Form felter (Edit Stamdata)
     public string $name = '';
     public string $email = '';
+    public ?string $mobil = null;
     public string $selectedRole = 'Medarbejder';
     public ?int $assignedKreditorId = null;
     public ?string $expectedIp = null;
@@ -33,28 +34,29 @@ class ManageUser extends Component
     {
         $userId = $user instanceof User ? $user->id : $user;
         $this->user = User::withTrashed()->findOrFail($userId);
-        
+
         $this->loadRelations();
     }
 
     protected function loadRelations(): void
-        {
-            // Tving relationen til at friske sig op fra databasen
-            $this->user->unsetRelation('roles');
-            $this->user->unsetRelation('kreditorer');
-            $this->user->load(['roles', 'kreditorer']);
-        }
+    {
+        // Tving relationen til at friske sig op fra databasen
+        $this->user->unsetRelation('roles');
+        $this->user->unsetRelation('kreditorer');
+        $this->user->load(['roles', 'kreditorer']);
+    }
+
     public function render()
     {
         return view('livewire.users.manage-user', [
             'allRoles' => Role::orderBy('name')->get(),
             'allKreditorer' => Kreditorer::orderBy('navn')->get(),
-            // 🟢 Tjek direkte om brugeren modtager notifikationer
+            // Tjek direkte om brugeren modtager notifikationer
             'isNotified' => DB::table('notifybrugere')->where('brugerID', $this->user->id)->exists(),
         ]);
     }
 
-    // 🟢 NY METODE: Skifter notifikationer on/off direkte via switchen i containeren
+    // Skifter notifikationer on/off direkte via switchen i containeren
     public function toggleNotifications(): void
     {
         $exists = DB::table('notifybrugere')->where('brugerID', $this->user->id)->exists();
@@ -74,7 +76,8 @@ class ManageUser extends Component
     {
         $this->name = $this->user->name;
         $this->email = $this->user->email;
-        // 🟢 Hent den faktiske rolle fra databasen via relationen
+        $this->mobil = $this->user->mobil;
+        // Hent den faktiske rolle fra databasen via relationen
         $this->selectedRole = $this->user->roles->first()?->name ?? 'Medarbejder';
         $this->assignedKreditorId = $this->user->kreditorer->first()?->id;
         $this->expectedIp = $this->user->expected_ip;
@@ -93,22 +96,42 @@ class ManageUser extends Component
             return;
         }
 
+        $isAdmin = auth()->user()?->hasRole('Admin') ?? false;
+
         $this->expectedIp = trim((string) $this->expectedIp) !== '' ? trim((string) $this->expectedIp) : null;
 
-        $this->validate([
+        if ($isAdmin) {
+            $this->mobil = trim((string) $this->mobil) !== '' ? trim((string) $this->mobil) : null;
+        }
+
+        $rules = [
             'name'         => 'required|string|max:255',
             'email'        => 'required|email|max:255|unique:users,email,' . $this->user->id,
             'selectedRole' => 'required|string',
             'expectedIp'   => 'nullable|ip',
-        ], [
+        ];
+
+        if ($isAdmin) {
+            $rules['mobil'] = 'nullable|string|min:8|max:25';
+        }
+
+        $this->validate($rules, [
             'expectedIp.ip' => 'Indtast en gyldig IPv4- eller IPv6-adresse (f.eks. 85.218.219.70).',
+            'mobil.min'     => 'Mobilnummeret skal være på mindst 8 tegn.',
+            'mobil.max'     => 'Mobilnummeret må højst være på 25 tegn.',
         ]);
 
-        $this->user->update([
+        $updateData = [
             'name'        => $this->name,
             'email'       => $this->email,
             'expected_ip' => $this->expectedIp,
-        ]);
+        ];
+
+        if ($isAdmin) {
+            $updateData['mobil'] = $this->normalizePhoneNumber($this->mobil);
+        }
+
+        $this->user->update($updateData);
 
         if (method_exists($this->user, 'syncRoles')) {
             $this->user->syncRoles([$this->selectedRole]);
@@ -128,6 +151,30 @@ class ManageUser extends Component
         $this->loadRelations();
 
         $this->dispatch('toast', ['message' => 'Brugeroplysninger opdateret.', 'type' => 'success']);
+    }
+
+    private function normalizePhoneNumber(?string $raw): ?string
+    {
+        if (blank($raw)) {
+            return null;
+        }
+
+        if (method_exists($this->user, 'mfaPhone')) {
+            $clone = clone $this->user;
+            $clone->mobil = $raw;
+            return $clone->mfaPhone();
+        }
+
+        $digits = preg_replace('/[^\d+]/', '', (string) $raw);
+        if (! $digits) {
+            return null;
+        }
+
+        if (! str_starts_with($digits, '+') && strlen($digits) === 8) {
+            return '+45' . $digits;
+        }
+
+        return $digits;
     }
 
     public function adoptLastLoginIp(): void
@@ -189,7 +236,7 @@ class ManageUser extends Component
         }
     }
 
-    // 🟢 ÅBNER DEAKTIVERINGSMODALEN (med sikkerhedstjek)
+    // Åbner deaktiveringsmodalen (med sikkerhedstjek)
     public function requestDeactivate(): void
     {
         if ($this->user->id === 1) {
@@ -224,7 +271,7 @@ class ManageUser extends Component
         $this->showDeleteModal = false;
     }
 
-    // 🟢 UDFØRER SLETTEN/DEAKTIVERINGEN
+    // Udfører sletningen/deaktiveringen
     public function confirmDelete()
     {
         if ($this->user->id === 1 || $this->user->id === auth()->id() || $this->user->hasRole('Admin')) {
