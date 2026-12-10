@@ -81,9 +81,11 @@
     <div class="space-y-3 mt-4">
         @forelse($dialogMessages as $message)
             @php
-                $isOwn = $message->sender_id === auth()->id();
+                $isOwn = (int) $message->sender_id === (int) auth()->id();
+                $isKreditor = (bool) auth()->user()?->hasRole('Kreditor');
+                $canEditMessage = ! $isKreditor && $isOwn;
+                $canDeleteMessage = ! $isKreditor;
                 $senderName = $message->sender?->name ?? 'System';
-                $canManageMessages = ! auth()->user()?->hasRole('Kreditor');
             @endphp
 
             <div class="p-4 rounded-2xl border mb-3 transition-all {{ $isOwn ? 'bg-indigo-50/80 border-indigo-100 ml-6' : 'bg-white border-slate-200 mr-6 shadow-sm' }}">
@@ -97,10 +99,10 @@
                             {{ \Carbon\Carbon::parse($message->dato)->format('d-m-Y H:i') }}
                         </span>
 
-                        {{-- REDIGER & SLET KNAPPER (KUN MEDARBEJDERE) --}}
-                        @if($canManageMessages)
+                        {{-- REDIGER (KUN EGNE BESKEDER FOR IKKE-KREDITOR) & SLET (KUN IKKE-KREDITOR) --}}
+                        @if($canEditMessage || $canDeleteMessage)
                             <div class="flex items-center gap-2">
-                                @if($editingMessageId !== $message->id)
+                                @if($canEditMessage && $editingMessageId !== $message->id)
                                     <button 
                                         type="button" 
                                         wire:click="editMessage({{ $message->id }})"
@@ -110,20 +112,22 @@
                                     </button>
                                 @endif
 
-                                <button 
-                                    type="button" 
-                                    wire:click="confirmDeleteMessage({{ $message->id }})"
-                                    class="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
-                                    title="Flyt til papirkurv"
-                                >
-                                    🗑 Slet
-                                </button>
+                                @if($canDeleteMessage)
+                                    <button 
+                                        type="button" 
+                                        wire:click="confirmDeleteMessage({{ $message->id }})"
+                                        class="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                                        title="Flyt til papirkurv"
+                                    >
+                                        🗑 Slet
+                                    </button>
+                                @endif
                             </div>
                         @endif
                     </div>
                 </div>
 
-                @if($canManageMessages && $editingMessageId === $message->id)
+                @if($canEditMessage && $editingMessageId === $message->id)
                     <div class="space-y-2 mt-2">
                         <textarea 
                             wire:model="editingText" 
