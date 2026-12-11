@@ -686,7 +686,7 @@ class ImportExecuteController extends Controller
         $mapping = [];
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
-            'ktr'             => ['kontrakttype', 'kontrakt type', 'ktr', 'kontrakttype:', 'kontrakttype_navn'],
+            'ktr'             => ['kontrakttype','kontrakt type','lånetype','laanetyp','låne type','laane type','produktnavn','ktr','kontrakttype:','kontrakttype_navn'],
             'aktiv'           => ['aktiv', 'mærke', 'maerke', 'bil mærke', 'bil_mærke', 'bil mærke', 'genstand'],
             'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
             'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
@@ -835,5 +835,67 @@ class ImportExecuteController extends Controller
         $cleaned = preg_replace('/^(?:kr\.?\s*)+|(?:[\s\xc2\xa0]*kr\.?)+$/iu', '', $trimmed);
 
         return trim((string) $cleaned);
+    }
+
+    private function handleKtrImport(Sager $sag, ?string $ktrValue): ?string
+    {
+        if (empty($ktrValue)) {
+            return null;
+        }
+
+        $rawKtrValue = trim($ktrValue);
+        $lowerInput = mb_strtolower($rawKtrValue);
+        $compactInput = preg_replace('/[\s\-_.]+/u', '', $lowerInput);
+
+        try {
+            $ktr = KTR::query()
+                ->whereRaw('LOWER(tekst) = ?', [$lowerInput])
+                ->orWhereRaw('LOWER(forkortelse) = ?', [$lowerInput])
+                ->first();
+
+            if (! $ktr) {
+                $ktr = KTR::all()->first(function ($item) use ($compactInput) {
+                    $dbTekst = preg_replace('/[\s\-_.]+/u', '', mb_strtolower((string) $item->tekst));
+                    $dbFork = preg_replace('/[\s\-_.]+/u', '', mb_strtolower((string) $item->forkortelse));
+
+                    return ($dbTekst !== '' && $dbTekst === $compactInput)
+                        || ($dbFork !== '' && $dbFork === $compactInput);
+                });
+            }
+
+            if (! $ktr) {
+                $partialMap = [
+                    'financial lease' => 'Finansiel leasing',
+                    'operationel'     => 'Operationel leasing',
+                    'flex'            => 'Flex',
+                    'loan'            => 'Lån',
+                ];
+
+                foreach ($partialMap as $needle => $targetLabel) {
+                    if (str_contains($lowerInput, $needle)) {
+                        $ktr = KTR::query()
+                            ->whereRaw('LOWER(tekst) LIKE ?', ['%' . mb_strtolower($targetLabel) . '%'])
+                            ->first();
+                        break;
+                    }
+                }
+            }
+
+            if (! $ktr) {
+                $ktr = KTR::create([
+                    'tekst' => $rawKtrValue,
+                ]);
+            }
+
+            if ($ktr && method_exists($sag, 'ktr')) {
+                $sag->ktr()->syncWithoutDetaching([$ktr->id]);
+            }
+
+            return $ktr?->tekst ?? $rawKtrValue;
+        } catch (\Exception $e) {
+            Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
+
+            return null;
+        }
     }
 }
