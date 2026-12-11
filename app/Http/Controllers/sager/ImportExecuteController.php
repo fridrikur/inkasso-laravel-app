@@ -833,6 +833,24 @@ class ImportExecuteController extends Controller
 
     private function findOrCreateKtr(string $loanType): ?KTR
     {
+        $ktrCandidate = $mappedData['ktr'] ?? null;
+
+        dd($ktrCandidate);
+
+        if (empty($ktrCandidate)) {
+            foreach (['Lånetype', 'Låne Type', 'lånetype', 'låne type', 'Produktnavn', 'produktnavn'] as $key) {
+                if (! empty($extraCsvData[$key])) {
+                    $ktrCandidate = trim((string) $extraCsvData[$key]);
+                    break;
+                }
+            }
+        }
+
+        $ktrLabel = null;
+        if (! empty($ktrCandidate)) {
+            $ktrLabel = $this->handleKtrImport($sag, $ktrCandidate);
+        }
+
         $clean = trim($loanType);
         if ($clean === '') {
             return null;
