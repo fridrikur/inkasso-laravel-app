@@ -444,6 +444,17 @@
                                     deleteAction="confirmDeleteModal"
                                 />
                             @endif
+                            @if(($mode === 'trash' || $sag->trashed()) && $sag->isEligibleForGdprDeletion())
+                                <button
+                                    type="button"
+                                    wire:click="forceDeleteSag({{ $sag->id }})"
+                                    wire:confirm="Permanent GDPR-sletning. Dette kan IKKE fortrydes."
+                                    class="inline-flex items-center justify-center rounded-xl border border-red-200 bg-white p-2.5 text-red-600 shadow-sm transition hover:bg-red-50 cursor-pointer"
+                                    title="Permanent GDPR-sletning"
+                                >
+                                    🔥
+                                </button>
+                            @endif
                         </td>
                     </tr>
                 @empty

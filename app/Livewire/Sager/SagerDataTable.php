@@ -382,7 +382,7 @@ class SagerDataTable extends Component
 
         /*
         |--------------------------------------------------------------------------
-        | Filters
+        | Filters & search
         |--------------------------------------------------------------------------
         */
 
@@ -393,39 +393,58 @@ class SagerDataTable extends Component
 
         /*
         |--------------------------------------------------------------------------
-        | Sager data
+        | Relations, unread messages & sorting
         |--------------------------------------------------------------------------
         */
-        // I render() før $sagers = $query->...
+
         $kreditorRoleId = cache()->remember('role_id_kreditor', 3600, fn () =>
             \Spatie\Permission\Models\Role::where('name', 'Kreditor')->value('id')
         );
 
-        $sagers = $query
+        $allowedSortFields = [
+            'sagers.id',
+            'sagers.sagsnr',
+            'modtaget',
+            'sagers.created_at',
+            'sagers.deleted_at',
+        ];
+
+        $sortField = in_array($this->sortField, $allowedSortFields, true)
+            ? $this->sortField
+            : 'sagers.id';
+
+        $sortDirection = in_array(strtolower($this->sortDirection), ['asc', 'desc'], true)
+            ? strtolower($this->sortDirection)
+            : 'desc';
+
+        $query = $query
             ->with([
                 'debitor',
                 'kreditor',
-                'sagsbehandler', 
+                'sagsbehandler',
                 'ktr',
             ])
             ->withExists([
                 'dialogs as has_unread_messages' => function ($q) use ($kreditorRoleId) {
                     $q->whereHas('messages', function ($m) use ($kreditorRoleId) {
                         $m->whereNull('read_at')
-                        ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
-                            $u->select('model_id')
-                                ->from('model_has_roles')
-                                ->where('model_type', \App\Models\User::class)
-                                ->where('role_id', $kreditorRoleId);
-                        });
+                            ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
+                                $u->select('model_id')
+                                    ->from('model_has_roles')
+                                    ->where('model_type', \App\Models\User::class)
+                                    ->where('role_id', $kreditorRoleId);
+                            });
                     });
                 },
-            ])
-            ->orderBy(
-                $this->sortField,
-                $this->sortDirection
-            )
-            ->paginate($this->perPage);
+            ]);
+
+        if ($this->mode === 'trash' && $sortField === 'sagers.id') {
+            $query->orderByDesc('sagers.deleted_at');
+        } else {
+            $query->orderBy($sortField, $sortDirection);
+        }
+
+        $sagers = $query->paginate($this->perPage);
 
         /*
         |--------------------------------------------------------------------------
@@ -601,5 +620,61 @@ class SagerDataTable extends Component
             type: 'success',
             icon: 'check'
         );
+    }
+
+    public function forceDeleteSag($id): void
+    {
+        $sag = Sager::onlyTrashed()->findOrFail((int) $id);
+
+        if (! $sag->isEligibleForGdprDeletion()) {
+            $this->dispatch('toast', [
+                'message' => 'Sagen er ikke markeret til permanent GDPR-sletning.',
+                'type' => 'error',
+            ]);
+            return;
+        }
+
+        \DB::transaction(function () use ($sag) {
+            $this->performPermanentDelete($sag);
+        });
+
+        $this->dispatch('row-deleted', id: $sag->id);
+        $this->dispatch('toast', [
+            'message' => 'Sagen er slettet permanent (GDPR).',
+            'type' => 'success',
+        ]);
+
+        if ($this->uiMode === 'full') {
+            $this->loadKreditorStats();
+        }
+    }
+
+    protected function performPermanentDelete(Sager $sag): void
+    {
+        $sagId = $sag->id;
+
+        \App\Models\SagLock::where('sag_id', $sagId)->delete();
+
+        if (class_exists(\App\Models\SagEditRequest::class)) {
+            \App\Models\SagEditRequest::where('sag_id', $sagId)->delete();
+        }
+
+        $sag->debitor()->detach();
+        $sag->kreditor()->detach();
+        $sag->sagsbehandler()->detach();
+        $sag->konsulent()?->detach();
+        $sag->tokens()->detach();
+
+        $sag->status()->detach();
+        $sag->ktr()->detach();
+        $sag->bemaerkning()->detach();
+        $sag->afslutning()->detach();
+        $sag->udlaeg()->detach();
+
+        $sag->dialogs()->delete();
+        $sag->dokumenter()->delete();
+        $sag->activities()->delete();
+
+        $sag->forceDelete();
     }
 }

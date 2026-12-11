@@ -533,7 +533,9 @@ Route::post('/sager/release-lock', function (Request $request) {
     return response()->noContent();
 })->middleware('auth')->name('sager.release-lock');
 
-Route::get('/sager/papirkurv', \App\Livewire\Sager\Papirkurv::class)->name('sager.papirkurv');
+Route::get('/sager/papirkurv', \App\Livewire\Sager\SagerDataTable::class)
+    ->defaults('mode', 'trash')
+    ->name('sager.papirkurv');
 
 Route::get('/two-factor-login', TwoFactorLogin::class)->name('two-factor.login');
 Route::get('/two-factor-setup-required', TwoFactorSetupRequired::class)->name('two-factor.setup-required');
