@@ -178,17 +178,16 @@
                     {{-- DEBITOR --}}
                     <td class="px-6 py-4 whitespace-nowrap">
                         <div class="text-sm text-gray-700">
-                            {{ $sager->debitor->first()?->navn ?? ($sager->debitor_navn ?: '-') }}
+                            {{ $sager->debitor->pluck('navn')->filter()->implode(', ') ?: ($sager->debitor_navn ?: '-') }}
                         </div>
                     </td>
 
                     {{-- KREDITOR --}}
                     <td class="px-6 py-4 whitespace-nowrap">
                         <div class="text-sm text-gray-700">
-                            {{ $sager->kreditor->first()?->navn ?? ($sager->kreditor_navn ?: '-') }}
+                            {{ $sager->kreditor->pluck('navn')->filter()->implode(', ') ?: ($sager->kreditor_navn ?: '-') }}
                         </div>
                     </td>
-
 
                     {{-- LIVE EDITING --}}
                     @if($mode === 'live_editing')

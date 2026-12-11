@@ -7,10 +7,10 @@ use App\Models\Sager;
 trait BuildsSagerQuery
 {
     protected function baseSagerQuery()
-    {
-        // 1. Start med en ren og hurtig query på Sager
-        $query = Sager::query()->select('sagers.*');
-
+{
+    $query = Sager::query()
+        ->select('sagers.*')
+        ->with(['debitor', 'kreditor']);
         // 2. Tilføj søgning via subqueries (meget hurtigere end INNER JOINs)
         $query->when(property_exists($this, 'search') && !empty($this->search), function ($q) {
             $q->where(function ($sub) {
