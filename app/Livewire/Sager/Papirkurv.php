@@ -7,12 +7,20 @@ use Livewire\WithPagination;
 use App\Models\Sager;
 use Illuminate\Support\Facades\DB;
 use App\Traits\BuildsSagerQuery;
+use Livewire\Attributes\On;
 
 class Papirkurv extends Component
 {
     use WithPagination, BuildsSagerQuery;
 
-    public $mode = 'trash';
+    #[On('restoreSag')]
+    public function restoreSag($id)
+    {
+        $this->sagToRestoreId = (int) $id;
+        $this->showRestoreModal = true;
+    }
+
+public $mode = 'trash';
     public int $trashCount = 0;
 
     public bool $showEmptyTrashModal = false;
@@ -28,12 +36,6 @@ class Papirkurv extends Component
         return view('livewire.sager.papirkurv', [
             'sagers' => $query->paginate(25),
         ]);
-    }
-
-    public function restoreSag($id)
-    {
-        $this->sagToRestoreId = $id;
-        $this->showRestoreModal = true;
     }
 
     public function cancelRestoreSag()

@@ -235,7 +235,8 @@
 
                                 {{-- RESTORE --}}
                                 <button
-                                    wire:click="restoreSag({{ $sager->id }})"
+                                    type="button"
+                                    wire:click="$dispatch('restoreSag', { id: {{ $sager->id }} })"
                                     class="inline-flex items-center justify-center rounded-xl border border-green-200 bg-white p-2.5 text-green-600 shadow-sm transition hover:bg-green-50"
                                     title="Gendan sag"
                                 >
