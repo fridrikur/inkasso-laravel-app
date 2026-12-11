@@ -541,20 +541,6 @@ class ImportExecuteController extends Controller
         ?string $ktrLabel,
         ?string $klientSummary
     ): void {
-        $relationName = null;
-        foreach (['historik', 'historikker', 'sagsHistorik', 'logs', 'log'] as $candidate) {
-            if (method_exists($sag, $candidate)) {
-                $relationName = $candidate;
-                break;
-            }
-        }
-
-        if (! $relationName) {
-            Log::warning("Import-historik: Ingen historik-relation fundet på Sager-modellen for sag #{$sag->sagsnr}.");
-
-            return;
-        }
-
         $parts = ["{$actionLabel} via import (session #{$session->id}, kreditor: {$kreditor->navn})"];
 
         if ($ktrLabel) {
@@ -566,39 +552,20 @@ class ImportExecuteController extends Controller
             $parts[] = "Klientinformation: " . Str::limit((string) $compactSummary, 350);
         }
 
-        $message = implode(' | ', $parts);
-        $userId = auth()->id() ?? 1;
+        $messageText = implode(' | ', $parts);
 
         try {
-            $relation = $sag->{$relationName}();
-            $relatedModel = $relation->getRelated();
-            $table = $relatedModel->getTable();
+            $dialog = $sag->dialogs()->firstOrCreate([
+                'type' => 'historik',
+            ]);
 
-            $payload = [];
-            foreach (['tekst', 'beskrivelse', 'handling', 'note', 'kommentar'] as $col) {
-                if (Schema::hasColumn($table, $col)) {
-                    $payload[$col] = $message;
-                    break;
-                }
-            }
-
-            if (Schema::hasColumn($table, 'type')) {
-                $payload['type'] = 'import';
-            }
-
-            if (Schema::hasColumn($table, 'user_id')) {
-                $payload['user_id'] = $userId;
-            }
-
-            if (empty($payload)) {
-                Log::warning("Import-historik: Kunne ikke finde tekst/beskrivelse-kolonne på tabel '{$table}'.");
-
-                return;
-            }
-
-            $relation->create($payload);
+            $dialog->messages()->create([
+                'sender_id' => auth()->id() ?? 1,
+                'tekst'     => $messageText,
+                'dato'      => now(),
+            ]);
         } catch (\Exception $e) {
-            Log::error("Kunne ikke skrive importhistorik for sag #{$sag->sagsnr}: " . $e->getMessage());
+            Log::error("Kunne ikke oprette historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
     }
 
