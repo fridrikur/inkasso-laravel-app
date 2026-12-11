@@ -686,7 +686,7 @@ class ImportExecuteController extends Controller
         $mapping = [];
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
-            'ktr'             => ['kontrakttype','kontrakt type','lånetype','laanetyp','låne type', 'lane_type', 'laane_type', 'laane type','produktnavn','ktr','kontrakttype:','kontrakttype_navn'],
+            'ktr'             => ['kontrakttype','kontrakt type','lånetype','laanetyp','låne type', 'lane_type', 'laane_type', 'laane type','produktnavn','ktr','kontrakttype:','kontrakttype_navn', 'Låne_Type'],
             'aktiv'           => ['aktiv', 'mærke', 'maerke', 'bil mærke', 'bil_mærke', 'bil mærke', 'genstand'],
             'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
             'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
