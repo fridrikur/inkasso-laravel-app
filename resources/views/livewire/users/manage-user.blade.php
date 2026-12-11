@@ -421,7 +421,7 @@
         </div>
     @endif
     @if($showResetTwoFactorModal)
-    <div wire:key="reset-2fa-modal" class="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div wire:key="reset-2fa-modal" class="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
         <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-5">
             <div class="flex items-start gap-3.5">
                 <div class="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center text-xl shrink-0">
