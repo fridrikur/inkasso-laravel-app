@@ -11,15 +11,17 @@ class TwilioService
     protected ?Client $client = null;
     protected string $verifySid = '';
     protected string $fromNumber = '+4529609033';
- 
+
     public function __construct(?SettingsService $settings = null)
     {
         $settings ??= app(SettingsService::class);
 
-        $sid            = (string) $settings->get('twilio_sid', config('services.twilio.sid', ''));
-        $token          = (string) $settings->get('twilio_token', config('services.twilio.token', ''));
-        $this->verifySid  = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
-        $this->fromNumber = (string) $settings->get('twilio_from_number', config('services.twilio.from', ''));
+        $sid           = (string) $settings->get('twilio_sid', config('services.twilio.sid', ''));
+        $token         = (string) $settings->get('twilio_token', config('services.twilio.token', ''));
+        $this->verifySid = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
+
+        $configuredFrom = (string) $settings->get('twilio_from_number', config('services.twilio.from', ''));
+        $this->fromNumber = trim($configuredFrom) !== '' ? trim($configuredFrom) : '+4529609033';
 
         if ($sid !== '' && $token !== '') {
             $this->client = new Client($sid, $token);
