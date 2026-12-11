@@ -288,4 +288,28 @@ class ManageUser extends Component
 
         return redirect()->route('users.index');
     }
+
+    public function resetTwoFactor(): void
+    {
+        if (! (auth()->user()?->hasRole('Admin') ?? false)) {
+            $this->dispatch('toast', [
+                'message' => 'Kun administratorer kan nulstille 2-faktor godkendelse.',
+                'type'    => 'error',
+            ]);
+            return;
+        }
+
+        $this->user->forceFill([
+            'two_factor_secret'         => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at'   => null,
+        ])->save();
+
+        $this->user->refresh();
+
+        $this->dispatch('toast', [
+            'message' => "2-faktor godkendelse er nulstillet for {$this->user->name}.",
+            'type'    => 'success',
+        ]);
+    }
 }

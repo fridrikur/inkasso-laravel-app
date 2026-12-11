@@ -303,6 +303,31 @@
                             <p class="text-[11px] text-slate-400 mt-1">Kun Admin kan ændre mobilnummeret til 2FA/SMS. 8-cifrede danske numre får +45.</p>
                             @error('mobil') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
+
+                        <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">To-faktor godkendelse</span>
+                            <p class="font-bold {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'text-emerald-700' : 'text-slate-800' }}">
+                                {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'Tilsluttet' : 'Ikke aktiveret' }}
+                            </p>
+                        </div>
+
+                        @role('Admin')
+                            @if($user->two_factor_secret || $user->two_factor_confirmed_at)
+                                <button
+                                    type="button"
+                                    wire:click="resetTwoFactor"
+                                    wire:confirm="Er du sikker på, at du vil nulstille 2-faktor godkendelse for {{ $user->name }}?"
+                                    wire:loading.attr="disabled"
+                                    wire:target="resetTwoFactor"
+                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 font-bold text-[11px] transition cursor-pointer shrink-0 disabled:opacity-50"
+                                >
+                                    <span wire:loading.remove wire:target="resetTwoFactor">🔄 Nulstil 2FA</span>
+                                    <span wire:loading wire:target="resetTwoFactor">Nulstiller...</span>
+                                </button>
+                            @endif
+                        @endrole
+                    </div>
                     @endrole
 
                     <div>
