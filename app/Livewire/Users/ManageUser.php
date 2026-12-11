@@ -293,6 +293,7 @@ class ManageUser extends Component
 
     public function openResetTwoFactorModal(): void
     {
+        dd($this);
         $this->showResetTwoFactorModal = true;
     }
 
