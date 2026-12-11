@@ -1,7 +1,6 @@
-@role('Admin')
 <div class="space-y-6">
-
-    {{-- BREADCRUMB & TOP ACTIONS --}}
+    @role('Admin')
+{{-- BREADCRUMB & TOP ACTIONS --}}
     <div class="flex items-center justify-between">
         <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <a href="{{ route('users.index') }}" class="hover:text-slate-800 transition">Brugere</a>
@@ -458,5 +457,5 @@
             </div>
         </div>
     @endif
-</div>
 @endrole
+</div>
