@@ -123,9 +123,9 @@ class TwoFactorSetupRequired extends Component
         $this->phone = $normalizedPhone;
 
         if ($this->user->mobil !== $normalizedPhone) {
-            $this->user->update([
+            $this->user->forceFill([
                 'mobil' => $normalizedPhone,
-            ]);
+            ])->save();
         }
 
         $smsCode = random_int(100000, 999999);
@@ -137,7 +137,7 @@ class TwoFactorSetupRequired extends Component
             );
 
             if ($sent === false) {
-                $this->addError('phone', 'SMS-koden kunne ikke sendes. Kontrollér telefonnummeret og prøv igen.');
+                $this->addError('phone', 'SMS-koden kunne ikke sendes. Kontrollér telefonnummeret og Twilio-loggen.');
                 return;
             }
         } catch (\Throwable $e) {
@@ -161,18 +161,24 @@ class TwoFactorSetupRequired extends Component
 
     private function normalizePhoneNumber(string $rawPhone): ?string
     {
-        if (method_exists($this->user, 'mfaPhone')) {
-            $temp = clone $this->user;
-            $temp->mobil = $rawPhone;
-            return $temp->mfaPhone();
-        }
-
-        $cleaned = preg_replace('/[^\d+]/', '', $rawPhone);
+        $cleaned = preg_replace('/[^\d+]/', '', trim($rawPhone));
         if (! $cleaned) {
             return null;
         }
 
-        if (! str_starts_with($cleaned, '+') && strlen($cleaned) === 8) {
+        if (str_starts_with($cleaned, '+')) {
+            return $cleaned;
+        }
+
+        if (str_starts_with($cleaned, '0045')) {
+            return '+45' . substr($cleaned, 4);
+        }
+
+        if (strlen($cleaned) === 11 && str_starts_with($cleaned, '1')) {
+            return '+' . $cleaned;
+        }
+
+        if (strlen($cleaned) === 8) {
             return '+45' . $cleaned;
         }
 
