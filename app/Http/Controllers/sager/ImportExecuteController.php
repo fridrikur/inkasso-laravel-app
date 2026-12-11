@@ -850,7 +850,6 @@ class ImportExecuteController extends Controller
         $lower = mb_strtolower($clean);
         $compact = preg_replace('/[\s\-_.]+/u', '', $lower);
 
-        // 1. Direkte opslag på tekst eller forkortelse (ignorerer store/små bogstaver)
         $ktr = KTR::query()
             ->whereRaw('LOWER(tekst) = ?', [$lower])
             ->orWhereRaw('LOWER(forkortelse) = ?', [$lower])
@@ -860,7 +859,6 @@ class ImportExecuteController extends Controller
             return $ktr;
         }
 
-        // 2. Normaliseret opslag (f.eks. mellemrum, bindestreger eller punktummer)
         $ktr = KTR::query()
             ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
             ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
@@ -870,7 +868,6 @@ class ImportExecuteController extends Controller
             return $ktr;
         }
 
-        // 3. Findes ikke i databasen -> opret ny KTR-række
         return KTR::create([
             'tekst' => $clean,
         ]);
