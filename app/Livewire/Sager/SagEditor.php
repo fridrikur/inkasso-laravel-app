@@ -1546,7 +1546,7 @@ class SagEditor extends Component
     public function updateStatusHeader($value): void
     {
         $statusId = ($value === '' || $value === null) ? null : $value;
-        $this->form['status'] = $statusId;
+        $this->form->status = $statusId;
 
         if ($this->sag?->exists) {
             $this->sag->update(['status' => $statusId]);
