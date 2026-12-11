@@ -145,7 +145,7 @@ Route::get('/internal/force-logout', function (Illuminate\Http\Request $request)
 Route::middleware('auth')->post('/internal/keep-alive', function () {
     session()->put('last_active_at', now()->timestamp);
     return response()->noContent();
-})
+});
 
 /*
 |--------------------------------------------------------------------------
