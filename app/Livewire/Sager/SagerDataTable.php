@@ -590,4 +590,16 @@ class SagerDataTable extends Component
             $this->importFromStorage();
         }
     }
+
+    public function restoreSag($id): void
+    {
+        $sag = Sager::onlyTrashed()->findOrFail((int) $id);
+        $sag->restore();
+
+        $this->dispatch('toast',
+            message: 'Sag blev succesfuldt gendannet fra papirkurv.',
+            type: 'success',
+            icon: 'check'
+        );
+    }
 }
