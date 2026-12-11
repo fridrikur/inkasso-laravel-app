@@ -430,6 +430,7 @@ class ImportExecuteController extends Controller
             $ktrLabel = $this->handleKtrImport($sag, $mappedData['ktr']);
         }
 
+        dd($extraCsvData);
         $klientSummary = $this->createKlientinfoImportBubble($sag, $extraCsvData);
         $this->recordImportHistory($sag, $kreditor, $session, $actionLabel, $ktrLabel, $klientSummary);
     }
