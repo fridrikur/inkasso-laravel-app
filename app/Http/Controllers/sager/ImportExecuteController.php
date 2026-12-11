@@ -541,7 +541,17 @@ class ImportExecuteController extends Controller
         ?string $ktrLabel,
         ?string $klientSummary
     ): void {
-        if (! method_exists($sag, 'historik')) {
+        $relationName = null;
+        foreach (['historik', 'historikker', 'sagsHistorik', 'logs', 'log'] as $candidate) {
+            if (method_exists($sag, $candidate)) {
+                $relationName = $candidate;
+                break;
+            }
+        }
+
+        if (! $relationName) {
+            Log::warning("Import-historik: Ingen historik-relation fundet på Sager-modellen for sag #{$sag->sagsnr}.");
+
             return;
         }
 
@@ -553,15 +563,40 @@ class ImportExecuteController extends Controller
 
         if ($klientSummary) {
             $compactSummary = preg_replace('/\s+/', ' ', $klientSummary);
-            $parts[] = "Klientinformation: " . Str::limit((string) $compactSummary, 300);
+            $parts[] = "Klientinformation: " . Str::limit((string) $compactSummary, 350);
         }
 
+        $message = implode(' | ', $parts);
+        $userId = auth()->id() ?? 1;
+
         try {
-            $sag->historik()->create([
-                'tekst'      => implode(' | ', $parts),
-                'user_id'    => auth()->id() ?? 1,
-                'created_at' => now(),
-            ]);
+            $relation = $sag->{$relationName}();
+            $relatedModel = $relation->getRelated();
+            $table = $relatedModel->getTable();
+
+            $payload = [];
+            foreach (['tekst', 'beskrivelse', 'handling', 'note', 'kommentar'] as $col) {
+                if (Schema::hasColumn($table, $col)) {
+                    $payload[$col] = $message;
+                    break;
+                }
+            }
+
+            if (Schema::hasColumn($table, 'type')) {
+                $payload['type'] = 'import';
+            }
+
+            if (Schema::hasColumn($table, 'user_id')) {
+                $payload['user_id'] = $userId;
+            }
+
+            if (empty($payload)) {
+                Log::warning("Import-historik: Kunne ikke finde tekst/beskrivelse-kolonne på tabel '{$table}'.");
+
+                return;
+            }
+
+            $relation->create($payload);
         } catch (\Exception $e) {
             Log::error("Kunne ikke skrive importhistorik for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
