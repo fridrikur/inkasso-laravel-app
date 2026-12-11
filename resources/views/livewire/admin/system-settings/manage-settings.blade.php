@@ -525,6 +525,85 @@
                     Vælg 2FA Metodetype
                 </label>
 
+                @if($two_factor_provider === 'twilio')
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                                Twilio API Konfiguration
+                            </h3>
+                            <p class="text-[11px] text-slate-500 mt-0.5">
+                                Indtast legitimationsoplysninger fra Twilio Console. Hvis felterne er tomme, bruges .env fallback.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            wire:click="testTwilioConnection"
+                            wire:loading.attr="disabled"
+                            class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] transition cursor-pointer disabled:opacity-50"
+                        >
+                            <span wire:loading.remove wire:target="testTwilioConnection">📡 Test forbindelse</span>
+                            <span wire:loading wire:target="testTwilioConnection">Tester...</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Account SID
+                            </label>
+                            <input
+                                type="text"
+                                wire:model="twilio_sid"
+                                placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono focus:border-indigo-500 outline-none"
+                            >
+                            @error('twilio_sid') <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Auth Token
+                            </label>
+                            <input
+                                type="password"
+                                wire:model="twilio_token"
+                                placeholder="••••••••••••••••••••••••••••••••"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono focus:border-indigo-500 outline-none"
+                            >
+                            @error('twilio_token') <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Afsendernummer (From Number)
+                            </label>
+                            <input
+                                type="text"
+                                wire:model="twilio_from_number"
+                                placeholder="+17406796883"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono focus:border-indigo-500 outline-none"
+                            >
+                            @error('twilio_from_number') <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Verify Service SID (Valgfri)
+                            </label>
+                            <input
+                                type="text"
+                                wire:model="twilio_verify_sid"
+                                placeholder="VAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono focus:border-indigo-500 outline-none"
+                            >
+                            @error('twilio_verify_sid') <span class="text-rose-500 text-[11px] mt-1 block">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+                </div>
+            @endif
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label class="flex items-center gap-3 p-3.5 rounded-2xl border transition cursor-pointer {{ $two_factor_provider === 'totp' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50' }}">
                         <input 

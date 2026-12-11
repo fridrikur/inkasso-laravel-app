@@ -10,25 +10,24 @@ class TwilioService
 {
     protected ?Client $client = null;
     protected string $verifySid = '';
-    protected string $fromNumber = '+17406796883';
+    protected string $fromNumber = '';
+    public ?string $lastError = null;
 
     public function __construct(?SettingsService $settings = null)
     {
         $settings ??= app(SettingsService::class);
 
-        $sid           = (string) $settings->get('twilio_sid', config('services.twilio.sid', ''));
-        $token         = (string) $settings->get('twilio_token', config('services.twilio.token', ''));
-        $this->verifySid = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
-
-        $configuredFrom = (string) $settings->get('twilio_from_number', config('services.twilio.from', ''));
-        $this->fromNumber = trim($configuredFrom) !== '' ? trim($configuredFrom) : '+17406796883';
+        $sid              = trim((string) $settings->get('twilio_sid', config('services.twilio.sid', '')));
+        $token            = trim((string) $settings->get('twilio_token', config('services.twilio.token', '')));
+        $this->verifySid  = trim((string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', '')));
+        $this->fromNumber = trim((string) $settings->get('twilio_from_number', config('services.twilio.from', '')));
 
         if ($sid !== '' && $token !== '') {
             $this->client = new Client($sid, $token);
         }
     }
 
-    protected function formatDanishPhone(string $phone): string
+    protected function formatPhone(string $phone): string
     {
         $clean = preg_replace('/[^\d+]/', '', trim($phone)) ?? '';
 
@@ -40,7 +39,6 @@ class TwilioService
             return '+45' . substr($clean, 4);
         }
 
-        // US/Canada nummer indtastet uden + (1 + 10 cifre = 11 cifre)
         if (strlen($clean) === 11 && str_starts_with($clean, '1')) {
             return '+' . $clean;
         }
@@ -52,18 +50,28 @@ class TwilioService
         return '+45' . ltrim($clean, '0');
     }
 
-    /**
-     * Send SMS-besked (bruges af 2FA SMS-flow med sessionskode)
-     */
     public function sendSms(string $phone, string $message): bool
     {
-        if (! $this->client || $this->fromNumber === '' || trim($phone) === '') {
+        $this->lastError = null;
+
+        if (! $this->client) {
+            $this->lastError = 'Twilio Account SID eller Auth Token mangler i Systemindstillinger.';
+            return false;
+        }
+
+        if ($this->fromNumber === '') {
+            $this->lastError = 'Twilio Afsendernummer mangler i Systemindstillinger.';
+            return false;
+        }
+
+        if (trim($phone) === '') {
+            $this->lastError = 'Modtagerens telefonnummer mangler.';
             return false;
         }
 
         try {
             $this->client->messages->create(
-                $this->formatDanishPhone($phone),
+                $this->formatPhone($phone),
                 [
                     'from' => $this->fromNumber,
                     'body' => $message,
@@ -72,52 +80,8 @@ class TwilioService
 
             return true;
         } catch (Throwable $e) {
+            $this->lastError = $e->getMessage();
             Log::warning('Twilio sendSms fejlede: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Send 2FA Verifikationskode via Twilio Verify SMS
-     */
-    public function sendVerificationCode(string $phone): bool
-    {
-        if (! $this->client || $this->verifySid === '' || trim($phone) === '') {
-            return false;
-        }
-
-        try {
-            $this->client->verify->v2->services($this->verifySid)
-                ->verifications
-                ->create($this->formatDanishPhone($phone), 'sms', ['locale' => 'da']);
-
-            return true;
-        } catch (Throwable $e) {
-            Log::warning('Twilio sendVerificationCode fejlede: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Bekræft indtastet 2FA kode via Twilio Verify
-     */
-    public function checkVerificationCode(string $phone, string $code): bool
-    {
-        if (! $this->client || $this->verifySid === '' || trim($phone) === '' || trim($code) === '') {
-            return false;
-        }
-
-        try {
-            $verificationCheck = $this->client->verify->v2->services($this->verifySid)
-                ->verificationChecks
-                ->create([
-                    'to'   => $this->formatDanishPhone($phone),
-                    'code' => trim($code),
-                ]);
-
-            return $verificationCheck->status === 'approved';
-        } catch (Throwable $e) {
-            Log::warning('Twilio checkVerificationCode fejlede: ' . $e->getMessage());
             return false;
         }
     }

@@ -42,7 +42,6 @@ class CheckTwoFactorStatus
             if ($providerType === 'twilio') {
                 $phone = trim((string) ($user->mobil ?? $user->tlf ?? ''));
 
-                // Mangler brugeren telefonnummer, send dem til 2FA-opsætning
                 if ($phone === '') {
                     session(['2fa_setup_user_id' => $user->id]);
                     auth()->guard('web')->logout();
@@ -50,8 +49,16 @@ class CheckTwoFactorStatus
                     return redirect()->route('two-factor.setup-required');
                 }
 
-                app(TwilioService::class)->sendVerificationCode($phone);
-                session(['2fa_twilio_sent' => true]);
+                $loginCode = random_int(100000, 999999);
+                session([
+                    '2fa_login_sms_code' => $loginCode,
+                    '2fa_twilio_sent'    => true,
+                ]);
+
+                app(TwilioService::class)->sendSms(
+                    $phone,
+                    "Din engangskode til login er: {$loginCode}"
+                );
             }
 
             session(['2fa_user_id' => $user->id]);

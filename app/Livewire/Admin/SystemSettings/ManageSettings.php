@@ -69,6 +69,7 @@ class ManageSettings extends Component
     public string $twilio_token = '';
     public string $twilio_verify_sid = '';
     public bool $twilio_enabled = false;
+    public string $twilio_from_number = '';
 
     // 2FA Indstillinger
     public bool $enable_2fa = true;
@@ -90,6 +91,12 @@ class ManageSettings extends Component
 
         $settings = app(SettingsService::class);
         $currentRequestUrl = request()->getSchemeAndHttpHost();
+
+        //twilio
+        $this->twilio_sid         = (string) $settings->get('twilio_sid', config('services.twilio.sid', ''));
+        $this->twilio_token       = (string) $settings->get('twilio_token', config('services.twilio.token', ''));
+        $this->twilio_from_number = (string) $settings->get('twilio_from_number', config('services.twilio.from', '+17406796883'));
+        $this->twilio_verify_sid  = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
 
         $this->allowed_ips = $settings->get('allowed_ips', '');
 
@@ -210,13 +217,13 @@ class ManageSettings extends Component
         $settings->set('theme_sag_editor_wrapper_bg', $this->theme_sag_editor_wrapper_bg);
         $settings->set('theme_sag_editor_header', $this->theme_sag_editor_header);
 
-        $settings->set('twilio_sid', trim($this->twilio_sid));
-        $settings->set('twilio_token', trim($this->twilio_token));
-        $settings->set('twilio_verify_sid', trim($this->twilio_verify_sid));
-        $settings->set('twilio_enabled', $this->twilio_enabled);
-
         $settings->set('enable_2fa', $this->enable_2fa);
         $settings->set('two_factor_provider', $this->two_factor_provider);
+
+        $settings->set('twilio_sid', trim($this->twilio_sid));
+        $settings->set('twilio_token', trim($this->twilio_token));
+        $settings->set('twilio_from_number', trim($this->twilio_from_number));
+        $settings->set('twilio_verify_sid', trim($this->twilio_verify_sid));
 
         foreach ($this->role_2fa as $roleId => $required) {
             Role::where('id', $roleId)->update([
@@ -314,6 +321,31 @@ class ManageSettings extends Component
         $this->reset(['dbUnlockInput', 'dbUnlockError']);
     }
     
+    public function testTwilioConnection(): void
+    {
+        $sid   = trim($this->twilio_sid) ?: (string) config('services.twilio.sid', '');
+        $token = trim($this->twilio_token) ?: (string) config('services.twilio.token', '');
+        $from  = trim($this->twilio_from_number) ?: (string) config('services.twilio.from', '');
+
+        if ($sid === '' || $token === '' || $from === '') {
+            $this->dispatch('toast', message: 'Udfyld Account SID, Auth Token og Afsendernummer først.', type: 'error');
+            return;
+        }
+
+        try {
+            $client = new \Twilio\Rest\Client($sid, $token);
+            $account = $client->api->v2010->accounts($sid)->fetch();
+
+            $this->dispatch(
+                'toast',
+                message: "Forbindelse OK ({$account->friendlyName} - Status: {$account->status}).",
+                type: 'success'
+            );
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', message: 'Twilio fejl: ' . $e->getMessage(), type: 'error');
+        }
+    }
+
     public function render()
     {
         return view('livewire.admin.system-settings.manage-settings', [

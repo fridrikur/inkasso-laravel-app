@@ -126,18 +126,23 @@ class TwoFactorSetupRequired extends Component
             $this->user->forceFill([
                 'mobil' => $normalizedPhone,
             ])->save();
+            $this->user->refresh();
         }
 
         $smsCode = random_int(100000, 999999);
+        $twilio = app(TwilioService::class);
 
         try {
-            $sent = app(TwilioService::class)->sendSms(
+            $sent = $twilio->sendSms(
                 $normalizedPhone,
                 "Din verifikationskode til 2FA-opsætning er: {$smsCode}"
             );
 
-            if ($sent === false) {
-                $this->addError('phone', 'SMS-koden kunne ikke sendes. Kontrollér telefonnummeret og Twilio-loggen.');
+            if (! $sent) {
+                $this->addError(
+                    'phone',
+                    $twilio->lastError ?? 'SMS-koden kunne ikke sendes. Kontrollér telefonnummeret og Twilio-loggen.'
+                );
                 return;
             }
         } catch (\Throwable $e) {
