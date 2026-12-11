@@ -747,47 +747,6 @@ class ImportExecuteController extends Controller
         return $mapping;
     }
 
-    private function handleKtrImport(Sager $sag, ?string $ktrValue): ?string
-    {
-        if (empty($ktrValue)) {
-            return null;
-        }
-
-        $rawKtrValue = trim($ktrValue);
-        $lowerInput = mb_strtolower($rawKtrValue);
-        $normalizedInput = mb_strtolower(preg_replace('/[\s\-_.]+/', '', $rawKtrValue));
-
-        try {
-            $ktr = KTR::query()
-                ->whereRaw('LOWER(tekst) = ?', [$lowerInput])
-                ->orWhereRaw('LOWER(forkortelse) = ?', [$lowerInput])
-                ->first();
-
-            if (! $ktr) {
-                $ktr = KTR::query()
-                    ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$normalizedInput])
-                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$normalizedInput])
-                    ->first();
-            }
-
-            if (! $ktr) {
-                $ktr = KTR::create([
-                    'tekst' => $rawKtrValue,
-                ]);
-            }
-
-            if ($ktr && method_exists($sag, 'ktr')) {
-                $sag->ktr()->syncWithoutDetaching([$ktr->id]);
-            }
-
-            return $ktr?->tekst ?? $rawKtrValue;
-        } catch (\Exception $e) {
-            Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
-
-            return null;
-        }
-    }
-
     private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
     {
         $flippedMapping = array_flip(array_filter($userMapping));
