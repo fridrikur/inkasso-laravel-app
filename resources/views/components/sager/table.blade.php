@@ -181,7 +181,7 @@
         {{ $sager->debitor->pluck('navn')->filter()->implode(', ') ?: ($sager->debitor_navn ?: '-') }}
     </div>
     <td class="px-6 py-4 font-medium text-slate-800">
-                            {{ $sager->debitor_navn ?? $sag->debitor->first()?->navn ?? '-' }}
+                            {{ $sager->debitor_navn ?? $sager->debitor->first()?->navn ?? '-' }}
                         </td>
 
 </td>
