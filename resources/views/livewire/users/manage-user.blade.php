@@ -314,11 +314,10 @@
 
                         @role('Admin')
                             @if($user->two_factor_secret || $user->two_factor_confirmed_at)
-                                <<button
+                                <button
                                     type="button"
                                     wire:click="openResetTwoFactorModal"
-                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 font-bold text-[11px] transition cursor-pointer shrink-0"
-                                >
+                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 font-bold text-[11px] transition cursor-pointer shrink-0">
                                     🔄 Nulstil 2FA
                                 </button>
                             @endif
