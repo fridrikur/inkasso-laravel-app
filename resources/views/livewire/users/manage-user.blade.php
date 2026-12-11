@@ -314,16 +314,12 @@
 
                         @role('Admin')
                             @if($user->two_factor_secret || $user->two_factor_confirmed_at)
-                                <button
+                                <<button
                                     type="button"
-                                    wire:click="resetTwoFactor"
-                                    wire:confirm="Er du sikker på, at du vil nulstille 2-faktor godkendelse for {{ $user->name }}?"
-                                    wire:loading.attr="disabled"
-                                    wire:target="resetTwoFactor"
-                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 font-bold text-[11px] transition cursor-pointer shrink-0 disabled:opacity-50"
+                                    wire:click="openResetTwoFactorModal"
+                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 font-bold text-[11px] transition cursor-pointer shrink-0"
                                 >
-                                    <span wire:loading.remove wire:target="resetTwoFactor">🔄 Nulstil 2FA</span>
-                                    <span wire:loading wire:target="resetTwoFactor">Nulstiller...</span>
+                                    🔄 Nulstil 2FA
                                 </button>
                             @endif
                         @endrole
@@ -431,5 +427,41 @@
             </div>
         </div>
     @endif
+    @if($showResetTwoFactorModal)
+        <div class="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-5">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                        ⚠️
+                    </div>
+                    <div class="space-y-1">
+                        <h3 class="text-base font-bold text-slate-900">
+                            Bekræft nulstilling af 2FA
+                        </h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Er du sikker på, at du vil nulstille 2-faktor godkendelse for {{ $user->name }}?
+                        </p>
+                    </div>
+                </div>
 
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button
+                        type="button"
+                        wire:click="closeResetTwoFactorModal"
+                        class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer"
+                    >
+                        Annuller
+                    </button>
+
+                    <button
+                        type="button"
+                        wire:click="resetTwoFactor"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    >
+                        Bekræft nulstilling
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

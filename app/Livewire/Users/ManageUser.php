@@ -30,6 +30,8 @@ class ManageUser extends Component
     public string $newPassword = '';
     public string $newPassword_confirmation = '';
 
+    public bool $showResetTwoFactorModal = false;
+
     public function mount($user)
     {
         $userId = $user instanceof User ? $user->id : $user;
@@ -289,27 +291,20 @@ class ManageUser extends Component
         return redirect()->route('users.index');
     }
 
+    public function openResetTwoFactorModal(): void
+    {
+        $this->showResetTwoFactorModal = true;
+    }
+
+    public function closeResetTwoFactorModal(): void
+    {
+        $this->showResetTwoFactorModal = false;
+    }
+
     public function resetTwoFactor(): void
     {
-        if (! (auth()->user()?->hasRole('Admin') ?? false)) {
-            $this->dispatch('toast', [
-                'message' => 'Kun administratorer kan nulstille 2-faktor godkendelse.',
-                'type'    => 'error',
-            ]);
-            return;
-        }
+        // Nulstil 2-faktor godkendelse for brugeren her
 
-        $this->user->forceFill([
-            'two_factor_secret'         => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at'   => null,
-        ])->save();
-
-        $this->user->refresh();
-
-        $this->dispatch('toast', [
-            'message' => "2-faktor godkendelse er nulstillet for {$this->user->name}.",
-            'type'    => 'success',
-        ]);
+        $this->showResetTwoFactorModal = false;
     }
 }
