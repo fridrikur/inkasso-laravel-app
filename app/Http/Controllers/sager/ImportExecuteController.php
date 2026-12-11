@@ -835,8 +835,7 @@ class ImportExecuteController extends Controller
     {
         $ktrCandidate = $mappedData['ktr'] ?? null;
 
-        dd($ktrCandidate);
-
+        
         if ($ktrCandidate === null || trim((string) $ktrCandidate) === '') {
             foreach (['Lånetype', 'Låne Type', 'lånetype', 'låne type', 'Produktnavn', 'produktnavn'] as $key) {
                 if (! empty($extraCsvData[$key])) {
@@ -845,6 +844,9 @@ class ImportExecuteController extends Controller
                 }
             }
         }
+
+        dd($ktrCandidate);
+
 
         $ktrLabel = null;
         if (! empty($ktrCandidate)) {
