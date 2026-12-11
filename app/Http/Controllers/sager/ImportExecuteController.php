@@ -686,7 +686,7 @@ class ImportExecuteController extends Controller
         $mapping = [];
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
-            'ktr'             => ['kontrakttype','kontrakt type','lånetype','laanetyp','låne type','laane type','produktnavn','ktr','kontrakttype:','kontrakttype_navn'],
+            'ktr'             => ['kontrakttype','kontrakt type','lånetype','laanetyp','låne type', 'lane_type', 'laane_type', 'laane type','produktnavn','ktr','kontrakttype:','kontrakttype_navn'],
             'aktiv'           => ['aktiv', 'mærke', 'maerke', 'bil mærke', 'bil_mærke', 'bil mærke', 'genstand'],
             'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
             'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
@@ -813,31 +813,10 @@ class ImportExecuteController extends Controller
                 ->first();
 
             if (! $ktr) {
-                $ktr = KTR::all()->first(function ($item) use ($compactInput) {
-                    $dbTekst = preg_replace('/[\s\-_.]+/u', '', mb_strtolower((string) $item->tekst));
-                    $dbFork = preg_replace('/[\s\-_.]+/u', '', mb_strtolower((string) $item->forkortelse));
-
-                    return ($dbTekst !== '' && $dbTekst === $compactInput)
-                        || ($dbFork !== '' && $dbFork === $compactInput);
-                });
-            }
-
-            if (! $ktr) {
-                $partialMap = [
-                    'financial lease' => 'Finansiel leasing',
-                    'operationel'     => 'Operationel leasing',
-                    'flex'            => 'Flex',
-                    'loan'            => 'Lån',
-                ];
-
-                foreach ($partialMap as $needle => $targetLabel) {
-                    if (str_contains($lowerInput, $needle)) {
-                        $ktr = KTR::query()
-                            ->whereRaw('LOWER(tekst) LIKE ?', ['%' . mb_strtolower($targetLabel) . '%'])
-                            ->first();
-                        break;
-                    }
-                }
+                $ktr = KTR::query()
+                    ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compactInput])
+                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compactInput])
+                    ->first();
             }
 
             if (! $ktr) {
