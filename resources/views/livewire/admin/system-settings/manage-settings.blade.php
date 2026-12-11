@@ -639,45 +639,7 @@
                         </div>
                     </div>
                 @endif
-        
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label class="flex items-center gap-3 p-3.5 rounded-2xl border transition cursor-pointer {{ $two_factor_provider === 'totp' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50' }}">
-                        <input 
-                            type="radio" 
-                            wire:model="two_factor_provider" 
-                            value="totp" 
-                            class="text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                <span>📱</span> Authenticator App (TOTP)
-                            </div>
-                            <div class="text-[11px] text-slate-500 mt-0.5">
-                                Google Authenticator / Microsoft Authenticator app.
-                            </div>
-                        </div>
-                    </label>
-
-                    <label class="flex items-center gap-3 p-3.5 rounded-2xl border transition cursor-pointer {{ $two_factor_provider === 'twilio' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50' }}">
-                        <input 
-                            type="radio" 
-                            wire:model="two_factor_provider" 
-                            value="twilio" 
-                            class="text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <div>
-                            <div class="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                                <span>💬</span> Twilio SMS
-                            </div>
-                            <div class="text-[11px] text-slate-500 mt-0.5">
-                                Send verifikationskode direkte til mobil via SMS.
-                            </div>
-                        </div>
-                    </label>
-                </div>
             </div>
-
             {{-- STYRING AF 2FA KRAV PR. ROLLE --}}
             <div class="pt-4 border-t border-slate-100 space-y-3">
                 <div>
