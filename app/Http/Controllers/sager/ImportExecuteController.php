@@ -850,6 +850,7 @@ class ImportExecuteController extends Controller
         $lower = mb_strtolower($clean);
         $compact = preg_replace('/[\s\-_.]+/u', '', $lower);
 
+        // 1. Direkte opslag på eksisterende tekst eller forkortelse
         $ktr = KTR::query()
             ->whereRaw('LOWER(tekst) = ?', [$lower])
             ->orWhereRaw('LOWER(forkortelse) = ?', [$lower])
@@ -859,6 +860,7 @@ class ImportExecuteController extends Controller
             return $ktr;
         }
 
+        // 2. Normaliseret opslag (uden mellemrum, bindestreger eller punktummer)
         $ktr = KTR::query()
             ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
             ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
@@ -868,8 +870,31 @@ class ImportExecuteController extends Controller
             return $ktr;
         }
 
-        return KTR::create([
-            'tekst' => $clean,
-        ]);
+        // 3. Eksplicit mapping til eksisterende KTR-rækker
+        $mapToExistingText = [
+            'financial lease'     => 'Leasingaftale',
+            'finansiell leasing'  => 'Leasingaftale',
+            'privatleasing'       => 'Privatleasing',
+            'flex privat brugte'  => 'Privatleasing',
+            'erhverv flexleasing' => 'Erhverv Flexleasing',
+            'flex'                => 'Erhverv Flexleasing',
+            'loan'                => 'Blancolån',
+            'loan with safe'      => 'Blancolån',
+            'loan mc with safe'   => 'Blancolån',
+        ];
+
+        if (isset($mapToExistingText[$lower])) {
+            $mapped = KTR::query()
+                ->whereRaw('LOWER(tekst) = ?', [mb_strtolower($mapToExistingText[$lower])])
+                ->orWhereRaw('LOWER(forkortelse) = ?', [mb_strtolower($mapToExistingText[$lower])])
+                ->first();
+
+            if ($mapped) {
+                return $mapped;
+            }
+        }
+
+        // 4. Fallback til eksisterende "Standard KTR" frem for at oprette ny række
+        return KTR::query()->whereRaw('LOWER(tekst) = ?', ['standard ktr'])->first();
     }
 }
