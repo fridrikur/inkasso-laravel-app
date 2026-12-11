@@ -425,13 +425,22 @@ class ImportExecuteController extends Controller
         $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
         $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
 
-        $ktrLabel = null;
-        if (! empty($mappedData['ktr'])) {
-            $ktrLabel = $this->handleKtrImport($sag, $mappedData['ktr']);
+        $ktrValue = $mappedData['ktr'] ?? null;
+
+        if ($ktrValue === null || trim((string) $ktrValue) === '') {
+            foreach ($extraCsvData as $headerKey => $extraVal) {
+                $normalizedKey = mb_strtolower(trim((string) $headerKey));
+                if (in_array($normalizedKey, ['lånetype', 'låne type', 'laanetyp', 'laane type', 'produktnavn'], true) && trim((string) $extraVal) !== '') {
+                    $ktrValue = trim((string) $extraVal);
+                    break;
+                }
+            }
         }
 
-        $klientSummary = $this->createKlientinfoImportBubble($sag, $extraCsvData);
-        $this->recordImportHistory($sag, $kreditor, $session, $actionLabel, $ktrLabel, $klientSummary);
+        $ktrLabel = null;
+        if ($ktrValue !== null && trim((string) $ktrValue) !== '') {
+            $ktrLabel = $this->handleKtrImport($sag, (string) $ktrValue);
+        }
     }
 
     private function formatNumericFields(array &$data): void
