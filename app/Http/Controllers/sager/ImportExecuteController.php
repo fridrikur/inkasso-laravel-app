@@ -825,6 +825,8 @@ class ImportExecuteController extends Controller
             return null;
         }
 
+        dd($ktrValue, $sag->id);
+
         try {
             $ktr = $this->findOrCreateKtr($ktrValue);
 
