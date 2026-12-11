@@ -837,7 +837,7 @@ class ImportExecuteController extends Controller
 
         dd($ktrCandidate);
 
-        if (empty($ktrCandidate)) {
+        if ($ktrCandidate === null || trim((string) $ktrCandidate) === '') {
             foreach (['Lånetype', 'Låne Type', 'lånetype', 'låne type', 'Produktnavn', 'produktnavn'] as $key) {
                 if (! empty($extraCsvData[$key])) {
                     $ktrCandidate = trim((string) $extraCsvData[$key]);
@@ -848,7 +848,7 @@ class ImportExecuteController extends Controller
 
         $ktrLabel = null;
         if (! empty($ktrCandidate)) {
-            $ktrLabel = $this->handleKtrImport($sag, $ktrCandidate);
+            $ktrLabel = $this->handleKtrImport($sag, (string) $ktrCandidate);
         }
 
         $clean = trim($loanType);
