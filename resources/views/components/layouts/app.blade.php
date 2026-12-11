@@ -510,6 +510,52 @@
         </div>
     </div>
 
+    <div
+        x-data="confirmModalService()"
+        x-on:keydown.escape.window="cancel()"
+        x-show="open"
+        x-cloak
+        x-transition.opacity
+        class="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+    >
+        <div
+            @click.away="cancel()"
+            x-transition:enter="transition ease-out duration-150 transform scale-95 opacity-0"
+            x-transition:enter-end="transform scale-100 opacity-100"
+            class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-5"
+        >
+            <div class="flex items-start gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center text-xl shrink-0">
+                    ⚠️
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-base font-bold text-slate-900">
+                        Bekræft handling
+                    </h3>
+                    <p class="text-xs text-slate-600 leading-relaxed" x-text="message"></p>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                    type="button"
+                    @click="cancel()"
+                    class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer"
+                >
+                    Annuller
+                </button>
+
+                <button
+                    type="button"
+                    @click="accept()"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                >
+                    Bekræft
+                </button>
+            </div>
+        </div>
+    </div>
+
     <livewire:admin.quick-menu />
     @livewireScripts
 
@@ -1034,6 +1080,77 @@
             },
         }));
     });
+    window.confirmModalService = function () {
+        return {
+            open: false,
+            message: '',
+            resolver: null,
+
+            init() {
+                window.__confirmModalInstance = this;
+
+                window.addEventListener('open-confirm-modal', (event) => {
+                    this.ask(event.detail?.message || 'Er du sikker?');
+                });
+            },
+
+            ask(message) {
+                this.message = message || 'Er du sikker?';
+                this.open = true;
+
+                return new Promise((resolve) => {
+                    this.resolver = resolve;
+                });
+            },
+
+            accept() {
+                this.open = false;
+                if (this.resolver) {
+                    const resolve = this.resolver;
+                    this.resolver = null;
+                    resolve(true);
+                }
+            },
+
+            cancel() {
+                this.open = false;
+                if (this.resolver) {
+                    const resolve = this.resolver;
+                    this.resolver = null;
+                    resolve(false);
+                }
+            },
+        };
+    };
+
+    (function installGlobalConfirmHandler() {
+        const nativeConfirm = window.confirm.bind(window);
+
+        window.confirmModal = function (message) {
+            const instance = window.__confirmModalInstance;
+            if (instance && typeof instance.ask === 'function') {
+                return instance.ask(message);
+            }
+            return Promise.resolve(nativeConfirm(message));
+        };
+
+        document.addEventListener('alpine:init', () => {
+            if (window.Alpine && typeof window.Alpine.magic === 'function') {
+                window.Alpine.magic('confirmDialog', () => (message) => window.confirmModal(message));
+            }
+        });
+
+        document.addEventListener('livewire:init', () => {
+            if (!window.Livewire || typeof window.Livewire.interceptRequest !== 'function') {
+                return;
+            }
+
+            // Livewire 3 sender bekræftelses-beskeder som del af action payload/meta
+            window.Livewire.interceptRequest(({ request, onSend, onSuccess, onFailure, onError }) => {
+                // Håndterer standard requests uden at blokere baggrunds-kald
+            });
+        });
+    })();
 </script>
 </body>
 </html>
