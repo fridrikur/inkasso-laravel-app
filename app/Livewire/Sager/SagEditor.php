@@ -1543,22 +1543,14 @@ class SagEditor extends Component
         }
     }
 
-    public function updateStatusHeader($statusId)
+    public function updateStatusHeader($value): void
     {
-        if (!$this->sag?->exists) {
-            // Hvis sagen er ny og ikke gemt endnu, sætter vi blot formens status-felt
-            $this->form->status = $statusId;
-            return;
+        $statusId = ($value === '' || $value === null) ? null : $value;
+        $this->form['status'] = $statusId;
+
+        if ($this->sag?->exists) {
+            $this->sag->update(['status' => $statusId]);
         }
-
-        // Hvis sagen eksisterer, gemmer vi relationen med det samme i databasen
-        $this->form->status = $statusId;
-        $this->form->updateRelation('status', $this->sag->id);
-        
-        // Genindlæs relationen på sagen, så headeren opdaterer sig med det samme
-        $this->sag->load('status');
-
-        $this->dispatch('toast', message: 'Status blev opdateret.', type: 'success');
     }
 
     public function adminForceTakeover(): void
