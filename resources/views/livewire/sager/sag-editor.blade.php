@@ -199,7 +199,7 @@
                     x-show="open"
                     x-cloak
                     x-transition.opacity.duration.120ms
-                    class="absolute right-0 top-full mt-2 w-56 rounded-xl bg-white text-slate-900 shadow-xl border border-slate-200 py-1 z-50 text-left font-normal"
+                    class="absolute right-0 top-full mt-2 min-w-[18rem] max-w-sm max-h-80 overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl border border-slate-200 py-1 z-[9999] text-left font-normal"
                 >
                     <button
                         type="button"
