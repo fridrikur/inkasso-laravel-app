@@ -21,7 +21,7 @@ class TwilioService
         $this->verifySid = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
 
         $configuredFrom = (string) $settings->get('twilio_from_number', config('services.twilio.from', ''));
-        $this->fromNumber = trim($configuredFrom) !== '' ? trim($configuredFrom) : '+4529609033';
+        $this->fromNumber = trim($configuredFrom) !== '' ? trim($configuredFrom) : '+17406796883';
 
         if ($sid !== '' && $token !== '') {
             $this->client = new Client($sid, $token);
@@ -38,6 +38,11 @@ class TwilioService
 
         if (str_starts_with($clean, '0045')) {
             return '+45' . substr($clean, 4);
+        }
+
+        // US/Canada nummer indtastet uden + (1 + 10 cifre = 11 cifre)
+        if (strlen($clean) === 11 && str_starts_with($clean, '1')) {
+            return '+' . $clean;
         }
 
         if (str_starts_with($clean, '45') && strlen($clean) > 8) {
