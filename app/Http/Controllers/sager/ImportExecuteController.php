@@ -430,7 +430,6 @@ class ImportExecuteController extends Controller
             $ktrLabel = $this->handleKtrImport($sag, $mappedData['ktr']);
         }
 
-        dd($extraCsvData);
         $klientSummary = $this->createKlientinfoImportBubble($sag, $extraCsvData);
         $this->recordImportHistory($sag, $kreditor, $session, $actionLabel, $ktrLabel, $klientSummary);
     }
@@ -836,9 +835,8 @@ class ImportExecuteController extends Controller
     {
         $ktrCandidate = $mappedData['ktr'] ?? null;
 
-        
         if ($ktrCandidate === null || trim((string) $ktrCandidate) === '') {
-            foreach (['Lånetype', 'Låne Type', 'lånetype', 'låne type', 'Produktnavn', 'produktnavn'] as $key) {
+            foreach (['Produktnavn', 'produktnavn', 'Lånetype', 'lånetype', 'Låne Type', 'låne type'] as $key) {
                 if (! empty($extraCsvData[$key])) {
                     $ktrCandidate = trim((string) $extraCsvData[$key]);
                     break;
