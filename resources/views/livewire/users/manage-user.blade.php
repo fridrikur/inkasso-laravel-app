@@ -1,3 +1,4 @@
+@role('Admin')
 <div class="space-y-6">
 
     {{-- BREADCRUMB & TOP ACTIONS --}}
@@ -291,7 +292,6 @@
                         @error('email') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                     </div>
 
-                    @role('Admin')
                         <div>
                             <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Mobilnummer (MFA/SMS)</label>
                             <input
@@ -303,16 +303,14 @@
                             <p class="text-[11px] text-slate-400 mt-1">Kun Admin kan ændre mobilnummeret til 2FA/SMS. 8-cifrede danske numre får +45.</p>
                             @error('mobil') <p class="text-rose-600 font-semibold mt-1">{{ $message }}</p> @enderror
                         </div>
-
                         <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">To-faktor godkendelse</span>
-                            <p class="font-bold {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'text-emerald-700' : 'text-slate-800' }}">
-                                {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'Tilsluttet' : 'Ikke aktiveret' }}
-                            </p>
-                        </div>
+                            <div class="space-y-1">
+                                <span class="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">To-faktor godkendelse</span>
+                                <p class="font-bold {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'text-emerald-700' : 'text-slate-800' }}">
+                                    {{ ($user->two_factor_secret || $user->two_factor_confirmed_at) ? 'Tilsluttet' : 'Ikke aktiveret' }}
+                                </p>
+                            </div>
 
-                        @role('Admin')
                             @if($user->two_factor_secret || $user->two_factor_confirmed_at)
                                 <button
                                     type="button"
@@ -321,10 +319,7 @@
                                     🔄 Nulstil 2FA
                                 </button>
                             @endif
-                        @endrole
-                    </div>
-                    @endrole
-
+                        </div>
                     <div>
                         <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Rolle</label>
                         <select wire:model.live="selectedRole" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-800 outline-none">
@@ -454,7 +449,7 @@
 
                     <button
                         type="button"
-                        wire:click="openResetTwoFactorModal"
+                        wire:click="resetTwoFactor"
                         class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                     >
                         Bekræft nulstilling
@@ -464,3 +459,4 @@
         </div>
     @endif
 </div>
+@endrole
