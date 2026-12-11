@@ -159,10 +159,10 @@
             {{-- INTERAKTIV STATUS DROPDOWN I HEADEREN --}}
             <div class="flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-bold text-white border border-white/10">
                 <span class="opacity-75">Status:</span>
-                <select 
-                    wire:model.live="form.status" 
+                <select
+                    wire:model.live="form.status"
                     wire:change="updateStatusHeader($event.target.value)"
-                    class="bg-transparent text-white font-bold text-xs outline-none cursor-pointer [&>option]:text-slate-900"
+                    class="bg-transparent text-white font-bold text-xs outline-none cursor-pointer [&>option]:bg-white [&>option]:text-slate-900"
                 >
                     <option value="">{{ $sag->exists ? 'Ikke angivet' : 'Kladde' }}</option>
                     @foreach($selectOptions['status'] ?? [] as $id => $navn)
