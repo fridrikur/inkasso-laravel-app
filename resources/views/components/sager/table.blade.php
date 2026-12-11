@@ -32,7 +32,7 @@
                     wire:click="sortBy('debitor_navn')"
                     class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 cursor-pointer hover:bg-gray-100 transition"
                 >
-                    Debitoren
+                    Debitor
                 </th>
 
                 <th
@@ -177,21 +177,16 @@
 
                     {{-- DEBITOR --}}
                     <td class="px-6 py-4 whitespace-nowrap">
-
                         <div class="text-sm text-gray-700">
-                            {{ $sager->debitor_navn }} NAVNET
+                            {{ $sager->debitor->first()?->navn ?? ($sager->debitor_navn ?: '-') }}
                         </div>
-
                     </td>
-
 
                     {{-- KREDITOR --}}
                     <td class="px-6 py-4 whitespace-nowrap">
-
                         <div class="text-sm text-gray-700">
-                            {{ $sager->kreditor_navn }}
+                            {{ $sager->kreditor->first()?->navn ?? ($sager->kreditor_navn ?: '-') }}
                         </div>
-
                     </td>
 
 
