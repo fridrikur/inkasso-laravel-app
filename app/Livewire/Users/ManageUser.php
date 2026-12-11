@@ -296,7 +296,6 @@ class ManageUser extends Component
     public function openResetTwoFactorModal(): void
     {
         $this->showResetTwoFactorModal = true;
-        $this->dispatch('toast', ['message' => 'Åbner 2FA modal', 'type' => 'info']);
     }
 
     public function closeResetTwoFactorModal(): void
