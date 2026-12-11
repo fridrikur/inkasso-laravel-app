@@ -454,7 +454,7 @@
 
                     <button
                         type="button"
-                        wire:click="resetTwoFactor"
+                        wire:click="openResetTwoFactorModal"
                         class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                     >
                         Bekræft nulstilling
