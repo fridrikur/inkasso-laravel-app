@@ -30,7 +30,7 @@ class ManageUser extends Component
     public string $newPassword = '';
     public string $newPassword_confirmation = '';
 
-    public bool $showResetTwoFactorModal = true;
+    public bool $showResetTwoFactorModal = false;
 
     public function mount($user)
     {
