@@ -639,7 +639,7 @@
                         </div>
                     </div>
                 @endif
-            </div>
+        
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <label class="flex items-center gap-3 p-3.5 rounded-2xl border transition cursor-pointer {{ $two_factor_provider === 'totp' ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50' }}">
