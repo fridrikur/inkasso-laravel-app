@@ -142,6 +142,11 @@ Route::get('/internal/force-logout', function (Illuminate\Http\Request $request)
     return redirect($redirectUrl)->with('status', 'Din session er udløbet på grund af inaktivitet. Log venligst ind igen.');
 })->middleware(['auth']);
 
+Route::middleware('auth')->post('/internal/keep-alive', function () {
+    session()->put('last_active_at', now()->timestamp);
+    return response()->noContent();
+})
+
 /*
 |--------------------------------------------------------------------------
 | LÅST STANDARD /LOGIN (GIVER 403 FORBIDDEN)

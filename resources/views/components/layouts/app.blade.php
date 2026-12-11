@@ -62,7 +62,7 @@
                 </div>
 
                 <button type="button"
-                        wire:click="extendSession"
+                        onclick="window.extendSession()"
                         class="w-full bg-[var(--theme-primary)] hover:opacity-90 text-white font-semibold px-4 py-2.5 rounded-xl transition shadow-sm cursor-pointer text-sm">
                     Fortsæt med at være logget på
                 </button>
@@ -464,7 +464,7 @@
                         @if(($unreadIpAlertsCount ?? 0) > 0)
                             <a
                                 href="{{ route('dashboard') }}"
-                                title="{{ $unreadIpAlertsCount }} ulæste IP-loginadvarsler"
+                                title="{{ $unreadIpAlertsCount }} ulæste login-forsøg fra forkert IP"
                                 class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 transition shadow-sm"
                             >
                                 <span>🚨</span>
@@ -540,6 +540,13 @@
 
                 warningTimer = setTimeout(showModal, warningDelay);
             }
+
+            window.__resetSessionWarning = function () {
+                isWarningVisible = false;
+                clearTimeout(warningTimer);
+                clearInterval(countdownInterval);
+                warningTimer = setTimeout(showModal, warningDelay);
+            };
 
             function showModal() {
                 isWarningVisible = true;
@@ -1034,6 +1041,27 @@
             },
         }));
     });
-</script>
+
+    window.extendSession = function () {
+        const modal = document.getElementById('session-warning');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+
+        if (typeof window.__resetSessionWarning === 'function') {
+            window.__resetSessionWarning();
+        }
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+        fetch('/internal/keep-alive', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+        }).catch(() => {});
+    };
+    </script>
 </body>
 </html>
