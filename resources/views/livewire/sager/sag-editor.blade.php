@@ -243,7 +243,7 @@
             </template>
         </div>
     @endteleport
-</div></div>
+</div></div></div>
 
     {{-- AFSLUTTET BANNER --}}
     @if(!empty($form->afsluttet) || ($sag->exists && $sag->afsluttet))
