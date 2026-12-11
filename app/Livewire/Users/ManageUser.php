@@ -300,6 +300,7 @@ class ManageUser extends Component
 
     public function closeResetTwoFactorModal(): void
     {
+        $this->showEditModal = false;
         $this->showResetTwoFactorModal = false;
     }
 
