@@ -143,6 +143,15 @@ class User extends Authenticatable
 
     public function hasConfiguredTwoFactor(): bool
     {
+        $provider = (string) app(\App\Services\SettingsService::class)
+            ->get('two_factor_provider', 'totp');
+
+        if ($provider === 'twilio') {
+            $phone = trim((string) ($this->mobil ?? $this->tlf ?? ''));
+
+            return $phone !== '' && ! is_null($this->two_factor_confirmed_at);
+        }
+
         return ! empty($this->two_factor_secret)
             && ! is_null($this->two_factor_confirmed_at);
     }
