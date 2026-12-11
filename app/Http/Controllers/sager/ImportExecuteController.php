@@ -827,7 +827,6 @@ class ImportExecuteController extends Controller
 
         try {
             $ktr = $this->findOrCreateKtr($ktrValue);
-            dd($ktr);
 
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
@@ -843,22 +842,6 @@ class ImportExecuteController extends Controller
 
     private function findOrCreateKtr(string $loanType): ?KTR
     {
-        $ktrCandidate = $mappedData['ktr'] ?? null;
-
-        if ($ktrCandidate === null || trim((string) $ktrCandidate) === '') {
-            foreach (['Produktnavn', 'produktnavn', 'Lånetype', 'lånetype', 'Låne Type', 'låne type'] as $key) {
-                if (! empty($extraCsvData[$key])) {
-                    $ktrCandidate = trim((string) $extraCsvData[$key]);
-                    break;
-                }
-            }
-        }
-
-        $ktrLabel = null;
-        if (! empty($ktrCandidate)) {
-            $ktrLabel = $this->handleKtrImport($sag, (string) $ktrCandidate);
-        }
-
         $clean = trim($loanType);
         if ($clean === '') {
             return null;
