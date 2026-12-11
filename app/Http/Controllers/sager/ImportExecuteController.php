@@ -845,9 +845,6 @@ class ImportExecuteController extends Controller
             }
         }
 
-        dd($ktrCandidate);
-
-
         $ktrLabel = null;
         if (! empty($ktrCandidate)) {
             $ktrLabel = $this->handleKtrImport($sag, (string) $ktrCandidate);
