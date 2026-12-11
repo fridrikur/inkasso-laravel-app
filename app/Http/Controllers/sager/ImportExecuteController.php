@@ -541,18 +541,23 @@ class ImportExecuteController extends Controller
         ?string $ktrLabel,
         ?string $klientSummary
     ): void {
-        $parts = ["{$actionLabel} via import (session #{$session->id}, kreditor: {$kreditor->navn})"];
+        $lines = [
+            "📥 IMPORT-HISTORIK ({$actionLabel}):",
+            "----------------------------------------",
+            "• Session: #{$session->id}",
+            "• Kreditor: {$kreditor->navn}",
+        ];
 
         if ($ktrLabel) {
-            $parts[] = "Kontrakttype: {$ktrLabel}";
+            $lines[] = "• Kontrakttype: {$ktrLabel}";
         }
 
         if ($klientSummary) {
-            $compactSummary = preg_replace('/\s+/', ' ', $klientSummary);
-            $parts[] = "Klientinformation: " . Str::limit((string) $compactSummary, 350);
+            $lines[] = "";
+            $lines[] = $klientSummary;
         }
 
-        $messageText = implode(' | ', $parts);
+        $messageText = trim(implode("\n", $lines));
 
         try {
             $dialog = $sag->dialogs()->firstOrCreate([
