@@ -825,10 +825,9 @@ class ImportExecuteController extends Controller
             return null;
         }
 
-        dd($ktrValue, $sag->id);
-
         try {
             $ktr = $this->findOrCreateKtr($ktrValue);
+            dd($ktr);
 
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
