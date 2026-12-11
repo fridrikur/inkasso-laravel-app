@@ -798,42 +798,58 @@ class ImportExecuteController extends Controller
 
     private function handleKtrImport(Sager $sag, ?string $ktrValue): ?string
     {
-        if (empty($ktrValue)) {
+        if ($ktrValue === null || trim($ktrValue) === '') {
             return null;
         }
 
-        $rawKtrValue = trim($ktrValue);
-        $lowerInput = mb_strtolower($rawKtrValue);
-        $compactInput = preg_replace('/[\s\-_.]+/u', '', $lowerInput);
-
         try {
-            $ktr = KTR::query()
-                ->whereRaw('LOWER(tekst) = ?', [$lowerInput])
-                ->orWhereRaw('LOWER(forkortelse) = ?', [$lowerInput])
-                ->first();
-
-            if (! $ktr) {
-                $ktr = KTR::query()
-                    ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compactInput])
-                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compactInput])
-                    ->first();
-            }
-
-            if (! $ktr) {
-                $ktr = KTR::create([
-                    'tekst' => $rawKtrValue,
-                ]);
-            }
+            $ktr = $this->findOrCreateKtr($ktrValue);
 
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
             }
 
-            return $ktr?->tekst ?? $rawKtrValue;
+            return $ktr?->tekst ?? trim($ktrValue);
         } catch (\Exception $e) {
             Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
 
             return null;
         }
+    }
+
+    private function findOrCreateKtr(string $loanType): ?KTR
+    {
+        $clean = trim($loanType);
+        if ($clean === '') {
+            return null;
+        }
+
+        $lower = mb_strtolower($clean);
+        $compact = preg_replace('/[\s\-_.]+/u', '', $lower);
+
+        // 1. Direkte opslag på tekst eller forkortelse (ignorerer store/små bogstaver)
+        $ktr = KTR::query()
+            ->whereRaw('LOWER(tekst) = ?', [$lower])
+            ->orWhereRaw('LOWER(forkortelse) = ?', [$lower])
+            ->first();
+
+        if ($ktr) {
+            return $ktr;
+        }
+
+        // 2. Normaliseret opslag (f.eks. mellemrum, bindestreger eller punktummer)
+        $ktr = KTR::query()
+            ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
+            ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
+            ->first();
+
+        if ($ktr) {
+            return $ktr;
+        }
+
+        // 3. Findes ikke i databasen -> opret ny KTR-række
+        return KTR::create([
+            'tekst' => $clean,
+        ]);
     }
 }
