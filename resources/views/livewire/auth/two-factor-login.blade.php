@@ -24,6 +24,12 @@
             </div>
         @endif
 
+        @if ($providerType === 'twilio' && $phoneError)
+            <div class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                ⚠ {{ $phoneError }}
+            </div>
+        @endif
+
         <form wire:submit="verify" class="space-y-4">
             <div>
                 <label for="login_2fa_code" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">

@@ -22,7 +22,7 @@ class TwoFactorLogin extends Component
         $userId = session('2fa_user_id');
         abort_unless($userId, 403);
 
-        $this->providerType = $settings->get('two_factor_provider', 'totp');
+        $this->providerType = (string) $settings->get('two_factor_provider', 'totp');
 
         if ($this->providerType === 'twilio') {
             $user = User::findOrFail($userId);
@@ -32,8 +32,8 @@ class TwoFactorLogin extends Component
 
             if (blank($phone)) {
                 $this->phoneError = 'Der er ikke registreret et telefonnummer til SMS-2FA på brugeren.';
-            } elseif (! session()->has('2fa_sms_code')) {
-                $this->dispatchSmsCode($user, $phone, false);
+            } elseif (! session()->has('2fa_login_sms_code')) {
+                $this->dispatchSmsCode($user, (string) $phone, false);
             }
         }
     }
@@ -51,9 +51,9 @@ class TwoFactorLogin extends Component
 
         // 1. TWILIO SMS GODKENDELSE
         if ($this->providerType === 'twilio') {
-            $sessionCode = session('2fa_sms_code');
+            $sessionCode = session('2fa_login_sms_code');
 
-            if ($sessionCode && trim($this->code) === (string) $sessionCode) {
+            if ($sessionCode && hash_equals((string) $sessionCode, trim($this->code))) {
                 return $this->loginUser($user);
             }
 
@@ -102,20 +102,30 @@ class TwoFactorLogin extends Component
         }
 
         $this->phoneError = null;
-        $this->dispatchSmsCode($user, $phone, true);
+        $this->dispatchSmsCode($user, (string) $phone, true);
     }
 
     private function dispatchSmsCode(User $user, string $phone, bool $isResend): void
     {
         $smsCode = random_int(100000, 999999);
-        session(['2fa_sms_code' => $smsCode]);
-
         $prefix = $isResend ? 'ny login-kode' : 'login-kode';
 
-        app(TwilioService::class)->sendSms(
+        $twilio = app(TwilioService::class);
+        $sent = $twilio->sendSms(
             $phone,
             "Din {$prefix} er: {$smsCode}"
         );
+
+        if (! $sent) {
+            $this->phoneError = $twilio->lastError ?? 'SMS-koden kunne ikke sendes.';
+            $this->smsResent = false;
+            return;
+        }
+
+        session([
+            '2fa_login_sms_code' => $smsCode,
+            '2fa_twilio_sent'    => true,
+        ]);
 
         if ($isResend) {
             $this->smsResent = true;
@@ -125,7 +135,7 @@ class TwoFactorLogin extends Component
     private function loginUser(User $user)
     {
         Auth::login($user);
-        session()->forget(['2fa_user_id', '2fa_sms_code']);
+        session()->forget(['2fa_user_id', '2fa_login_sms_code', '2fa_twilio_sent']);
 
         return redirect()->intended(route($user->dashboardRoute()));
     }
