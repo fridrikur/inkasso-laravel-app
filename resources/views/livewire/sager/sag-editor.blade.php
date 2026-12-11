@@ -157,75 +157,93 @@
             @endif
 
             {{-- INTERAKTIV STATUS DROPDOWN I HEADEREN --}}
-            <div
-                x-data="{
-                    open: false,
-                    selected: @entangle('form.status').live,
-                    options: @js($selectOptions['status'] ?? []),
-                    emptyLabel: '{{ $sag->exists ? 'Ikke angivet' : 'Kladde' }}',
-                    get currentLabel() {
-                        if (this.selected === null || this.selected === undefined || String(this.selected) === '') {
-                            return this.emptyLabel;
-                        }
-                        return this.options[String(this.selected)] ?? this.options[this.selected] ?? this.emptyLabel;
-                    },
-                    choose(val) {
-                        const normalized = val === '' ? null : val;
-                        this.selected = normalized;
-                        this.open = false;
-                        $wire.set('form.status', normalized);
-                        $wire.call('updateStatusHeader', normalized);
-                    }
-                }"
-                @click.outside="open = false"
-                @keydown.escape.window="open = false"
-                class="relative flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-bold text-white border border-white/10"
-            >
-                <span class="opacity-75">Status:</span>
+<div
+    x-data="{
+        open: false,
+        selected: @entangle('form.status').live,
+        options: @js($selectOptions['status'] ?? []),
+        emptyLabel: '{{ $sag->exists ? 'Ikke angivet' : 'Kladde' }}',
+        menuStyle: '',
+        get currentLabel() {
+            if (this.selected === null || this.selected === undefined || String(this.selected) === '') {
+                return this.emptyLabel;
+            }
+            return this.options[String(this.selected)] ?? this.options[this.selected] ?? this.emptyLabel;
+        },
+        updatePosition() {
+            if (!this.$refs.trigger) return;
+            const rect = this.$refs.trigger.getBoundingClientRect();
+            const menuWidth = Math.max(rect.width, 288);
+            const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
+            const top = rect.bottom + 8;
+            this.menuStyle = `position: fixed; top: ${top}px; left: ${left}px; width: ${menuWidth}px; z-index: 99999;`;
+        },
+        toggle() {
+            this.open = !this.open;
+            if (this.open) {
+                this.$nextTick(() => this.updatePosition());
+            }
+        },
+        choose(val) {
+            const normalized = val === '' ? null : val;
+            this.selected = normalized;
+            this.open = false;
+            $wire.set('form.status', normalized);
+            $wire.call('updateStatusHeader', normalized);
+        }
+    }"
+    @keydown.escape.window="open = false"
+    @scroll.window="if (open) updatePosition()"
+    @resize.window="if (open) updatePosition()"
+    class="relative flex items-center gap-1.5 bg-white/10 backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold text-white border border-white/10 shrink-0"
+>
+    <span class="opacity-75">Status:</span>
 
+    <button
+        x-ref="trigger"
+        type="button"
+        @click="toggle()"
+        :aria-expanded="open"
+        class="flex items-center gap-1.5 bg-transparent text-white font-bold text-xs outline-none cursor-pointer whitespace-nowrap"
+    >
+        <span x-text="currentLabel"></span>
+        <svg class="w-3.5 h-3.5 opacity-80 transition-transform shrink-0" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+    </button>
+
+    @teleport('body')
+        <div
+            x-show="open"
+            x-cloak
+            @click.outside="open = false"
+            :style="menuStyle"
+            class="max-h-80 overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl border border-slate-200 py-1.5 text-left font-normal"
+        >
+            <button
+                type="button"
+                @click="choose('')"
+                class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-3 hover:bg-slate-100 cursor-pointer"
+                :class="(selected === null || selected === undefined || String(selected) === '') ? 'font-bold bg-slate-50 text-indigo-700' : 'text-slate-700'"
+            >
+                <span x-text="emptyLabel"></span>
+                <span x-show="selected === null || selected === undefined || String(selected) === ''">✓</span>
+            </button>
+
+            <template x-for="[id, navn] in Object.entries(options)" :key="id">
                 <button
                     type="button"
-                    @click="open = !open"
-                    :aria-expanded="open"
-                    class="flex items-center gap-1.5 bg-transparent text-white font-bold text-xs outline-none cursor-pointer"
+                    @click="choose(id)"
+                    class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-3 hover:bg-slate-100 cursor-pointer"
+                    :class="String(selected) === String(id) ? 'font-bold bg-slate-50 text-indigo-700' : 'text-slate-800'"
                 >
-                    <span x-text="currentLabel"></span>
-                    <svg class="w-3.5 h-3.5 opacity-80 transition-transform" :class="{ 'rotate-180': open }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
+                    <span x-text="navn"></span>
+                    <span x-show="String(selected) === String(id)">✓</span>
                 </button>
-
-                <div
-                    x-show="open"
-                    x-cloak
-                    x-transition.opacity.duration.120ms
-                    class="absolute right-0 top-full mt-2 min-w-[18rem] max-w-sm max-h-80 overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl border border-slate-200 py-1 z-[9999] text-left font-normal"
-                >
-                    <button
-                        type="button"
-                        @click="choose('')"
-                        class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-slate-100 cursor-pointer"
-                        :class="(selected === null || selected === undefined || String(selected) === '') ? 'font-bold bg-slate-50 text-indigo-700' : 'text-slate-700'"
-                    >
-                        <span x-text="emptyLabel"></span>
-                        <span x-show="selected === null || selected === undefined || String(selected) === ''">✓</span>
-                    </button>
-
-                    <template x-for="[id, navn] in Object.entries(options)" :key="id">
-                        <button
-                            type="button"
-                            @click="choose(id)"
-                            class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between hover:bg-slate-100 cursor-pointer"
-                            :class="String(selected) === String(id) ? 'font-bold bg-slate-50 text-indigo-700' : 'text-slate-800'"
-                        >
-                            <span x-text="navn"></span>
-                            <span x-show="String(selected) === String(id)">✓</span>
-                        </button>
-                    </template>
-                </div>
-            </div>
+            </template>
         </div>
-    </div>
+    @endteleport
+</div>
 
     {{-- AFSLUTTET BANNER --}}
     @if(!empty($form->afsluttet) || ($sag->exists && $sag->afsluttet))
