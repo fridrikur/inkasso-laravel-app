@@ -139,7 +139,6 @@ class ImportExecuteController extends Controller
 
             DB::commit();
 
-            // Filen bevares i temp-imports, så "Forsøg import igen" stadig kan tilgå den
             $session->refresh();
             $session->load('kreditor');
         } catch (\Exception $e) {
@@ -386,6 +385,7 @@ class ImportExecuteController extends Controller
 
         $existingSag = Sager::where('sagsnr', $sagsnr)->first();
         $sag = null;
+        $actionLabel = 'Oprettet';
 
         if ($existingSag) {
             if ($duplicateAction === 'skip') {
@@ -402,6 +402,7 @@ class ImportExecuteController extends Controller
                 }
 
                 $sag = $existingSag;
+                $actionLabel = 'Opdateret';
                 $stats['updated']++;
             }
         }
@@ -417,17 +418,20 @@ class ImportExecuteController extends Controller
                 $sag->importSessions()->syncWithoutDetaching([$session->id]);
             }
 
+            $actionLabel = 'Oprettet';
             $stats['inserted']++;
         }
 
         $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
         $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
 
+        $ktrLabel = null;
         if (! empty($mappedData['ktr'])) {
-            $this->handleKtrImport($sag, $mappedData['ktr']);
+            $ktrLabel = $this->handleKtrImport($sag, $mappedData['ktr']);
         }
 
-        $this->createKlientinfoImportBubble($sag, $extraCsvData);
+        $klientSummary = $this->createKlientinfoImportBubble($sag, $extraCsvData);
+        $this->recordImportHistory($sag, $kreditor, $session, $actionLabel, $ktrLabel, $klientSummary);
     }
 
     private function formatNumericFields(array &$data): void
@@ -444,10 +448,10 @@ class ImportExecuteController extends Controller
         $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true, decimals: 2);
     }
 
-    private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): void
+    private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): ?string
     {
         if (empty($extraCsvData)) {
-            return;
+            return null;
         }
 
         $monthlyLines = [];
@@ -508,6 +512,8 @@ class ImportExecuteController extends Controller
             $bubbleText .= "• {$prettyLabel}: {$value}\n";
         }
 
+        $trimmedText = trim($bubbleText);
+
         try {
             $dialog = $sag->dialogs()->firstOrCreate([
                 'type' => 'klientinformation',
@@ -515,11 +521,49 @@ class ImportExecuteController extends Controller
 
             $dialog->messages()->create([
                 'sender_id' => auth()->id() ?? 1,
-                'tekst'     => trim($bubbleText),
+                'tekst'     => $trimmedText,
                 'dato'      => now(),
             ]);
+
+            return $trimmedText;
         } catch (\Exception $e) {
             Log::error("Kunne ikke oprette klientinformation import-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
+
+            return null;
+        }
+    }
+
+    private function recordImportHistory(
+        Sager $sag,
+        Kreditorer $kreditor,
+        ImportSession $session,
+        string $actionLabel,
+        ?string $ktrLabel,
+        ?string $klientSummary
+    ): void {
+        if (! method_exists($sag, 'historik')) {
+            return;
+        }
+
+        $parts = ["{$actionLabel} via import (session #{$session->id}, kreditor: {$kreditor->navn})"];
+
+        if ($ktrLabel) {
+            $parts[] = "Kontrakttype: {$ktrLabel}";
+        }
+
+        if ($klientSummary) {
+            $compactSummary = preg_replace('/\s+/', ' ', $klientSummary);
+            $parts[] = "Klientinformation: " . Str::limit((string) $compactSummary, 300);
+        }
+
+        try {
+            $sag->historik()->create([
+                'tekst'      => implode(' | ', $parts),
+                'user_id'    => auth()->id() ?? 1,
+                'created_at' => now(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error("Kunne ikke skrive importhistorik for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
     }
 
@@ -696,27 +740,27 @@ class ImportExecuteController extends Controller
         return $mapping;
     }
 
-    private function handleKtrImport(Sager $sag, ?string $ktrValue): void
+    private function handleKtrImport(Sager $sag, ?string $ktrValue): ?string
     {
         if (empty($ktrValue)) {
-            return;
+            return null;
         }
 
         $rawKtrValue = trim($ktrValue);
-        $normalizedInput = mb_strtolower(preg_replace('/[\s\-]+/', '', $rawKtrValue));
+        $lowerInput = mb_strtolower($rawKtrValue);
+        $normalizedInput = mb_strtolower(preg_replace('/[\s\-_.]+/', '', $rawKtrValue));
 
         try {
-            $ktr = KTR::where('tekst', $rawKtrValue)
-                ->orWhere('forkortelse', $rawKtrValue)
+            $ktr = KTR::query()
+                ->whereRaw('LOWER(tekst) = ?', [$lowerInput])
+                ->orWhereRaw('LOWER(forkortelse) = ?', [$lowerInput])
                 ->first();
 
             if (! $ktr) {
-                $ktr = KTR::all()->first(function ($item) use ($normalizedInput) {
-                    $dbTekst = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->tekst));
-                    $dbForkortelse = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->forkortelse));
-
-                    return $dbTekst === $normalizedInput || ($dbForkortelse !== '' && $dbForkortelse === $normalizedInput);
-                });
+                $ktr = KTR::query()
+                    ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$normalizedInput])
+                    ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$normalizedInput])
+                    ->first();
             }
 
             if (! $ktr) {
@@ -728,8 +772,12 @@ class ImportExecuteController extends Controller
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
             }
+
+            return $ktr?->tekst ?? $rawKtrValue;
         } catch (\Exception $e) {
             Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
+
+            return null;
         }
     }
 
