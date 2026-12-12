@@ -79,61 +79,62 @@
 
                 <button
                     type="button"
-                    wire:click="$set('showAfsluttetDateReminder', false)"
+                    wire:click="confirmModalStatus"
                     class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm cursor-pointer"
                 >
                     Bekræft status
                 </button>
             </div>
 
-            @elseif($reminderType === 'under_behandling')
-    <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">
-            ⚠️
-        </div>
-        <div>
-            <h3 class="text-sm font-bold text-slate-900">Ugyldig status på afsluttet sag</h3>
-            <p class="text-xs text-slate-500 mt-0.5">
-                Sagen er markeret som afsluttet, og status må ikke stå som <strong>Under behandling</strong>.
-            </p>
-        </div>
-    </div>
+        @elseif($reminderType === 'under_behandling')
+            {{-- SCENARIE 3: UNDER BEHANDLING PÅ AFSLUTTET SAG --}}
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">
+                    ⚠️
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Ugyldig status på afsluttet sag</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Sagen er markeret som afsluttet, og status må ikke stå som <strong>Under behandling</strong>.
+                    </p>
+                </div>
+            </div>
 
-    <div class="space-y-1.5">
-        <label class="block text-xs font-bold text-slate-700">Vælg en anden status</label>
-        <select
-            wire:model.live="form.status"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500"
-        >
-            <option value="">-- Fjern status / vælg anden --</option>
-            @foreach(($selectOptions['status'] ?? []) as $id => $tekst)
-                @if(strcasecmp(trim($tekst), 'Under behandling') !== 0)
-                    <option value="{{ $id }}">{{ $tekst }}</option>
-                @endif
-            @endforeach
-        </select>
-    </div>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700">Vælg en anden status</label>
+                <select
+                    wire:model.live="form.status"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                >
+                    <option value="">-- Fjern status / vælg anden --</option>
+                    @foreach(($selectOptions['status'] ?? []) as $id => $tekst)
+                        @if(strcasecmp(trim($tekst), 'Under behandling') !== 0)
+                            <option value="{{ $id }}">{{ $tekst }}</option>
+                        @endif
+                    @endforeach
+                </select>
+            </div>
 
-    <div class="flex justify-end gap-2 pt-2">
-        <button
-            type="button"
-            wire:click="$set('showAfsluttetDateReminder', false)"
-            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
-        >
-            Spring over (Esc)
-        </button>
+            <div class="flex justify-end gap-2 pt-2">
+                <button
+                    type="button"
+                    wire:click="$set('showAfsluttetDateReminder', false)"
+                    class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                    Spring over (Esc)
+                </button>
 
-        <button
-            type="button"
-            wire:click="$set('showAfsluttetDateReminder', false)"
-            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm cursor-pointer"
-        >
-            Gem valg
-        </button>
-    </div>
+                <button
+                    type="button"
+                    wire:click="confirmModalStatus"
+                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm cursor-pointer"
+                >
+                    Gem valg
+                </button>
+            </div>
 
         @else
-            {{-- SCENARIE 3: MANGLER ÅRSAG --}}
+            {{-- SCENARIE 4: MANGLER ÅRSAG --}}
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-lg shrink-0">
                     🏷️

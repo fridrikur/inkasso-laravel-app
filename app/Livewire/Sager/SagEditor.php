@@ -1785,4 +1785,26 @@ class SagEditor extends Component
         $this->updateStatusHeader($value);
         $this->checkAfsluttetStatusConflict();
     }
+
+    public function confirmModalStatus(): void
+    {
+        if ($this->reminderType === 'status' && empty($this->form->status)) {
+            $this->dispatch('toast', [
+                'message' => 'Vælg venligst en status før du bekræfter.',
+                'type' => 'warning',
+            ]);
+            return;
+        }
+
+        if ($this->reminderType === 'under_behandling' && $this->isUnderBehandlingStatus($this->form->status)) {
+            $this->dispatch('toast', [
+                'message' => 'Vælg en anden status end Under behandling på en afsluttet sag.',
+                'type' => 'warning',
+            ]);
+            return;
+        }
+
+        $this->updateStatusHeader($this->form->status);
+        $this->showAfsluttetDateReminder = false;
+    }
 }
