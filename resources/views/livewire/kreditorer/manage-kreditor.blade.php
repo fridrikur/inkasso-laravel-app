@@ -344,8 +344,13 @@
                                         {{ $sag->debitor->first()?->navn ?? $sag->debitor_navn ?? '-' }}
                                     </td>
                                     <td class="px-6 py-3.5">
+                                        @php
+                                            $statusLabel = $sag->status instanceof \Illuminate\Support\Collection
+                                                ? $sag->status->pluck('tekst')->filter()->implode(', ')
+                                                : ($sag->getRawOriginal('status') ?: null);
+                                        @endphp
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold">
-                                            {{ $sag->status ?? 'Aktiv' }}
+                                            {{ $statusLabel ?: 'Aktiv' }}
                                         </span>
                                     </td>
                                     <td class="px-6 py-3.5 text-right font-medium">
