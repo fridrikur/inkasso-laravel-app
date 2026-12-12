@@ -569,8 +569,8 @@
     </div>
             
     {{-- MODAL: PÅMINDELSE OM AFSLUTNINGSDATO ELLER -ÅRSAG --}}
-    @if($showAfsluttetDateReminder)
+    {{-- @if($showAfsluttetDateReminder) --}}
         @include('livewire.sager.partials.afslutning-modal')
-    @endif
+    {{-- @endif --}}
 
 </div>
