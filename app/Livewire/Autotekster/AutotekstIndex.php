@@ -83,10 +83,7 @@ class AutotekstIndex extends Component
         $this->dispatch('toast', message: 'Autotekst slettet!', type: 'success');
     }
 
-    public function openCreateModal(){
-        dd("HEJ FRA OPENCREATEMODAL");
-    }
-
+    
     public function render()
     {
         return view('livewire.autotekster.index', [
