@@ -104,6 +104,11 @@ class KreditorSagEditor extends Component
 
         if ($sag) {
             $this->sag = Sager::findOrFail($sag);
+
+            if ($user?->hasRole('Kreditor')) {
+                abort(403, 'Kreditorer kan ikke redigere sager, efter de er sendt til DKG.');
+            }
+
             $this->isEditMode = true;
         } else {
             $this->sag = new Sager();
