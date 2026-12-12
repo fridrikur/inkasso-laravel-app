@@ -60,10 +60,17 @@
         </div>
 
         {{-- FUNNEL / STATUS FANER MED TOGGLE TIL AFSLUTNINGER OG BEMÆRKNINGER --}}
-        <div x-data="{ showAfslutninger: {{ (str_starts_with($statusFilter ?? '', 'afslutning_') || str_starts_with($statusFilter ?? '', 'bemaerkning_')) ? 'true' : 'false' }} }" class="space-y-3">
-            
+        @php
+            $hasSubFilter = str_starts_with($statusFilter ?? '', 'afslutning_')
+                || str_starts_with($statusFilter ?? '', 'bemaerkning_')
+                || str_starts_with($statusFilter ?? '', 'status_');
+            $isClosedActive = ($statusFilter ?? '') === 'closed' || $hasSubFilter;
+        @endphp
+
+        <div x-data="{ showAfslutninger: {{ $hasSubFilter ? 'true' : 'false' }} }" class="space-y-3">
+
             <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-                
+
                 {{-- Alle sager --}}
                 <button
                     type="button"
@@ -101,9 +108,6 @@
                 </button>
 
                 {{-- AFSLUTTEDE SAGER (TOGGLE) --}}
-                @php
-                    $isClosedActive = ($statusFilter ?? '') === 'closed' || str_starts_with($statusFilter ?? '', 'afslutning_') || str_starts_with($statusFilter ?? '', 'bemaerkning_');
-                @endphp
                 <button
                     type="button"
                     @click="showAfslutninger = !showAfslutninger"
@@ -120,9 +124,9 @@
             </div>
 
             {{-- UNDER-PANEL: UDFOLDELIGE KNAPPER NÅR AFSLUTTEDE SAGER ER AKTIVERET --}}
-            <div 
-                x-show="showAfslutninger" 
-                x-cloak 
+            <div
+                x-show="showAfslutninger"
+                x-cloak
                 class="space-y-3 pt-2 pb-3 px-4 bg-slate-50 rounded-2xl border border-slate-200/80 transition-all duration-200"
             >
                 {{-- Afslutningsårsager --}}
@@ -147,30 +151,33 @@
                         @endforeach
                     </div>
                 </div>
-                {{-- Status --}}
-<div>
-    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Status:</span>
-    <div class="flex flex-wrap items-center gap-2">sdsds
-        @foreach($statusDropDown as $stat)
-            @php
-                $filterKey = 'status_' . $stat->id;
-                $isStatActive = ($statusFilter ?? '') === $filterKey;
-            @endphp
-            <button
-                type="button"
-                wire:click="$set('statusFilter', '{{ $filterKey }}')"
-                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isStatActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
-            >
-                <span>{{ $stat->tekst }}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isStatActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
-                    {{ $countsStatusDropDown[$stat->id] ?? 0 }}
-                </span>
-            </button>
-        @endforeach
-    </div>
-</div>
 
-                {{-- Bemærkninger / Status --}}
+                {{-- Status --}}
+                @if(isset($statusDropDown) && $statusDropDown->isNotEmpty())
+                    <div class="border-t border-slate-200/60 pt-2.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Status:</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach($statusDropDown as $stat)
+                                @php
+                                    $statFilterKey = 'status_' . $stat->id;
+                                    $isStatActive = ($statusFilter ?? '') === $statFilterKey;
+                                @endphp
+                                <button
+                                    type="button"
+                                    wire:click="$set('statusFilter', '{{ $statFilterKey }}')"
+                                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isStatActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
+                                >
+                                    <span>{{ $stat->tekst }}</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isStatActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
+                                        {{ $countsStatusDropDown[$stat->id] ?? 0 }}
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Bemærkninger --}}
                 @if(isset($bemaerkningTyper) && $bemaerkningTyper->isNotEmpty())
                     <div class="border-t border-slate-200/60 pt-2.5">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Bemærkning:</span>
@@ -251,18 +258,33 @@
 
                                 {{-- STATUS --}}
                                 <td class="py-4 px-6">
+                                    @php
+                                        $erAfsluttet = !empty($sag->afsluttet) || $sag->afslutning->isNotEmpty();
+                                        $rawStatus = $sag->status->first()?->tekst ?? null;
+                                        $vistStatus = ($erAfsluttet && $rawStatus && strcasecmp(trim($rawStatus), 'Under behandling') === 0)
+                                            ? 'Ikke anvist'
+                                            : $rawStatus;
+                                    @endphp
+
                                     <div class="space-y-1 text-xs text-slate-700">
+                                        @if($vistStatus)
+                                            <div>
+                                                <span class="text-slate-400 font-medium">Status:</span>
+                                                <span class="text-slate-900 font-semibold">{{ $vistStatus }}</span>
+                                            </div>
+                                        @endif
+
                                         @if($sag->afslutning->isNotEmpty())
                                             <div>
-                                                <span class="text-slate-400 font-medium">Afslutning:</span> 
+                                                <span class="text-slate-400 font-medium">Afslutning:</span>
                                                 <span class="text-slate-900 font-semibold">{{ $sag->afslutning->first()->tekst }}</span>
                                             </div>
-                                        @elseif($sag->afsluttet)
+                                        @elseif($sag->afsluttet && !$vistStatus)
                                             <div>
-                                                <span class="text-slate-400 font-medium">Status:</span> 
+                                                <span class="text-slate-400 font-medium">Status:</span>
                                                 <span class="text-slate-600 font-semibold">Afsluttet</span>
                                             </div>
-                                        @else
+                                        @elseif(!$erAfsluttet)
                                             <div>
                                                 @if($sag->konsulent->isEmpty())
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/60 font-semibold text-[10px]">
@@ -278,7 +300,7 @@
 
                                         @if($sag->afsluttet)
                                             <div class="text-[11px] text-slate-500">
-                                                <span class="text-slate-400">Afsluttet:</span> 
+                                                <span class="text-slate-400">Afsluttet:</span>
                                                 <span class="font-mono text-slate-600">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d/m-Y') }}</span>
                                             </div>
                                         @endif
@@ -291,17 +313,17 @@
                                     </div>
                                 </td>
 
-                            {{-- HANDLING --}}
-                            <td class="py-4 px-6 text-right">
-                                <button 
-                                    type="button"
-                                    wire:click="openSag({{ $sag->id }})"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:border-indigo-500 hover:bg-indigo-50 text-indigo-600 font-bold text-[11px] shadow-2xs transition-all duration-150 cursor-pointer"
-                                >
-                                    <span>Åbn</span>
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                                </button>
-                            </td>
+                                {{-- HANDLING --}}
+                                <td class="py-4 px-6 text-right">
+                                    <button
+                                        type="button"
+                                        wire:click="openSag({{ $sag->id }})"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:border-indigo-500 hover:bg-indigo-50 text-indigo-600 font-bold text-[11px] shadow-2xs transition-all duration-150 cursor-pointer"
+                                    >
+                                        <span>Åbn</span>
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                                    </button>
+                                </td>
                             </tr>
                         @empty
                             <tr>
