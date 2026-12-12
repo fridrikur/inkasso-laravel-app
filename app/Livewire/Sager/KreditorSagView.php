@@ -32,9 +32,11 @@ class KreditorSagView extends Component
             'sagsbehandler',
             'debitor',
             'dokumenter',
-            'ktr',    // Hvis KTR er en relation
-            'udlaeg', // Hvis Udlaeg er en relation (fjern hvis det er en rå kolonne)
+            'ktr',
+            'udlaeg',
             'status',
+            'afslutning',
+            'bemaerkning',
         ]);
 
         $this->isEditMode = true;

@@ -9,11 +9,22 @@
 
     <div class="space-y-1">
         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</label>
-        <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-medium select-none">
+        <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-medium select-none space-y-1.5 text-xs">
             @php
-                $erAfsluttet = !empty($sag->afsluttet) || !empty($sag->afslutning);
-                $statusTekst = data_get($sag->status, 'tekst')
-                    ?? $sag->status()->first()?->tekst
+                $afslutningTekst = data_get($sag->afslutning, '0.tekst')
+                    ?? data_get($sag->afslutning, 'tekst')
+                    ?? (is_string($sag->afslutning) ? $sag->afslutning : null);
+
+                $bemaerkningTekst = data_get($sag->bemaerkning, '0.tekst')
+                    ?? data_get($sag->bemaerkning, 'tekst')
+                    ?? (is_string($sag->bemaerkning) ? $sag->bemaerkning : null);
+
+                $harBem = !empty($bemaerkningTekst) && strcasecmp(trim((string) $bemaerkningTekst), 'Ingen') !== 0;
+
+                $erAfsluttet = !empty($sag->afsluttet) || !empty($afslutningTekst);
+
+                $statusTekst = data_get($sag->status, '0.tekst')
+                    ?? data_get($sag->status, 'tekst')
                     ?? (is_string($sag->status) ? $sag->status : null)
                     ?? 'Under behandling';
 
@@ -22,7 +33,30 @@
                     : $statusTekst;
             @endphp
 
-            <div>{{ $vistStatus }}</div>
+            <div class="text-sm font-semibold text-slate-900">
+                {{ $vistStatus }}
+            </div>
+
+            @if(!empty($afslutningTekst))
+                <div class="text-slate-600">
+                    <span class="text-slate-400 font-medium">Afslutning:</span>
+                    <span class="font-semibold text-slate-800">{{ $afslutningTekst }}</span>
+                </div>
+            @endif
+
+            @if(!empty($sag->afsluttet))
+                <div class="text-slate-500">
+                    <span class="text-slate-400 font-medium">Afsluttet:</span>
+                    <span class="font-mono text-slate-700">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d-m-Y') }}</span>
+                </div>
+            @endif
+
+            @if($harBem)
+                <div class="text-slate-600">
+                    <span class="text-slate-400 font-medium">Bemærkning:</span>
+                    <span class="font-semibold text-slate-800">{{ $bemaerkningTekst }}</span>
+                </div>
+            @endif
         </div>
     </div>
 
