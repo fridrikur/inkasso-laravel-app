@@ -9,19 +9,21 @@
 
     <div class="space-y-1">
         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</label>
-        @php
-    $erAfsluttet = !empty($sag->afsluttet) || !empty($sag->afslutning);
-    $statusTekst = data_get($sag->status, 'tekst')
-        ?? $sag->status()->first()?->tekst
-        ?? (is_string($sag->status) ? $sag->status : null)
-        ?? 'Under behandling';
+        <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-medium select-none">
+            @php
+                $erAfsluttet = !empty($sag->afsluttet) || !empty($sag->afslutning);
+                $statusTekst = data_get($sag->status, 'tekst')
+                    ?? $sag->status()->first()?->tekst
+                    ?? (is_string($sag->status) ? $sag->status : null)
+                    ?? 'Under behandling';
 
-    $vistStatus = ($erAfsluttet && strcasecmp(trim((string) $statusTekst), 'Under behandling') === 0)
-        ? 'Ikke anvist'
-        : $statusTekst;
-@endphp
+                $vistStatus = ($erAfsluttet && strcasecmp(trim((string) $statusTekst), 'Under behandling') === 0)
+                    ? 'Ikke anvist'
+                    : $statusTekst;
+            @endphp
 
-<div>{{ $vistStatus }}</div>
+            <div>{{ $vistStatus }}</div>
+        </div>
     </div>
 
     {{-- 3. Debitor navn (Fuld bredde) --}}
