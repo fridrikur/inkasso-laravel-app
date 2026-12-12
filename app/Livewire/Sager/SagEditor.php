@@ -396,6 +396,34 @@ class SagEditor extends Component
             'n_mdlydelse',
         ])) {
             $this->calculateTotals();
+            return;
+        }
+
+        if ($name === 'afslutning') {
+            if (!empty($value) && empty($this->form->afsluttet)) {
+                $this->reminderType = 'date';
+                $this->showAfsluttetDateReminder = true;
+                return;
+            }
+            $this->checkStatusRequiredOnClosing();
+            $this->checkAfsluttetStatusConflict();
+            return;
+        }
+
+        if ($name === 'afsluttet') {
+            if (!empty($value) && empty($this->form->afslutning)) {
+                $this->reminderType = 'reason';
+                $this->showAfsluttetDateReminder = true;
+                return;
+            }
+            $this->checkStatusRequiredOnClosing();
+            $this->checkAfsluttetStatusConflict();
+            return;
+        }
+
+        if ($name === 'status') {
+            $this->updateStatusHeader($value);
+            $this->checkAfsluttetStatusConflict();
         }
     }
 
@@ -1305,10 +1333,12 @@ class SagEditor extends Component
         $this->form->afsluttet = now()->format('Y-m-d');
         $this->showAfsluttetDateReminder = false;
 
-        $this->dispatch('toast', 
-            message: 'Afslutningsdato sat til i dag. Husk at gemme sagen.', 
+        $this->dispatch('toast',
+            message: 'Afslutningsdato sat til i dag. Husk at gemme sagen.',
             type: 'info'
         );
+
+        $this->checkAfsluttetStatusConflict();
     }
 
     /**
