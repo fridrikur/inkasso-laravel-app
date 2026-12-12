@@ -164,7 +164,7 @@ public function openSag($sagId)
             ->whereHas('kreditor', function ($q) use ($kreditor) {
                 $q->where('kreditor_id', $kreditor->id);
             })
-            ->with(['konsulent', 'afslutning', 'bemaerkning'])
+            ->with(['konsulent', 'afslutning', 'bemaerkning', 'status'])
             ->get();
 
         $countAll = $allKreditorSager->count();
@@ -216,7 +216,7 @@ public function openSag($sagId)
             });
 
         $sager = $query
-            ->with(['debitor', 'debitor.postnummer', 'konsulent', 'ktr', 'bemaerkning', 'afslutning'])
+            ->with(['debitor', 'debitor.postnummer', 'konsulent', 'ktr', 'bemaerkning', 'afslutning', 'status'])
             ->latest()
             ->paginate(15);
 
@@ -231,6 +231,7 @@ public function openSag($sagId)
             'countClosed'       => $countClosed,
             'countsAfslutning'  => $countsAfslutning,
             'countsBemaerkning' => $countsBemaerkning,
+            'countsStatusDropDown' => $countsStatusDropDown,
         ]);
     }
 }
