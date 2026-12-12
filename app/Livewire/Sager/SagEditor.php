@@ -489,6 +489,28 @@ class SagEditor extends Component
             }
 
             $this->sag->fill($allData);
+
+            $isClosing = !empty($this->form->afsluttet) || !empty($this->form->afslutning);
+
+            if ($isClosing && empty($this->form->status)) {
+                $this->reminderType = 'status';
+                $this->showAfsluttetDateReminder = true;
+                $this->dispatch('toast', [
+                    'message' => 'Vælg en status før du gemmer en afsluttet sag.',
+                    'type' => 'warning',
+                ]);
+                return;
+            }
+
+            if ($isClosing && $this->isUnderBehandlingStatus($this->form->status)) {
+                $this->reminderType = 'under_behandling';
+                $this->showAfsluttetDateReminder = true;
+                $this->dispatch('toast', [
+                    'message' => 'En afsluttet sag må ikke gemmes med status "Under behandling".',
+                    'type' => 'warning',
+                ]);
+                return;
+            }
             $this->sag->save();
 
             if ($isNew) {
