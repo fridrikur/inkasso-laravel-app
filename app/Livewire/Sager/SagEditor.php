@@ -1314,25 +1314,11 @@ class SagEditor extends Component
     /**
      * Reagerer i realtid når afslutningsårsag vælges
      */
-    public function updatedFormAfslutning($value): void
-    {
-        if (!empty($value) && empty($this->form->afsluttet)) {
-            $this->reminderType = 'date';
-            $this->showAfsluttetDateReminder = true;
-        }
-    }
-
+    
     /**
      * Reagerer i realtid når afslutningsdato vælges
      */
-    public function updatedFormAfsluttet($value): void
-    {
-        if (!empty($value) && empty($this->form->afslutning)) {
-            $this->reminderType = 'reason';
-            $this->showAfsluttetDateReminder = true;
-        }
-    }
-
+    
     public function uploadDokument()
     {
         $this->validate([
@@ -1706,5 +1692,37 @@ class SagEditor extends Component
             : 'medarbejder.sager.index';
 
         return $this->redirect(route($route), navigate: true);
+    }
+
+    protected function checkStatusRequiredOnClosing(): void
+    {
+        $hasClosingInfo = !empty($this->form->afslutning) || !empty($this->form->afsluttet);
+
+        if ($hasClosingInfo && empty($this->form->status)) {
+            $this->reminderType = 'status';
+            $this->showAfsluttetDateReminder = true;
+        }
+    }
+
+    public function updatedFormAfslutning($value): void
+    {
+        if (!empty($value) && empty($this->form->afsluttet)) {
+            $this->reminderType = 'date';
+            $this->showAfsluttetDateReminder = true;
+            return;
+        }
+
+        $this->checkStatusRequiredOnClosing();
+    }
+
+    public function updatedFormAfsluttet($value): void
+    {
+        if (!empty($value) && empty($this->form->afslutning)) {
+            $this->reminderType = 'reason';
+            $this->showAfsluttetDateReminder = true;
+            return;
+        }
+
+        $this->checkStatusRequiredOnClosing();
     }
 }
