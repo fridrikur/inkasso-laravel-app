@@ -405,6 +405,7 @@ class SagEditor extends Component
                 $this->showAfsluttetDateReminder = true;
                 return;
             }
+
             $this->checkStatusRequiredOnClosing();
             $this->checkAfsluttetStatusConflict();
             return;
@@ -416,6 +417,7 @@ class SagEditor extends Component
                 $this->showAfsluttetDateReminder = true;
                 return;
             }
+
             $this->checkStatusRequiredOnClosing();
             $this->checkAfsluttetStatusConflict();
             return;
