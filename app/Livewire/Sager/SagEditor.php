@@ -1725,4 +1725,34 @@ class SagEditor extends Component
 
         $this->checkStatusRequiredOnClosing();
     }
+
+    protected function isUnderBehandlingStatus($statusId): bool
+    {
+        if (empty($statusId)) {
+            return false;
+        }
+
+        $tekst = $this->selectOptions['status'][$statusId]
+            ?? $this->selectOptions['status'][(string) $statusId]
+            ?? \App\Models\Status::find($statusId)?->tekst
+            ?? '';
+
+        return strcasecmp(trim((string) $tekst), 'Under behandling') === 0;
+    }
+
+    protected function checkAfsluttetStatusConflict(): void
+    {
+        $isClosing = !empty($this->form->afsluttet) || !empty($this->form->afslutning);
+
+        if ($isClosing && $this->isUnderBehandlingStatus($this->form->status)) {
+            $this->reminderType = 'under_behandling';
+            $this->showAfsluttetDateReminder = true;
+        }
+    }
+
+    public function updatedFormStatus($value): void
+    {
+        $this->updateStatusHeader($value);
+        $this->checkAfsluttetStatusConflict();
+    }
 }
