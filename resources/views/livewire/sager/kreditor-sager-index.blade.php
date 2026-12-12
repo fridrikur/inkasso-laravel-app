@@ -147,6 +147,28 @@
                         @endforeach
                     </div>
                 </div>
+                {{-- Status --}}
+<div>
+    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Status:</span>
+    <div class="flex flex-wrap items-center gap-2">
+        @foreach($statusDropDown as $stat)
+            @php
+                $filterKey = 'status_' . $stat->id;
+                $isStatActive = ($statusFilter ?? '') === $filterKey;
+            @endphp
+            <button
+                type="button"
+                wire:click="$set('statusFilter', '{{ $filterKey }}')"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isStatActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
+            >
+                <span>{{ $stat->tekst }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isStatActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
+                    {{ $countsStatusDropDown[$stat->id] ?? 0 }}
+                </span>
+            </button>
+        @endforeach
+    </div>
+</div>
 
                 {{-- Bemærkninger / Status --}}
                 @if(isset($bemaerkningTyper) && $bemaerkningTyper->isNotEmpty())

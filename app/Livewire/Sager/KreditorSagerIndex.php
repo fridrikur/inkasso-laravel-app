@@ -12,22 +12,18 @@ use App\Models\Dokument;
 class KreditorSagerIndex extends Component
 {
     use WithPagination;
-
     use WithFileUploads; // Gør det muligt at uploade filer med Livewire
-    
+
     public $search = '';
 
     // Slide-over drawer state
     public $selectedSagId = null;
-    
     public $showDrawer = false;
-
     public $activeSag = null; // Den aktive sag
-
     public $newDokument; // Binder til inputfeltet i formen
 
     #[Url(keep: true)]
-    public $statusFilter = 'all'; 
+    public $statusFilter = 'all';
 
     public function mount($status = null, $filter = null)
     {
@@ -58,18 +54,18 @@ class KreditorSagerIndex extends Component
 
     // --- DRAWER ACTIONS ---
 
-public function openSag($sagId)
+    public function openSag($sagId)
     {
         $this->activeSag = null;
 
         $this->activeSag = Sager::with([
-            'debitor.postnummer', 
-            'konsulent', 
-            'sagsbehandler', 
+            'debitor.postnummer',
+            'konsulent',
+            'sagsbehandler',
             'ktr',
             'udlaeg',
             'dialogs.messages.sender',
-            'dokumenter' // Sørg for at hente dokumenter med her
+            'dokumenter',
         ])->find($sagId);
 
         $this->showDrawer = true;
@@ -85,13 +81,13 @@ public function openSag($sagId)
     {
         if ($this->activeSag && $this->showDrawer) {
             $this->activeSag = Sager::with([
-                'debitor.postnummer', 
-                'konsulent', 
-                'sagsbehandler', 
+                'debitor.postnummer',
+                'konsulent',
+                'sagsbehandler',
                 'ktr',
                 'udlaeg',
                 'dialogs.messages.sender',
-                'dokumenter'
+                'dokumenter',
             ])->find($this->activeSag->id);
         }
     }
@@ -120,7 +116,7 @@ public function openSag($sagId)
 
         $this->dispatch('toast', [
             'message' => 'Dokumentet blev uploadet succesfuldt!',
-            'type'    => 'success'
+            'type'    => 'success',
         ]);
     }
 
@@ -137,16 +133,17 @@ public function openSag($sagId)
 
             $this->dispatch('toast', [
                 'message' => 'Dokumentet blev slettet.',
-                'type'    => 'success'
+                'type'    => 'success',
             ]);
         }
     }
-    
+
     // Hent antallet af dokumenter til tælleren på fanen
     public function getDokumenterCountProperty()
     {
-        return $this->sag->dokumenter()->count();
+        return $this->activeSag?->dokumenter()->count() ?? 0;
     }
+
     // --- RENDER ---
 
     public function render()
@@ -169,17 +166,17 @@ public function openSag($sagId)
 
         $countAll = $allKreditorSager->count();
         $countActive = $allKreditorSager->whereNull('afsluttet')->count();
-        $countPending = $allKreditorSager->filter(fn($s) => is_null($s->afsluttet) && $s->konsulent->isEmpty())->count();
+        $countPending = $allKreditorSager->filter(fn ($s) => is_null($s->afsluttet) && $s->konsulent->isEmpty())->count();
         $countClosed = $allKreditorSager->whereNotNull('afsluttet')->count();
 
         $countsAfslutning = [];
         foreach ($afslutningsTyper as $type) {
-            $countsAfslutning[$type->id] = $allKreditorSager->filter(fn($s) => $s->afslutning->contains('id', $type->id))->count();
+            $countsAfslutning[$type->id] = $allKreditorSager->filter(fn ($s) => $s->afslutning->contains('id', $type->id))->count();
         }
 
         $countsBemaerkning = [];
         foreach ($bemaerkningTyper as $bem) {
-            $countsBemaerkning[$bem->id] = $allKreditorSager->filter(fn($s) => $s->bemaerkning->contains('id', $bem->id))->count();
+            $countsBemaerkning[$bem->id] = $allKreditorSager->filter(fn ($s) => $s->bemaerkning->contains('id', $bem->id))->count();
         }
 
         $countsStatusDropDown = [];
@@ -187,32 +184,35 @@ public function openSag($sagId)
             $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(fn ($s) => $s->status->contains('id', $stat->id))->count();
         }
 
-
         $query = Sager::query()
             ->whereHas('kreditor', function ($q) use ($kreditor) {
                 $q->where('kreditor_id', $kreditor->id);
             })
-            ->when($this->statusFilter === 'active', fn($q) => $q->whereNull('afsluttet'))
-            ->when($this->statusFilter === 'closed', fn($q) => $q->whereNotNull('afsluttet'))
-            ->when($this->statusFilter === 'pending', fn($q) => $q->whereNull('afsluttet')->whereDoesntHave('konsulent'))
+            ->when($this->statusFilter === 'active', fn ($q) => $q->whereNull('afsluttet'))
+            ->when($this->statusFilter === 'closed', fn ($q) => $q->whereNotNull('afsluttet'))
+            ->when($this->statusFilter === 'pending', fn ($q) => $q->whereNull('afsluttet')->whereDoesntHave('konsulent'))
             ->when(str_starts_with($this->statusFilter ?? '', 'afslutning_'), function ($q) {
                 $id = str_replace('afslutning_', '', $this->statusFilter);
-                $q->whereHas('afslutning', fn($q2) => $q2->where('afslutning.id', $id));
+                $q->whereHas('afslutning', fn ($q2) => $q2->where('afslutning.id', $id));
             })
             ->when(str_starts_with($this->statusFilter ?? '', 'bemaerkning_'), function ($q) {
                 $id = str_replace('bemaerkning_', '', $this->statusFilter);
-                $q->whereHas('bemaerkning', fn($q2) => $q2->where('bemaerkning.id', $id));
+                $q->whereHas('bemaerkning', fn ($q2) => $q2->where('bemaerkning.id', $id));
+            })
+            ->when(str_starts_with($this->statusFilter ?? '', 'status_'), function ($q) {
+                $id = str_replace('status_', '', $this->statusFilter);
+                $q->whereHas('status', fn ($q2) => $q2->where('status.id', $id));
             })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('sagsnr', 'like', '%' . $search . '%')
-                      ->orWhere('hovedstol', 'like', '%' . $search . '%')
-                      ->orWhereHas('debitor', function ($q2) use ($search) {
-                          $q2->where('navn', 'like', '%' . $search . '%')
-                             ->orWhere('adresse', 'like', '%' . $search . '%')
-                             ->orWhereHas('postnummer', fn($q3) => $q3->where('by', 'like', '%' . $search . '%'))  
-                             ->orWhere('postnr', 'like', '%' . $search . '%');
-                      });
+                        ->orWhere('hovedstol', 'like', '%' . $search . '%')
+                        ->orWhereHas('debitor', function ($q2) use ($search) {
+                            $q2->where('navn', 'like', '%' . $search . '%')
+                                ->orWhere('adresse', 'like', '%' . $search . '%')
+                                ->orWhereHas('postnummer', fn ($q3) => $q3->where('by', 'like', '%' . $search . '%'))
+                                ->orWhere('postnr', 'like', '%' . $search . '%');
+                        });
                 });
             });
 
@@ -222,16 +222,17 @@ public function openSag($sagId)
             ->paginate(15);
 
         return view('livewire.sager.kreditor-sager-index', [
-            'sager'             => $sager,
-            'suggestion'        => null,
-            'afslutningsTyper'  => $afslutningsTyper,
-            'bemaerkningTyper'  => $bemaerkningTyper,
-            'countAll'          => $countAll,
-            'countActive'       => $countActive,
-            'countPending'      => $countPending,
-            'countClosed'       => $countClosed,
-            'countsAfslutning'  => $countsAfslutning,
-            'countsBemaerkning' => $countsBemaerkning,
+            'sager'                => $sager,
+            'suggestion'           => null,
+            'afslutningsTyper'     => $afslutningsTyper,
+            'bemaerkningTyper'     => $bemaerkningTyper,
+            'statusDropDown'       => $statusDropDown,
+            'countAll'             => $countAll,
+            'countActive'          => $countActive,
+            'countPending'         => $countPending,
+            'countClosed'          => $countClosed,
+            'countsAfslutning'     => $countsAfslutning,
+            'countsBemaerkning'    => $countsBemaerkning,
             'countsStatusDropDown' => $countsStatusDropDown,
         ]);
     }
