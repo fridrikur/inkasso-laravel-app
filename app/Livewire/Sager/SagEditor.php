@@ -399,33 +399,13 @@ class SagEditor extends Component
             return;
         }
 
-        if ($name === 'afslutning') {
-            if (!empty($value) && empty($this->form->afsluttet)) {
-                $this->reminderType = 'date';
-                $this->showAfsluttetDateReminder = true;
-                return;
+        if (in_array($name, ['afslutning', 'afsluttet', 'status'], true)) {
+            if ($name === 'status') {
+                $this->updateStatusHeader($value);
             }
 
-            $this->checkStatusRequiredOnClosing();
-            $this->checkAfsluttetStatusConflict();
+            $this->validateClosingAndStatus(false);
             return;
-        }
-
-        if ($name === 'afsluttet') {
-            if (!empty($value) && empty($this->form->afslutning)) {
-                $this->reminderType = 'reason';
-                $this->showAfsluttetDateReminder = true;
-                return;
-            }
-
-            $this->checkStatusRequiredOnClosing();
-            $this->checkAfsluttetStatusConflict();
-            return;
-        }
-
-        if ($name === 'status') {
-            $this->updateStatusHeader($value);
-            $this->checkAfsluttetStatusConflict();
         }
     }
 
@@ -490,25 +470,7 @@ class SagEditor extends Component
 
             $this->sag->fill($allData);
 
-            $isClosing = !empty($this->form->afsluttet) || !empty($this->form->afslutning);
-
-            if ($isClosing && empty($this->form->status)) {
-                $this->reminderType = 'status';
-                $this->showAfsluttetDateReminder = true;
-                $this->dispatch('toast', [
-                    'message' => 'Vælg en status før du gemmer en afsluttet sag.',
-                    'type' => 'warning',
-                ]);
-                return;
-            }
-
-            if ($isClosing && $this->isUnderBehandlingStatus($this->form->status)) {
-                $this->reminderType = 'under_behandling';
-                $this->showAfsluttetDateReminder = true;
-                $this->dispatch('toast', [
-                    'message' => 'En afsluttet sag må ikke gemmes med status "Under behandling".',
-                    'type' => 'warning',
-                ]);
+            if (! $this->validateClosingAndStatus(true)) {
                 return;
             }
             $this->sag->save();
@@ -1830,5 +1792,74 @@ class SagEditor extends Component
 
         $this->updateStatusHeader($this->form->status);
         $this->showAfsluttetDateReminder = false;
+    }
+
+    protected function validateClosingAndStatus(bool $notify = false): bool
+    {
+        $hasAfslutning = !empty($this->form->afslutning);
+        $hasAfsluttet  = !empty($this->form->afsluttet);
+        $isClosing     = $hasAfslutning || $hasAfsluttet;
+
+        // 1. Afslutningsårsag valgt uden afslutningsdato
+        if ($hasAfslutning && !$hasAfsluttet) {
+            $this->reminderType = 'date';
+            $this->showAfsluttetDateReminder = true;
+
+            if ($notify) {
+                $this->dispatch('toast', [
+                    'message' => 'Angiv en afslutningsdato, når der er valgt en afslutningsårsag.',
+                    'type' => 'warning',
+                ]);
+            }
+
+            return false;
+        }
+
+        // 2. Afslutningsdato angivet uden afslutningsårsag
+        if ($hasAfsluttet && !$hasAfslutning) {
+            $this->reminderType = 'reason';
+            $this->showAfsluttetDateReminder = true;
+
+            if ($notify) {
+                $this->dispatch('toast', [
+                    'message' => 'Vælg en afslutningsårsag, når der er angivet en afslutningsdato.',
+                    'type' => 'warning',
+                ]);
+            }
+
+            return false;
+        }
+
+        // 3. Afsluttet sag mangler status
+        if ($isClosing && empty($this->form->status)) {
+            $this->reminderType = 'status';
+            $this->showAfsluttetDateReminder = true;
+
+            if ($notify) {
+                $this->dispatch('toast', [
+                    'message' => 'Vælg en status før du gemmer en afsluttet sag.',
+                    'type' => 'warning',
+                ]);
+            }
+
+            return false;
+        }
+
+        // 4. Afsluttet sag må ikke stå som "Under behandling"
+        if ($isClosing && $this->isUnderBehandlingStatus($this->form->status)) {
+            $this->reminderType = 'under_behandling';
+            $this->showAfsluttetDateReminder = true;
+
+            if ($notify) {
+                $this->dispatch('toast', [
+                    'message' => 'En afsluttet sag må ikke have status "Under behandling".',
+                    'type' => 'warning',
+                ]);
+            }
+
+            return false;
+        }
+
+        return true;
     }
 }
