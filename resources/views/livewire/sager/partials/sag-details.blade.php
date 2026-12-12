@@ -1,3 +1,27 @@
+@php
+    $afslutningTekst = data_get($sag->afslutning, '0.tekst')
+        ?? data_get($sag->afslutning, 'tekst')
+        ?? (is_string($sag->afslutning) ? $sag->afslutning : null);
+
+    $bemaerkningTekst = data_get($sag->bemaerkning, '0.tekst')
+        ?? data_get($sag->bemaerkning, 'tekst')
+        ?? (is_string($sag->bemaerkning) ? $sag->bemaerkning : null);
+
+    $harBem = !empty($bemaerkningTekst) && strcasecmp(trim((string) $bemaerkningTekst), 'Ingen') !== 0;
+    $harAfsluttetDato = !empty($sag->afsluttet);
+    $harEkstraInfo = !empty($afslutningTekst) || $harAfsluttetDato || $harBem;
+
+    $erAfsluttet = $harAfsluttetDato || !empty($afslutningTekst);
+
+    $statusTekst = data_get($sag->status, '0.tekst')
+        ?? data_get($sag->status, 'tekst')
+        ?? (is_string($sag->status) ? $sag->status : null)
+        ?? 'Under behandling';
+
+    $vistStatus = ($erAfsluttet && strcasecmp(trim((string) $statusTekst), 'Under behandling') === 0)
+        ? 'Ikke anvist'
+        : $statusTekst;
+@endphp
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
     {{-- 1. Modtaget & 2. Status (Side om side) --}}
     <div class="space-y-1">
@@ -7,58 +31,53 @@
         </div>
     </div>
 
-    <div class="space-y-1">
-        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</label>
-        <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-medium select-none space-y-1.5 text-xs">
-            @php
-                $afslutningTekst = data_get($sag->afslutning, '0.tekst')
-                    ?? data_get($sag->afslutning, 'tekst')
-                    ?? (is_string($sag->afslutning) ? $sag->afslutning : null);
-
-                $bemaerkningTekst = data_get($sag->bemaerkning, '0.tekst')
-                    ?? data_get($sag->bemaerkning, 'tekst')
-                    ?? (is_string($sag->bemaerkning) ? $sag->bemaerkning : null);
-
-                $harBem = !empty($bemaerkningTekst) && strcasecmp(trim((string) $bemaerkningTekst), 'Ingen') !== 0;
-
-                $erAfsluttet = !empty($sag->afsluttet) || !empty($afslutningTekst);
-
-                $statusTekst = data_get($sag->status, '0.tekst')
-                    ?? data_get($sag->status, 'tekst')
-                    ?? (is_string($sag->status) ? $sag->status : null)
-                    ?? 'Under behandling';
-
-                $vistStatus = ($erAfsluttet && strcasecmp(trim((string) $statusTekst), 'Under behandling') === 0)
-                    ? 'Ikke anvist'
-                    : $statusTekst;
-            @endphp
-
-            <div class="text-sm font-semibold text-slate-900">
+    <div class="space-y-1" x-data="{ expanded: false }">
+    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">Status</label>
+    <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-medium select-none text-xs">
+        <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-slate-900 truncate">
                 {{ $vistStatus }}
-            </div>
+            </span>
 
-            @if(!empty($afslutningTekst))
-                <div class="text-slate-600">
-                    <span class="text-slate-400 font-medium">Afslutning:</span>
-                    <span class="font-semibold text-slate-800">{{ $afslutningTekst }}</span>
-                </div>
-            @endif
-
-            @if(!empty($sag->afsluttet))
-                <div class="text-slate-500">
-                    <span class="text-slate-400 font-medium">Afsluttet:</span>
-                    <span class="font-mono text-slate-700">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d-m-Y') }}</span>
-                </div>
-            @endif
-
-            @if($harBem)
-                <div class="text-slate-600">
-                    <span class="text-slate-400 font-medium">Bemærkning:</span>
-                    <span class="font-semibold text-slate-800">{{ $bemaerkningTekst }}</span>
-                </div>
+            @if($harEkstraInfo)
+                <button
+                    type="button"
+                    @click="expanded = !expanded"
+                    :title="expanded ? 'Skjul detaljer' : 'Vis afslutning og bemærkning'"
+                    class="px-2 py-0.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition cursor-pointer shrink-0 leading-none"
+                >
+                    <span x-show="!expanded">...</span>
+                    <span x-show="expanded" x-cloak>×</span>
+                </button>
             @endif
         </div>
+
+        @if($harEkstraInfo)
+            <div x-show="expanded" x-cloak class="mt-2 pt-2 border-t border-slate-200/80 space-y-1">
+                @if(!empty($afslutningTekst))
+                    <div class="text-slate-600">
+                        <span class="text-slate-400 font-medium">Afslutning:</span>
+                        <span class="font-semibold text-slate-800">{{ $afslutningTekst }}</span>
+                    </div>
+                @endif
+
+                @if($harAfsluttetDato)
+                    <div class="text-slate-500">
+                        <span class="text-slate-400 font-medium">Afsluttet:</span>
+                        <span class="font-mono text-slate-700">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d-m-Y') }}</span>
+                    </div>
+                @endif
+
+                @if($harBem)
+                    <div class="text-slate-600 break-words">
+                        <span class="text-slate-400 font-medium">Bemærkning:</span>
+                        <span class="font-semibold text-slate-800">{{ $bemaerkningTekst }}</span>
+                    </div>
+                @endif
+            </div>
+        @endif
     </div>
+</div>
 
     {{-- 3. Debitor navn (Fuld bredde) --}}
     <div class="space-y-1 md:col-span-2">
