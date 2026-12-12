@@ -158,6 +158,7 @@ public function openSag($sagId)
 
         $afslutningsTyper = \App\Models\afslutning::all();
         $bemaerkningTyper = \App\Models\bemaerkning::all();
+        $statusDropDown = \App\Models\status::all();
 
         $allKreditorSager = Sager::query()
             ->whereHas('kreditor', function ($q) use ($kreditor) {
