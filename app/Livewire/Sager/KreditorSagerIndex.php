@@ -184,8 +184,9 @@ public function openSag($sagId)
 
         $countsStatusDropDown = [];
         foreach ($statusDropDown as $stat) {
-            $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(fn($s) => $s->status->contains('id', $stat->id))->count();
+            $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(fn ($s) => $s->status->contains('id', $stat->id))->count();
         }
+
 
         $query = Sager::query()
             ->whereHas('kreditor', function ($q) use ($kreditor) {
