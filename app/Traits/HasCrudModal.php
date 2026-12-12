@@ -12,7 +12,6 @@ trait HasCrudModal
 
     public function openCreateModal(): void
     {
-        dd("HAS CRUD MODAL");
         $this->resetValidation();
         $this->resetForm();
 
