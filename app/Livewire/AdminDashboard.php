@@ -168,31 +168,30 @@ class AdminDashboard extends Component
 
     private function loadStats(SagerGdprService $gdpr)
     {
-        $this->recordsByKreditor = \DB::table('kreditors')
-            ->leftJoin(
-                'sager_kreditor',
-                'kreditors.id',
-                '=',
-                'sager_kreditor.kreditor_id'
-            )
-            ->select(
-                'kreditors.navn',
-                \DB::raw('COUNT(sager_kreditor.sag_id) as count')
-            )
-            ->groupBy('kreditors.id', 'kreditors.navn')
-            ->orderByDesc('count')
-            ->limit(10)
-            ->pluck('count', 'navn')
-            ->toArray();
+        $stats = \Cache::remember('admin.dashboard.stats', 60, function () {
+            return [
+                'recordsByKreditor' => \DB::table('kreditors')
+                    ->leftJoin('sager_kreditor', 'kreditors.id', '=', 'sager_kreditor.kreditor_id')
+                    ->select('kreditors.navn', \DB::raw('COUNT(sager_kreditor.sag_id) as count'))
+                    ->groupBy('kreditors.id', 'kreditors.navn')
+                    ->orderByDesc('count')
+                    ->limit(10)
+                    ->pluck('count', 'navn')
+                    ->toArray(),
+                'gdprExpired' => Sager::gdprExpired()->count(),
+                'gdprExpiring' => Sager::gdprExpiringSoon()->count(),
+            ];
+        });
 
-        $this->gdprExpired = Sager::gdprExpired()->count();
-        $this->gdprExpiring = Sager::gdprExpiringSoon()->count();
+        $this->recordsByKreditor = $stats['recordsByKreditor'];
+        $this->gdprExpired = $stats['gdprExpired'];
+        $this->gdprExpiring = $stats['gdprExpiring'];
     }
 
     #[Computed]
     public function gdprExpiredCount(): int
     {
-        return Sager::gdprExpired()->count();
+        return (int) $this->gdprExpired;
     }
 
     public function render()
@@ -214,47 +213,22 @@ class AdminDashboard extends Component
             ]);
         }
 
-        // 1. Start med en ren forespørgsel på Sager (ingen tunge joins)
-        $query = Sager::query()->select('sagers.*');
-
-        // 2. Hvis der søges, bruges 'whereHas' i stedet for join
-        if (!empty($this->search)) {
-            $search = $this->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('sagers.sagsnr', 'like', '%' . $search . '%')
-                  ->orWhereHas('debitor', function ($sub) use ($search) {
-                      $sub->where('navn', 'like', '%' . $search . '%');
-                  })
-                  ->orWhereHas('kreditor', function ($sub) use ($search) {
-                      $sub->where('navn', 'like', '%' . $search . '%');
-                  });
-            });
-        }
-
-        // 3. Filtrering på valgt kreditor via relation
-        if (!empty($this->selectedKreditor)) {
-            $kreditorNavn = $this->selectedKreditor;
-            $query->whereHas('kreditor', function ($sub) use ($kreditorNavn) {
-                $sub->where('navn', $kreditorNavn);
-            });
-        }
-
-        // 4. Sortering og paginering
-        $sagers = $query->orderBy($this->sortField, $this->sortAsc ? 'asc' : 'desc')
-            ->paginate(10);
+        $totals = \Cache::remember('admin.dashboard.totals', 60, fn () => [
+            'sager' => Sager::count(),
+            'kreditorer' => Kreditorer::count(),
+        ]);
 
         return view('livewire.admin.dashboard', [
-            'sagers' => $sagers,
-            // 🟢 Hent kreditorer let uden tucht/withCount i render for at undgå 504 Time-out
-            'kreditors' => Kreditorer::select('id', 'navn')->get(),
-            'totalSager' => Sager::count(),
-            'totalKreditorer' => Kreditorer::count(),
+            'sagers' => collect(),
+            'kreditors' => collect(),
+            'totalSager' => $totals['sager'],
+            'totalKreditorer' => $totals['kreditorer'],
             'userStats' => $this->userStats,
             'roleStats' => $this->roleStats,
             'konsulentStats' => $this->konsulentStats,
             'sagsbehandlerStats' => $this->sagsbehandlerStats,
             'systemWarnings' => $this->systemWarnings,
-            'gdprExpiredCount' => $this->gdprExpiredCount,
+            'gdprExpiredCount' => $this->gdprExpired,
         ]);
     }
 
