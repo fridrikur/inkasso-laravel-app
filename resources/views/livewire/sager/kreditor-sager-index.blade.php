@@ -259,12 +259,12 @@
 
                                 {{-- DEBITOR --}}
                                 <td class="py-4 px-6 font-medium text-slate-900">
-                                    {{ $sag->debitor->first()?->navn ?? 'Ingen debitor' }}
+                                    {{ optional($sag->debitor)->first()?->navn ?? 'Ingen debitor' }}
                                 </td>
 
                                 {{-- KONTRAKTTYPE --}}
                                 <td class="py-4 px-6 text-slate-600">
-                                    {{ $sag->ktr->first()?->tekst ?? '-' }}
+                                    {{ optional($sag->ktr)->first()?->tekst ?? '-' }}
                                 </td>
 
                                 {{-- MODTAGET --}}
@@ -276,8 +276,9 @@
                                 <td class="py-4 px-6">
                                     @php
                                         $erAfsluttet = !empty($sag->afsluttet) || $sag->afslutning->isNotEmpty();
-                                        $rawStatus = $sag->status->first()?->tekst ?? null;
-                                        $vistStatus = ($erAfsluttet && $rawStatus && strcasecmp(trim($rawStatus), 'Under behandling') === 0)
+                                        $statusCollection = $sag->status instanceof \Illuminate\Support\Collection ? $sag->status : collect();
+                                        $rawStatus = $statusCollection->first()?->tekst ?? (is_object($sag->status) ? ($sag->status->tekst ?? null) : null);
+                                        $vistStatus = ($erAfsluttet && $rawStatus && strcasecmp(trim((string) $rawStatus), 'Under behandling') === 0)
                                             ? 'Ikke anvist'
                                             : $rawStatus;
                                     @endphp
