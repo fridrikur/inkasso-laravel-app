@@ -10,8 +10,14 @@ class Postnr extends Model
 {
     protected $table = 'postnr';
 
-    public static function getByFromPostnr(int $postnr): ?string
+    public static function getByFromPostnr(int|string $postnr): ?string
     {
+        $postnr = trim((string) $postnr);
+
+        if ($postnr === '') {
+            return null;
+        }
+
         return Cache::remember("postnr_{$postnr}", now()->addDays(30), function () use ($postnr) {
             return DB::table('postnr')->where('postnr', $postnr)->value('by');
         });

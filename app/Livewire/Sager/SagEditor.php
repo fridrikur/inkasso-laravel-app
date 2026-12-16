@@ -663,29 +663,11 @@ class SagEditor extends Component
         return view('livewire.sager.loading_sag');
     }
 
-    public function databaseValuePostnr(){
-        $postnr = $this->form->postnr;
-        
-        if ($postnr === '') {
-            $this->form->by = '';
-            return;
-        }
-
-        $by = Cache::remember(
-            "postnr:$postnr",
-            86400,
-            fn () => Postnr::where('postnr', $postnr)->value('by')
-        );
-
-        $this->form->by = $by ?? '';
-    }
-    
-    public function updatedFormPostnr($value)
+    public function databaseValuePostnr(): void
     {
-        $postnr = trim($value);
+        $postnr = trim((string) ($this->form->postnr ?? ''));
 
         if ($postnr === '') {
-            $this->form->by = '';
             return;
         }
 
@@ -695,46 +677,38 @@ class SagEditor extends Component
             fn () => Postnr::where('postnr', $postnr)->value('by')
         );
 
-        $this->form->by = $by ?? '';
+        if (! empty($by)) {
+            $this->form->by = $by;
+        }
+    }
+
+    public function updatedFormPostnr($value): void
+    {
+        $postnr = trim((string) $value);
+
+        if ($postnr === '') {
+            return;
+        }
+
+        // Slå kun by op, hvis den ikke allerede er udfyldt manuelt, og rør den ikke ved ukendt postnr.
+        if (empty(trim((string) ($this->form->by ?? '')))) {
+            $by = Cache::remember(
+                "postnr:$postnr",
+                86400,
+                fn () => Postnr::where('postnr', $postnr)->value('by')
+            );
+
+            if (! empty($by)) {
+                $this->form->by = $by;
+            }
+        }
     }
 
     public function updatedFormBy($value): void
     {
-        $term = trim(mb_strtolower($value));
-
+        // Ingen auto-overskrivning af postnr eller by, så manuel indtastning (f.eks. 4690 / Haslev) bevares.
         $this->bySuggestions = [];
         $this->showByDropdown = false;
-
-        if (mb_strlen($term) < 1) {
-            $this->form->postnr = ''; // Nulstil postnr hvis feltet tømmes
-            return;
-        }
-
-        $results = $this->getPostnrIndex()
-            ->map(function ($row) use ($term) {
-                $row['score'] = $this->fuzzyScore($term, $row['by_lc']);
-                return $row;
-            })
-            ->filter(fn ($row) => $row['score'] <= 25)
-            ->sortBy('score')
-            ->take(10)
-            ->values();
-
-        if ($results->isEmpty()) {
-            return;
-        }
-
-        // 🟢 NYT: Hvis der kun er 1 resultat, eller hvis top-resultatet er et 100% match
-        if ($results->count() === 1 || $results->first()['by_lc'] === $term) {
-            $match = $results->first();
-            $this->form->postnr = $match['postnr'];
-            $this->form->by = $match['by']; // Sørg for pæn casing (f.eks. "Sønderborg" i stedet for "sønderborg")
-            return;
-        }
-
-        // Ellers vis dropdown med forslag som du plejer
-        $this->bySuggestions = $results->toArray();
-        $this->showByDropdown = true;
     }
 
     public function selectBy(string $by, string $postnr): void
@@ -746,15 +720,15 @@ class SagEditor extends Component
         $this->showByDropdown = false;
     }
 
-    protected function getPostnrIndex(): Collection
+    protected function getPostnrIndex(): \Illuminate\Support\Collection
     {
-        return Cache::rememberForever('postnr.index', function () {
+        return Cache::remember('postnr.index', 86400, function () {
             return Postnr::select('by', 'postnr')
                 ->get()
                 ->map(fn ($r) => [
-                    'by' => $r->by,
-                    'by_lc' => mb_strtolower($r->by),
-                    'postnr' => $r->postnr,
+                    'by'     => $r->by,
+                    'by_lc'  => mb_strtolower((string) $r->by),
+                    'postnr' => (string) $r->postnr,
                 ]);
         });
     }
