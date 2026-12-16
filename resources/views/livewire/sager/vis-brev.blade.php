@@ -96,9 +96,16 @@
                                 </div>
                             @endif
                             @if($this->visAdresse)
+                                @php
+                                    $debitor = $sag->debitor?->first() ?? $sag->debitor()->first();
+                                    $postnr = trim((string) ($debitor?->postnr ?? ''));
+                                    $by = $debitor?->postnummer?->by
+                                        ?? ($postnr !== '' ? \App\Models\Postnr::getByFromPostnr($postnr) : null)
+                                        ?? '[ By ]';
+                                @endphp
                                 <div style="font-size: {{ $brev->navn_font_size ?? 9.5 }}pt; color: {{ $this->fontColor }};">
-                                    {{ $sag->debitor()->first()?->adresse ?? '[ Eksempel Adresse ]' }}<br>
-                                    {{ $sag->debitor()->first()?->postnr ?? '[ Postnr ]' }} &nbsp; {{ $sag->debitor()->first()?->postnummer?->by ?? '[ By ]' }}
+                                    {{ $debitor?->adresse ?? '[ Eksempel Adresse ]' }}<br>
+                                    {{ $postnr !== '' ? $postnr : '[ Postnr ]' }} &nbsp; {{ $by }}
                                 </div>
                             @endif
                         </div>
