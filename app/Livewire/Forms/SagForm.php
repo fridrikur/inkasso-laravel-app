@@ -191,12 +191,18 @@ class SagForm extends Form
 
         $this->debitor = $debitor;
 
-        // Fyld formularen automatisk med felter der matcher
         $this->fill($debitor->only([
-            'navn', 'adresse', 'pnr', 'tlf', 'tlf2', 'tlf3', 
-            'mobil', 'email', 'email2', 'postnr', 'co', 
+            'navn', 'adresse', 'pnr', 'tlf', 'tlf2', 'tlf3',
+            'mobil', 'email', 'email2', 'postnr', 'co',
             'kontakt_bemaerkning', 'adropl', 'by'
         ]));
+
+        $postnr = trim((string) ($this->postnr ?? ''));
+        $placeholder = 'Tryk pil ned for at vælge by eller skriv en værdi i postnummer feltet!';
+
+        if ($postnr !== '' && (empty(trim((string) $this->by)) || $this->by === $placeholder)) {
+            $this->by = \App\Models\Postnr::getByFromPostnr((int) $postnr) ?? '';
+        }
     }
     
     public function setRelation(string $relation, Sager $sag = null): void
