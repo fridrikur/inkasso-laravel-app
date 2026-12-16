@@ -180,6 +180,7 @@ class BrevMergeService
             'debitor_postnr'     => $debitor?->postnr ?? '',
             'debitor_postnummer' => $debitor?->postnr ?? '',
             'debitor_by'         => $byNavn,
+            'by'                 => $byNavn,
             'debitor_email'      => $debitor?->email ?? $debitor?->email2 ?? '',
 
             // Kontrakttype (understøtter både {ktr} og {kontrakttype})
