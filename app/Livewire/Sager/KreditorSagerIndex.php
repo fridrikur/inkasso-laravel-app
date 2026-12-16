@@ -180,21 +180,21 @@ class KreditorSagerIndex extends Component
         }
 
         $countsStatusDropDown = [];
-foreach ($statusDropDown as $stat) {
-    $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(function ($s) use ($stat) {
-        $statuses = $s->status;
+        foreach ($statusDropDown as $stat) {
+            $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(function ($s) use ($stat) {
+                $statuses = $s->status;
 
-        if ($statuses instanceof \Illuminate\Support\Collection) {
-            return $statuses->contains('id', $stat->id);
+                if ($statuses instanceof \Illuminate\Support\Collection) {
+                    return $statuses->contains('id', $stat->id);
+                }
+
+                if ($statuses instanceof \App\Models\Status) {
+                    return (int) $statuses->id === (int) $stat->id;
+                }
+
+                return false;
+            })->count();
         }
-
-        if ($statuses instanceof \App\Models\Status) {
-            return (int) $statuses->id === (int) $stat->id;
-        }
-
-        return false;
-    })->count();
-}
 
         $query = Sager::query()
             ->whereHas('kreditor', function ($q) use ($kreditor) {
@@ -247,5 +247,17 @@ foreach ($statusDropDown as $stat) {
             'countsBemaerkning'    => $countsBemaerkning,
             'countsStatusDropDown' => $countsStatusDropDown,
         ]);
+    }
+
+    public function resetStatusFilter(): void
+    {
+        $this->statusFilter = 'all';
+        $this->resetPage();
+    }
+
+    public function selectAllSager(): void
+    {
+        $this->statusFilter = 'all';
+        $this->resetPage();
     }
 }
