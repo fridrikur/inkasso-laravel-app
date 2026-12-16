@@ -6,7 +6,6 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class PostnrSeeder extends Seeder
 {
@@ -15,11 +14,11 @@ class PostnrSeeder extends Seeder
         $postnumre = $this->fetchFromDawa();
 
         if (empty($postnumre)) {
-            Log::warning('PostnrSeeder: DAWA returnerede ingen data, bruger fallback-liste.');
+            $this->command?->warn('DAWA returnerede ingen postnumre – falder tilbage på fallback-listen.');
             $postnumre = $this->fallbackPostnumre();
         }
 
-        foreach (array_chunk($postnumre, 250) as $chunk) {
+        foreach (array_chunk($postnumre, 250) as $index => $chunk) {
             try {
                 DB::table('postnr')->upsert(
                     $chunk,
@@ -27,12 +26,19 @@ class PostnrSeeder extends Seeder
                     ['by']
                 );
             } catch (\Throwable $e) {
-                Log::warning('PostnrSeeder upsert fejlede, bruger insertOrIgnore: ' . $e->getMessage());
-                DB::table('postnr')->insertOrIgnore($chunk);
+                $this->command?->error("upsert fejlede på chunk {$index}: " . $e->getMessage());
+                $this->command?->warn('Prøver insertOrIgnore i stedet...');
+
+                try {
+                    DB::table('postnr')->insertOrIgnore($chunk);
+                } catch (\Throwable $inner) {
+                    $this->command?->error("insertOrIgnore fejlede også: " . $inner->getMessage());
+                }
             }
         }
 
         Cache::forget('postnr.index');
+        $this->command?->info('PostnrSeeder færdig. Antal rækker i postnr: ' . DB::table('postnr')->count());
     }
 
     protected function fetchFromDawa(): array
@@ -43,7 +49,7 @@ class PostnrSeeder extends Seeder
                 ->get('https://api.dataforsyningen.dk/postnumre');
 
             if (! $response->successful()) {
-                Log::warning('PostnrSeeder DAWA HTTP-fejl: ' . $response->status());
+                $this->command?->error('DAWA HTTP-fejl: status ' . $response->status());
                 return [];
             }
 
@@ -62,7 +68,7 @@ class PostnrSeeder extends Seeder
 
             return array_values($rows);
         } catch (\Throwable $e) {
-            Log::error('PostnrSeeder DAWA exception: ' . $e->getMessage());
+            $this->command?->error('DAWA fejl: ' . $e->getMessage());
             return [];
         }
     }
