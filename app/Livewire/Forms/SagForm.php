@@ -182,27 +182,32 @@ class SagForm extends Form
         $this->fill($sag->only(array_keys($this->rules())));
     }
 
-    public function SetDebitor(?Sager $sag = null)
+    public function SetDebitor(?Sager $sag = null): void
     {
-        if (!$sag) return;
+        if (! $sag) {
+            return;
+        }
 
-        $debitor = $sag->debitor?->first();
-        if (!$debitor) return;
+        $debitor = $sag->relationLoaded('debitor')
+            ? $sag->debitor->first()
+            : $sag->debitor()->first();
+
+        if (! $debitor) {
+            return;
+        }
 
         $this->debitor = $debitor;
 
         $this->fill($debitor->only([
             'navn', 'adresse', 'pnr', 'tlf', 'tlf2', 'tlf3',
             'mobil', 'email', 'email2', 'postnr', 'co',
-            'kontakt_bemaerkning', 'adropl', 'by'
+            'kontakt_bemaerkning', 'adropl',
         ]));
 
-        $postnr = trim((string) ($this->postnr ?? ''));
-        $placeholder = 'Tryk pil ned for at vælge by eller skriv en værdi i postnummer feltet!';
-
-        if ($postnr !== '' && (empty(trim((string) $this->by)) || $this->by === $placeholder)) {
-            $this->by = \App\Models\Postnr::getByFromPostnr((int) $postnr) ?? '';
-        }
+        $postnr = trim((string) ($debitor->postnr ?? ''));
+        $this->by = $postnr !== ''
+            ? (\App\Models\Postnr::getByFromPostnr($postnr) ?? '')
+            : '';
     }
     
     public function setRelation(string $relation, Sager $sag = null): void

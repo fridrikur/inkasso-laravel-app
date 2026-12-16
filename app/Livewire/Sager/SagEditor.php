@@ -213,8 +213,8 @@ class SagEditor extends Component
         }
         
         $this->form->SetKreditor($this->sag);
-        $this->form->SetDebitor($this->sag);
         $this->form->SetSag($this->sag);
+        $this->form->SetDebitor($this->sag);
     }
 
     protected function loadSelectOptions(): void
