@@ -658,11 +658,6 @@ class SagEditor extends Component
     }
 
     
-    public function placeholder(array $params = [])
-    {
-        return view('livewire.sager.loading_sag');
-    }
-
     public function databaseValuePostnr(): void
     {
         $postnr = trim((string) ($this->form->postnr ?? ''));
@@ -671,11 +666,7 @@ class SagEditor extends Component
             return;
         }
 
-        $by = Cache::remember(
-            "postnr:$postnr",
-            86400,
-            fn () => Postnr::where('postnr', $postnr)->value('by')
-        );
+        $by = \App\Models\Postnr::getByFromPostnr((int) $postnr);
 
         if (! empty($by)) {
             $this->form->by = $by;
@@ -685,18 +676,15 @@ class SagEditor extends Component
     public function updatedFormPostnr($value): void
     {
         $postnr = trim((string) $value);
+        $placeholder = 'Tryk pil ned for at vælge by eller skriv en værdi i postnummer feltet!';
+        $currentBy = trim((string) ($this->form->by ?? ''));
 
         if ($postnr === '') {
             return;
         }
 
-        // Slå kun by op, hvis den ikke allerede er udfyldt manuelt, og rør den ikke ved ukendt postnr.
-        if (empty(trim((string) ($this->form->by ?? '')))) {
-            $by = Cache::remember(
-                "postnr:$postnr",
-                86400,
-                fn () => Postnr::where('postnr', $postnr)->value('by')
-            );
+        if ($currentBy === '' || $currentBy === $placeholder) {
+            $by = \App\Models\Postnr::getByFromPostnr((int) $postnr);
 
             if (! empty($by)) {
                 $this->form->by = $by;
@@ -706,7 +694,7 @@ class SagEditor extends Component
 
     public function updatedFormBy($value): void
     {
-        // Ingen auto-overskrivning af postnr eller by, så manuel indtastning (f.eks. 4690 / Haslev) bevares.
+        // Ingen auto-overskrivning af postnr eller by, så manuel indtastning bevares.
         $this->bySuggestions = [];
         $this->showByDropdown = false;
     }
@@ -722,8 +710,8 @@ class SagEditor extends Component
 
     protected function getPostnrIndex(): \Illuminate\Support\Collection
     {
-        return Cache::remember('postnr.index', 86400, function () {
-            return Postnr::select('by', 'postnr')
+        return \Illuminate\Support\Facades\Cache::remember('postnr.index', 86400, function () {
+            return \App\Models\Postnr::select('by', 'postnr')
                 ->get()
                 ->map(fn ($r) => [
                     'by'     => $r->by,
@@ -732,6 +720,11 @@ class SagEditor extends Component
                 ]);
         });
     }
+    public function placeholder(array $params = [])
+    {
+        return view('livewire.sager.loading_sag');
+    }
+
 
     public function updatedFormKreditorNavn($value): void
     {
