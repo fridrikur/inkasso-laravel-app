@@ -327,20 +327,21 @@ class SagForm extends Form
    
     public function validateDebitor(): array
     {
-        $this->postnr = $this->postnr ?: null;
-        $this->by     = $this->by ? trim((string) $this->by) : null;
-        $this->tlf    = $this->tlf ?: null;
-        $this->tlf2   = $this->tlf2 ?: null;
-        $this->mobil  = $this->mobil ?: null;
-        $this->email  = $this->email ?: null;
-        $this->email2 = $this->email2 ?: null;
-        $this->adresse = $this->adresse ?: null;
-        $this->pnr    = $this->pnr ?: null;
-        $this->co     = $this->co ?: null;
-        $this->kontakt_bemaerkning = $this->kontakt_bemaerkning ?: null;
-        $this->adropl = $this->adropl ?: null;
+        $clean = fn ($val) => ($trimmed = trim((string) ($val ?? ''))) === '' ? null : $trimmed;
 
-        // 🟢 TJEK FOR DUBLETTER PÅ TELEFONNUMRE (Inkl. mobil/tlf3)
+        $this->postnr = $clean($this->postnr);
+        $this->tlf    = $clean($this->tlf);
+        $this->tlf2   = $clean($this->tlf2);
+        $this->mobil  = $clean($this->mobil);
+        $this->email  = $clean($this->email);
+        $this->email2 = $clean($this->email2);
+        $this->adresse = $clean($this->adresse);
+        $this->pnr    = $clean($this->pnr);
+        $this->co     = $clean($this->co);
+        $this->kontakt_bemaerkning = $clean($this->kontakt_bemaerkning);
+        $this->adropl = $clean($this->adropl);
+
+        // Tjek for dubletter på telefonnumre
         $phones = array_filter([$this->tlf, $this->tlf2, $this->mobil]);
         if (count($phones) !== count(array_unique($phones))) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -348,9 +349,13 @@ class SagForm extends Form
             ]);
         }
 
-        // 🟢 TJEK FOR DUBLETTER PÅ E-MAILS
-        $emails = array_filter([$this->email, $this->email2]);
-        if (count($emails) !== count(array_unique($emails))) {
+        // Tjek for dubletter på e-mails (case-insensitivt)
+        $emails = array_values(array_filter(
+            [$this->email, $this->email2],
+            fn ($e) => $e !== null
+        ));
+        $normalizedEmails = array_map(fn ($e) => mb_strtolower($e), $emails);
+        if (count($normalizedEmails) !== count(array_unique($normalizedEmails))) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'email2' => 'Du kan ikke angive den samme e-mailadresse flere gange.',
             ]);
@@ -361,7 +366,6 @@ class SagForm extends Form
             'adresse' => 'nullable|string|max:255',
             'co'      => 'nullable|string|max:255',
             'postnr'  => 'nullable|max:10',
-            'by'      => 'nullable|string|max:255',
             'pnr'     => 'nullable|max:50',
             'tlf'     => 'nullable|regex:/^[0-9]+$/|max:50',
             'tlf2'    => 'nullable|regex:/^[0-9]+$/|max:50',
