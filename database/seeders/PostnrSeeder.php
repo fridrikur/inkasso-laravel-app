@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class PostnrSeeder extends Seeder
 {
@@ -14,16 +15,21 @@ class PostnrSeeder extends Seeder
         $postnumre = $this->fetchFromDawa();
 
         if (empty($postnumre)) {
+            Log::warning('PostnrSeeder: DAWA returnerede ingen data, bruger fallback-liste.');
             $postnumre = $this->fallbackPostnumre();
         }
 
-        // Brug chunks og upsert, så eksisterende postnumre opdateres og nye tilføjes uden duplikater
         foreach (array_chunk($postnumre, 250) as $chunk) {
-            DB::table('postnr')->upsert(
-                $chunk,
-                ['postnr'],
-                ['by']
-            );
+            try {
+                DB::table('postnr')->upsert(
+                    $chunk,
+                    ['postnr'],
+                    ['by']
+                );
+            } catch (\Throwable $e) {
+                Log::warning('PostnrSeeder upsert fejlede, bruger insertOrIgnore: ' . $e->getMessage());
+                DB::table('postnr')->insertOrIgnore($chunk);
+            }
         }
 
         Cache::forget('postnr.index');
@@ -37,6 +43,7 @@ class PostnrSeeder extends Seeder
                 ->get('https://api.dataforsyningen.dk/postnumre');
 
             if (! $response->successful()) {
+                Log::warning('PostnrSeeder DAWA HTTP-fejl: ' . $response->status());
                 return [];
             }
 
@@ -55,6 +62,7 @@ class PostnrSeeder extends Seeder
 
             return array_values($rows);
         } catch (\Throwable $e) {
+            Log::error('PostnrSeeder DAWA exception: ' . $e->getMessage());
             return [];
         }
     }
