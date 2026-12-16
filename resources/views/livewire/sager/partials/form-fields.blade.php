@@ -263,7 +263,12 @@
                 <div class="grid grid-cols-3 gap-2">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Post nr</label>
-                        <input type="text" wire:model.lazy="form.postnr" placeholder="xxxx" class="mt-1 w-full rounded-md border-gray-300" />
+                        <input
+                            type="text"
+                            wire:model.live.debounce.300ms="form.postnr"
+                            placeholder="xxxx"
+                            class="mt-1 w-full rounded-md border-gray-300"
+                        />
                     </div>
 
                     <div class="col-span-2 relative">

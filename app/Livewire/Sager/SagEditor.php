@@ -386,6 +386,22 @@ class SagEditor extends Component
 
     public function updatedForm($value, $name): void
     {
+        if ($name === 'postnr') {
+            $postnr = trim((string) $value);
+
+            if ($postnr === '') {
+                return;
+            }
+
+            $by = \App\Models\Postnr::getByFromPostnr((int) $postnr);
+
+            if (! empty($by)) {
+                $this->form->by = $by;
+            }
+
+            return;
+        }
+
         if (in_array($name, [
             'hovedstol',
             'renter',
