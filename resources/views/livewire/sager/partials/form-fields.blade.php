@@ -270,9 +270,7 @@
                         <label class="block text-sm font-medium text-gray-700">By</label>
                         <input
                             type="text"
-                            wire:model.live.debounce.250ms="form.by"
-                            wire:click="showByDropdown = true"
-                            wire:click.away="showByDropdown = false"
+                            wire:model.lazy="form.by"
                             placeholder="København"
                             autocomplete="off"
                             class="mt-1 w-full rounded-md border-gray-300"
