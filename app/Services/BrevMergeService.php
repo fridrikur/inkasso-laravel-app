@@ -127,12 +127,18 @@ class BrevMergeService
         $kreditor = method_exists($sag, 'kreditor') ? $sag->kreditor()->first() : null;
         $debitor  = method_exists($sag, 'debitor') ? $sag->debitor()->first() : null;
 
-        // Hent by via debitorens postnummer-relation
+        // Hent by via debitorens postnummer-relation med fallback til Postnr::getByFromPostnr()
         $byNavn = '';
         if ($debitor) {
+            $postnrVal = trim((string) ($debitor->postnr ?? ''));
             $postnrModel = method_exists($debitor, 'postnummer') ? $debitor->postnummer()->first() : null;
+
             if ($postnrModel) {
                 $byNavn = $postnrModel->by ?? $postnrModel->navn ?? $postnrModel->bynavn ?? '';
+            }
+
+            if ($byNavn === '' && $postnrVal !== '') {
+                $byNavn = (string) (\App\Models\Postnr::getByFromPostnr($postnrVal) ?? '');
             }
         }
 
