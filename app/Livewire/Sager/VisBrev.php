@@ -21,7 +21,7 @@ class VisBrev extends Component
 
     public function mount(Sager $sag)
     {
-        $this->sag = $sag;
+        $this->sag = $sag->load('debitor.postnummer');
         $this->breveList = Brev::orderBy('brevpos')->get()->toArray();
 
         if (!empty($this->breveList)) {
