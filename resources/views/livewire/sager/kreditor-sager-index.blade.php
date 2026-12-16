@@ -11,7 +11,7 @@
                     Alle sager
                 </h1>
                 <p class="text-slate-500 text-xs sm:text-sm mt-1">
-                    Fuld oversigt over dine sager, status og udvikling hos DKG.
+                    Fuld oversigt over jeres sager, status og udvikling hos DKG.
                 </p>
             </div>
 

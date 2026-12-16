@@ -150,6 +150,20 @@
 
                     <div class="flex flex-wrap gap-2">
                         @foreach($afslutninger as $afslutning)
+                            @php
+                                $isBetalt = strcasecmp(trim((string) ($afslutning->tekst ?? '')), 'Betalt') === 0;
+                            @endphp
+
+                            @if($isBetalt)
+                                <button
+                                    type="button"
+                                    wire:click="$set('afslutningId', null)"
+                                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer {{ is_null($afslutningId) ? 'bg-slate-900 text-white shadow-sm font-bold' : 'border border-slate-200 hover:bg-slate-50 text-slate-700' }}"
+                                >
+                                    Sagsoversigt (Alle)
+                                </button>
+                            @endif
+
                             <button
                                 type="button"
                                 wire:click="$set('afslutningId', {{ $afslutning->id }})"
