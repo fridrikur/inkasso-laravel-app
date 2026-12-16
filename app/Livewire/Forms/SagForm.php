@@ -328,18 +328,18 @@ class SagForm extends Form
     public function validateDebitor(): array
     {
         $this->postnr = $this->postnr ?: null;
+        $this->by     = $this->by ? trim((string) $this->by) : null;
         $this->tlf    = $this->tlf ?: null;
-        $this->tlf2   = $this->tlf2 ?: null;   // 👈 Tilføjet
+        $this->tlf2   = $this->tlf2 ?: null;
         $this->mobil  = $this->mobil ?: null;
         $this->email  = $this->email ?: null;
-        $this->email2 = $this->email2 ?: null; // 👈 Tilføjet
+        $this->email2 = $this->email2 ?: null;
         $this->adresse = $this->adresse ?: null;
         $this->pnr    = $this->pnr ?: null;
         $this->co     = $this->co ?: null;
-        $this->kontakt_bemaerkning     = $this->kontakt_bemaerkning ?: null;
-        $this->adropl     = $this->adropl ?: null;
+        $this->kontakt_bemaerkning = $this->kontakt_bemaerkning ?: null;
+        $this->adropl = $this->adropl ?: null;
 
-        // 🟢 TJEK FOR DUBLETTER PÅ TELEFONNUMRE
         // 🟢 TJEK FOR DUBLETTER PÅ TELEFONNUMRE (Inkl. mobil/tlf3)
         $phones = array_filter([$this->tlf, $this->tlf2, $this->mobil]);
         if (count($phones) !== count(array_unique($phones))) {
@@ -361,14 +361,15 @@ class SagForm extends Form
             'adresse' => 'nullable|string|max:255',
             'co'      => 'nullable|string|max:255',
             'postnr'  => 'nullable|max:10',
+            'by'      => 'nullable|string|max:255',
             'pnr'     => 'nullable|max:50',
             'tlf'     => 'nullable|regex:/^[0-9]+$/|max:50',
-            'tlf2'    => 'nullable|regex:/^[0-9]+$/|max:50', // 👈 Tilføjet
+            'tlf2'    => 'nullable|regex:/^[0-9]+$/|max:50',
             'mobil'   => 'nullable|regex:/^[0-9]+$/|max:50',
             'email'   => 'nullable|email|max:255',
-            'email2'  => 'nullable|email|max:255',           // 👈 Tilføjet
-            'kontakt_bemaerkning'  => 'nullable|string|max:255',
-            'adropl'     => 'nullable|date',                // (Bemærk: fjern '|max:255' på en dato-regel, da det kan give advarsler)
+            'email2'  => 'nullable|email|max:255',
+            'kontakt_bemaerkning' => 'nullable|string|max:255',
+            'adropl'  => 'nullable|date',
         ]);
     }
 
