@@ -13,7 +13,7 @@ class SagFieldManager extends Component
 
         // Sager model
         'sagsnr' => 'Sagsnummer',
-        'hovedstol' => 'Hovedstol',
+        'hovedstol' => 'Restance/gæld',
         'renter' => 'Renter',
         'gebyr' => 'Gebyr',
         'indbetalt' => 'Indbetalt',
