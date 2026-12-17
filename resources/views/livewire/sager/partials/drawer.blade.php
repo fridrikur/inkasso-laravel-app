@@ -109,14 +109,28 @@
         {{-- FANE 3: DKG DOKUMENTER --}}
         <div x-show="activeTab === 'dokumenter'" class="space-y-6">
             {{-- Upload Form --}}
-            <form wire:submit.prevent="uploadDokument" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <form wire:submit.prevent="uploadDokument" wire:key="upload-form-{{ $activeSag->id }}" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
                 <div class="flex items-center gap-4">
-                    <input type="file" wire:model="newDokument" class="text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
-                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer">
+                    <input
+                        type="file"
+                        wire:model="newDokument"
+                        class="text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                    >
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        wire:target="newDokument,uploadDokument"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer"
+                    >
                         Upload Dokument
                     </button>
                 </div>
-                @error('newDokument') <span class="text-xs text-rose-500 mt-2 block">{{ $message }}</span> @enderror
+
+                <div wire:loading wire:target="newDokument" class="text-xs text-indigo-600 font-medium">
+                    Uploader fil til serveren...
+                </div>
+
+                @error('newDokument') <span class="text-xs text-rose-500 block">{{ $message }}</span> @enderror
             </form>
 
             {{-- Liste over dokumenter --}}
