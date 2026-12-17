@@ -367,6 +367,13 @@ SUCCESS MODAL
             </div>
             
             {{-- Fastlåst bund med timer og knapper --}}
+            @php
+                $sagerUrl = route('kreditor.sager.index', array_filter([
+                    'created' => 1,
+                    'sag_id'  => $this->sag?->id,
+                ]));
+            @endphp
+
             <div 
                 x-data="{
                     seconds: 30,
