@@ -137,9 +137,11 @@ class KreditorSagEditor extends Component
         return (float) $normalized;
     }
 
-    public function formatNumber(mixed $value): string
+    public function formatNumber(mixed $value, int $decimals = 2): string
     {
-        if ($value === null || $value === '') return '0,00';
+        if ($value === null || $value === '') {
+            return number_format(0, $decimals, ',', '.');
+        }
 
         if (is_string($value)) {
             $normalized = str_replace('.', '', $value);
@@ -148,10 +150,10 @@ class KreditorSagEditor extends Component
         } elseif (is_numeric($value)) {
             $number = (float) $value;
         } else {
-            $number = 0;
+            $number = 0.0;
         }
 
-        return number_format($number, 2, ',', '.');
+        return number_format($number, $decimals, ',', '.');
     }
     
     public function save()
@@ -376,6 +378,16 @@ class KreditorSagEditor extends Component
     {
         $this->selectOptions['ktr'] = Cache::rememberForever('select.ktr', fn () => Ktr::pluck('tekst', 'id')->toArray());
         $this->selectOptions['udlaeg'] = Cache::rememberForever('select.udlaeg', fn () => Udlaeg::pluck('tekst', 'id')->toArray());
+    }
+
+    public function updatedForm($value, $name): void
+    {
+        if (in_array($name, ['hovedstol', 'n_mdlydelse'], true)) {
+            $this->form->$name = $this->formatNumber(
+                $this->parseNumber($value),
+                2
+            );
+        }
     }
 
     public function render()

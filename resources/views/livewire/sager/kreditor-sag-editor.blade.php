@@ -107,15 +107,13 @@ FORM MODE
                     </select>
 
                 {{-- Danish number fields --}}
-                @elseif(in_array($field, ['hovedstol', 'N_ydelse']))
+                @elseif(in_array($field, ['hovedstol', 'n_mdlydelse'], true))
                     <input
                         type="text"
                         wire:model.blur="form.{{ $field }}"
                         class="mt-1 w-full rounded-md border-gray-300"
                         inputmode="decimal"
                     />
-
-                {{-- Everything else --}}
                 @else
                     <input
                         type="text"
@@ -256,12 +254,12 @@ REVIEW MODE
 
     <div class="review-row">
         <div class="review-label">Restance/gæld</div>
-        <div class="review-value">{{ $form->hovedstol ?? '0,00' }} kr.</div>
+        <div class="review-value">{{ $this->formatNumber($this->parseNumber($form->hovedstol ?? 0), 2) }} kr.</div>
     </div>
 
     <div class="review-row">
-        <div class="review-label">Nye ydelse</div>
-        <div class="review-value">{{ $form->N_ydelse ?? '0,00' }} kr.</div>
+        <div class="review-label">Normal ydelse</div>
+        <div class="review-value">{{ $this->formatNumber($this->parseNumber($form->n_mdlydelse ?? 0), 2) }} kr.</div>
     </div>
 
     {{-- Vis vedhæftet dokument under review, hvis der er valgt et --}}
