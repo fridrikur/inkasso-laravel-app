@@ -8,6 +8,7 @@ use Livewire\WithPagination;
 use Livewire\Attributes\Url;
 use Livewire\WithFileUploads;
 use App\Models\Dokument;
+use Livewire\Attributes\Lazy;
 
 class KreditorSagerIndex extends Component
 {
@@ -259,5 +260,10 @@ class KreditorSagerIndex extends Component
     {
         $this->statusFilter = 'all';
         $this->resetPage();
+    }
+
+    public function placeholder()
+    {
+        return view('livewire.sager.kreditor-sager-index-skeleton');
     }
 }
