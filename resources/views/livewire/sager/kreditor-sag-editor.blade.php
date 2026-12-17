@@ -372,6 +372,10 @@ SUCCESS MODAL
                     seconds: 30,
                     isPaused: false,
                     timer: null,
+                    goToSager() {
+                        if (this.timer) clearInterval(this.timer);
+                        window.location.href = '{{ route('kreditor.sager.index') }}?created=1&sag_id={{ $this->sag?->id ?? '' }}';
+                    },
                     init() {
                         this.timer = setInterval(() => {
                             if (this.isPaused) return;
@@ -379,13 +383,12 @@ SUCCESS MODAL
                             if (this.seconds > 0) {
                                 this.seconds--;
                             } else {
-                                clearInterval(this.timer);
-                                window.location.href = '{{ route('kreditor.sager.index') }}?created=1&sag_id={{ $this->sag?->id ?? '' }}';
+                                this.goToSager();
                             }
                         }, 1000);
                     },
                     destroy() {
-                        clearInterval(this.timer);
+                        if (this.timer) clearInterval(this.timer);
                     }
                 }"
                 @mouseenter="isPaused = true"
@@ -399,6 +402,8 @@ SUCCESS MODAL
                 <div class="flex gap-2">
                     <a 
                         href="{{ route('kreditor.sager.index') }}?created=1&sag_id={{ $this->sag?->id ?? '' }}"
+                        wire:navigate.off
+                        @click.prevent="goToSager()"
                         class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs"
                     >
                         Til sager
