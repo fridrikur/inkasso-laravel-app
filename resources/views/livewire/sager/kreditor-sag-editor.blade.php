@@ -378,6 +378,7 @@ SUCCESS MODAL
                 x-data="{
                     seconds: 30,
                     isPaused: false,
+                    isNavigating: false,
                     timer: null,
                     sagerUrl: @js($sagerUrl),
                     goToSager() {
@@ -385,14 +386,17 @@ SUCCESS MODAL
                             clearInterval(this.timer);
                             this.timer = null;
                         }
-                        window.location.assign(this.sagerUrl);
+                        this.isNavigating = true;
+                        requestAnimationFrame(() => {
+                            window.location.assign(this.sagerUrl);
+                        });
                     },
                     startCountdown() {
                         if (this.timer) {
                             clearInterval(this.timer);
                         }
                         this.timer = setInterval(() => {
-                            if (this.isPaused) return;
+                            if (this.isPaused || this.isNavigating) return;
 
                             if (this.seconds > 0) {
                                 this.seconds--;
@@ -417,9 +421,20 @@ SUCCESS MODAL
                         href="{{ $sagerUrl }}"
                         wire:navigate.off
                         @click.prevent="goToSager()"
-                        class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs"
+                        :class="isNavigating ? 'opacity-75 pointer-events-none' : ''"
+                        class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs inline-flex items-center gap-2"
                     >
-                        Til sager
+                        <svg
+                            x-show="isNavigating"
+                            class="animate-spin h-3.5 w-3.5 text-slate-700"
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                        >
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                        </svg>
+                        <span x-text="isNavigating ? 'Indlæser sager...' : 'Til sager'">Til sager</span>
                     </a>
                     
                     <a 
