@@ -1,29 +1,27 @@
 <div>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
-        {{-- HEADER --}}
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <span class="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/60 text-xs font-semibold mb-2">
-                    📂 Sagsoversigt
-                </span>
-                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    Alle sager
-                </h1>
-                <p class="text-slate-500 text-xs sm:text-sm mt-1">
-                    Fuld oversigt over jeres sager, status og udvikling hos DKG.
-                </p>
+        {{-- I HEADER (ved siden af Opret ny sag-knappen) --}}
+        <div class="flex items-center gap-3">
+            <div
+                wire:loading
+                wire:target="statusFilter,selectAllSager,search,openSag"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
+            >
+                <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <span>Indlæser sager...</span>
             </div>
 
-            <div>
-                <a
-                    href="{{ route('kreditor.sag.create') }}"
-                    class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    <span>Opret ny sag</span>
-                </a>
-            </div>
+            <a
+                href="{{ route('kreditor.sag.create') }}"
+                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Opret ny sag</span>
+            </a>
         </div>
 
         {{-- SØGEBAR --}}
@@ -224,15 +222,27 @@
         </div>
 
         {{-- SAAS-STYLE DATATABEL --}}
-        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
                 <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
                     Sagsliste
                 </h2>
-                <span class="text-xs text-slate-500 font-medium">
-                    Viser filtrerede sager
+                <span
+                    wire:loading.flex
+                    wire:target="statusFilter,selectAllSager,search"
+                    class="items-center gap-1.5 text-[11px] font-semibold text-indigo-600"
+                >
+                    <svg class="animate-spin h-3.5 w-3.5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                    <span>Opdaterer...</span>
                 </span>
             </div>
+            <span class="text-xs text-slate-500 font-medium">
+                Viser filtrerede sager
+            </span>
+        </div>
 
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
