@@ -1,27 +1,59 @@
 <div>
+    {{-- Sideindlæsnings-spinner (vises fra navigation starter, til ny side vises) --}}
+    <div
+        x-data="{ navigating: false }"
+        x-on:beforeunload.window="navigating = true"
+        x-on:pageshow.window="navigating = false"
+        x-show="navigating"
+        x-cloak
+        class="fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center pointer-events-none"
+    >
+        <div class="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 shadow-lg flex items-center gap-3 text-xs font-bold text-slate-800">
+            <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <span>Indlæser sager...</span>
+        </div>
+    </div>
+
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
-        {{-- I HEADER (ved siden af Opret ny sag-knappen) --}}
-        <div class="flex items-center gap-3">
-            <div
-                wire:loading
-                wire:target="statusFilter,selectAllSager,search,openSag"
-                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
-            >
-                <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-                <span>Indlæser sager...</span>
+        {{-- HEADER --}}
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <span class="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/60 text-xs font-semibold mb-2">
+                    📂 Sagsoversigt
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                    Alle sager
+                </h1>
+                <p class="text-slate-500 text-xs sm:text-sm mt-1">
+                    Fuld oversigt over jeres sager, status og udvikling hos DKG.
+                </p>
             </div>
 
-            <a
-                href="{{ route('kreditor.sag.create') }}"
-                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>Opret ny sag</span>
-            </a>
+            <div class="flex items-center gap-3">
+                <div
+                    wire:loading
+                    wire:target="statusFilter,selectAllSager,search,openSag"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
+                >
+                    <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                    <span>Indlæser sager...</span>
+                </div>
+
+                <a
+                    href="{{ route('kreditor.sag.create') }}"
+                    class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>Opret ny sag</span>
+                </a>
+            </div>
         </div>
 
         {{-- SØGEBAR --}}
@@ -127,44 +159,44 @@
                 x-cloak
                 class="space-y-3 pt-2 pb-3 px-4 bg-slate-50 rounded-2xl border border-slate-200/80 transition-all duration-200"
             >
-            {{-- Afslutningsårsager --}}
-            <div>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Afslutningsårsag:</span>
-                <div class="flex flex-wrap items-center gap-2">
-                    @foreach($afslutningsTyper as $type)
-                        @php
-                            $filterKey = 'afslutning_' . $type->id;
-                            $isTypeActive = ($statusFilter ?? '') === $filterKey;
-                            $isBetalt = strcasecmp(trim((string) ($type->tekst ?? '')), 'BETALT') === 0;
-                        @endphp
+                {{-- Afslutningsårsager --}}
+                <div>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Afslutningsårsag:</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach($afslutningsTyper as $type)
+                            @php
+                                $filterKey = 'afslutning_' . $type->id;
+                                $isTypeActive = ($statusFilter ?? '') === $filterKey;
+                                $isBetalt = strcasecmp(trim((string) ($type->tekst ?? '')), 'BETALT') === 0;
+                            @endphp
 
-                        @if($isBetalt)
+                            @if($isBetalt)
+                                <button
+                                    type="button"
+                                    wire:click="selectAllSager"
+                                    @click="showAfslutninger = false"
+                                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ ($statusFilter ?? 'all') === 'all' ? 'bg-slate-900 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
+                                >
+                                    <span>Alle sager</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ ($statusFilter ?? 'all') === 'all' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-500' }}">
+                                        {{ $countAll ?? 0 }}
+                                    </span>
+                                </button>
+                            @endif
+
                             <button
                                 type="button"
-                                wire:click="selectAllSager"
-                                @click="showAfslutninger = false"
-                                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ ($statusFilter ?? 'all') === 'all' ? 'bg-slate-900 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
+                                wire:click="$set('statusFilter', '{{ $filterKey }}')"
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isTypeActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
                             >
-                                <span>Alle sager</span>
-                                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ ($statusFilter ?? 'all') === 'all' ? 'bg-slate-800 text-slate-200' : 'bg-slate-100 text-slate-500' }}">
-                                    {{ $countAll ?? 0 }}
+                                <span>{{ $type->tekst }}</span>
+                                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isTypeActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
+                                    {{ $countsAfslutning[$type->id] ?? 0 }}
                                 </span>
                             </button>
-                        @endif
-
-                        <button
-                            type="button"
-                            wire:click="$set('statusFilter', '{{ $filterKey }}')"
-                            class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isTypeActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
-                        >
-                            <span>{{ $type->tekst }}</span>
-                            <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isTypeActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
-                                {{ $countsAfslutning[$type->id] ?? 0 }}
-                            </span>
-                        </button>
-                    @endforeach
+                        @endforeach
+                    </div>
                 </div>
-            </div>
 
                 {{-- Status --}}
                 @if(isset($statusDropDown) && $statusDropDown->isNotEmpty())
@@ -222,27 +254,28 @@
         </div>
 
         {{-- SAAS-STYLE DATATABEL --}}
-        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Sagsliste
-                </h2>
-                <span
-                    wire:loading.flex
-                    wire:target="statusFilter,selectAllSager,search"
-                    class="items-center gap-1.5 text-[11px] font-semibold text-indigo-600"
-                >
-                    <svg class="animate-spin h-3.5 w-3.5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                    </svg>
-                    <span>Opdaterer...</span>
+        <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                        Sagsliste
+                    </h2>
+                    <span
+                        wire:loading.flex
+                        wire:target="statusFilter,selectAllSager,search"
+                        class="items-center gap-1.5 text-[11px] font-semibold text-indigo-600"
+                    >
+                        <svg class="animate-spin h-3.5 w-3.5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                        </svg>
+                        <span>Opdaterer...</span>
+                    </span>
+                </div>
+                <span class="text-xs text-slate-500 font-medium">
+                    Viser filtrerede sager
                 </span>
             </div>
-            <span class="text-xs text-slate-500 font-medium">
-                Viser filtrerede sager
-            </span>
-        </div>
 
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
@@ -369,6 +402,7 @@
             {{ $sager->links() }}
         </div>
     </div>
+
     {{-- Indsæt slide-over drawer partial --}}
     @include('livewire.sager.partials.drawer')
 </div>
