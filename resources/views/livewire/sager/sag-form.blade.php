@@ -86,7 +86,7 @@
                 @error('form.afdragsordning') <span class="error">{{ $message }}</span> @enderror
             </div>
             <div>
-                <label for="hovdstol">Hovedstol</label>
+                <label for="hovdstol">Restance/gæld</label>
                 <div><input type="text" class="addThis field-sizing-content md:field-sizing-fixed " placeholder="hovedstol" name="hovedstol" id="hovedstol" wire:model="form.hovedstol" x-mask:dynamic="$money($input, ',')" wire:change="$js.addThis('hovedstol')" x-format-number></div>
                 @error('form.hovedstol') <span class="error">{{ $message }}</span> @enderror
                 <div >

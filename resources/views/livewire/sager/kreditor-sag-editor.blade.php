@@ -255,7 +255,7 @@ REVIEW MODE
     <h3 class="review-section">Økonomi</h3>
 
     <div class="review-row">
-        <div class="review-label">Hovedstol</div>
+        <div class="review-label">Restance/gæld</div>
         <div class="review-value">{{ $form->hovedstol ?? '0,00' }} kr.</div>
     </div>
 
@@ -353,7 +353,7 @@ SUCCESS MODAL
 
                 {{-- Økonomi felter --}}
                 <div class="review-row">
-                    <div class="review-label">Hovedstol</div>
+                    <div class="review-label">Restance/gæld</div>
                     <div class="review-value">{{ $form->hovedstol ?? '0,00' }} kr.</div>
                 </div>
 
