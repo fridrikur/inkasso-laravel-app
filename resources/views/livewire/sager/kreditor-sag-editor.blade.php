@@ -372,25 +372,31 @@ SUCCESS MODAL
                     seconds: 30,
                     isPaused: false,
                     timer: null,
+                    sagerUrl: @js($sagerUrl),
                     goToSager() {
-                        if (this.timer) clearInterval(this.timer);
-                        window.location.href = '{{ route('kreditor.sager.index') }}?created=1&sag_id={{ $this->sag?->id ?? '' }}';
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                        window.location.assign(this.sagerUrl);
                     },
-                    init() {
+                    startCountdown() {
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                        }
                         this.timer = setInterval(() => {
                             if (this.isPaused) return;
-                            
+
                             if (this.seconds > 0) {
                                 this.seconds--;
                             } else {
                                 this.goToSager();
                             }
                         }, 1000);
-                    },
-                    destroy() {
-                        if (this.timer) clearInterval(this.timer);
                     }
                 }"
+                x-init="startCountdown()"
+                x-on:livewire:navigated.window="if (timer) clearInterval(timer)"
                 @mouseenter="isPaused = true"
                 @mouseleave="isPaused = false"
                 class="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between shrink-0 bg-white"
@@ -400,17 +406,10 @@ SUCCESS MODAL
                 </div>
 
                 <div class="flex gap-2">
-                    @php
-                        $sagerUrl = route('kreditor.sager.index', array_filter([
-                            'created' => 1,
-                            'sag_id'  => $this->sag?->id,
-                        ]));
-                    @endphp
-
-                    <a
+                    <a 
                         href="{{ $sagerUrl }}"
                         wire:navigate.off
-                        @click.prevent="if (timer) clearInterval(timer); window.location.assign(@js($sagerUrl));"
+                        @click.prevent="goToSager()"
                         class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shadow-xs"
                     >
                         Til sager
