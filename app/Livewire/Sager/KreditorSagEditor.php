@@ -52,7 +52,7 @@ class KreditorSagEditor extends Component
         'stelnr'      => 'Stelnummer',
         'ktr'         => 'KTR',
         'udlaeg'      => 'Udlæg',
-        'hovedstol'   => 'Hovedstol',
+        'hovedstol'   => 'Restance/gæld',
         'renter'      => 'Renter',
         'gebyr'       => 'Gebyr',
         'n_mdlydelse' => 'Normal ydelse',
