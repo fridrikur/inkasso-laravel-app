@@ -1,22 +1,4 @@
 <div>
-    {{-- Sideindlæsnings-spinner (vises fra navigation starter, til ny side vises) --}}
-    <div
-        x-data="{ navigating: false }"
-        x-on:beforeunload.window="navigating = true"
-        x-on:pageshow.window="navigating = false"
-        x-show="navigating"
-        x-cloak
-        class="fixed inset-0 z-50 bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center pointer-events-none"
-    >
-        <div class="bg-white px-5 py-3.5 rounded-2xl border border-slate-200 shadow-lg flex items-center gap-3 text-xs font-bold text-slate-800">
-            <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-            </svg>
-            <span>Indlæser sager...</span>
-        </div>
-    </div>
-
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
         {{-- HEADER --}}
@@ -35,9 +17,9 @@
 
             <div class="flex items-center gap-3">
                 <div
-                    wire:loading
+                    wire:loading.flex
                     wire:target="statusFilter,selectAllSager,search,openSag"
-                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
+                    class="items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold shadow-2xs"
                 >
                     <svg class="animate-spin h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
