@@ -349,19 +349,20 @@ class SagerDataTable extends Component
 
     protected function applyFilters($query)
     {
-        $query->when($this->search, function ($q) {
-            $q->where(function ($sub) {
-                $sub->where('sagers.sagsnr', 'like', "%{$this->search}%")
-                    ->orWhereHas('debitor', fn($d) => $d->where('debitors.navn', 'like', "%{$this->search}%"))
-                    ->orWhereHas('kreditor', fn($k) => $k->where('kreditors.navn', 'like', "%{$this->search}%"));
+        if (!empty($this->search)) {
+            $search = trim($this->search);
+            $query->where(function ($sub) use ($search) {
+                $sub->where('sagers.sagsnr', 'like', "%{$search}%")
+                    ->orWhereHas('debitor', fn($d) => $d->where('debitors.navn', 'like', "%{$search}%"))
+                    ->orWhereHas('kreditor', fn($k) => $k->where('kreditors.navn', 'like', "%{$search}%"));
             });
-        });
+        }
 
-        $query->when($this->selectedKreditor, function ($q) {
-            $q->whereHas('kreditor', function ($k) {
+        if (!empty($this->selectedKreditor)) {
+            $query->whereHas('kreditor', function ($k) {
                 $k->where('kreditors.navn', $this->selectedKreditor);
             });
-        });
+        }
 
         return $query;
     }
@@ -688,5 +689,10 @@ class SagerDataTable extends Component
         }
 
         $this->resetPage(); // Nulstil paginering ved sortering
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage(); // Nulstil paginering ved søgning
     }
  }
