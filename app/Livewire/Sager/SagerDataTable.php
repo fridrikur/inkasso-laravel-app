@@ -481,8 +481,6 @@ class SagerDataTable extends Component
         );
     }   
 
-    
-
     public function placeholder()
     {
         return <<<'HTML'
@@ -684,5 +682,12 @@ class SagerDataTable extends Component
         // 🟢 Inkluder også applyFilters her, så tælleren reagerer på søgning og kreditor-filter
         $fullyFilteredQuery = $this->applyFilters($filteredQuery);
         $this->modeCount = (clone $fullyFilteredQuery)->count();
+    }
+
+    public function setMode(string $mode): void
+    {
+        $this->mode = $mode;
+        $this->resetPage();
+        $this->loadKreditorStats(); // 🟢 Opdater tællere ved fane-skift
     }
  }
