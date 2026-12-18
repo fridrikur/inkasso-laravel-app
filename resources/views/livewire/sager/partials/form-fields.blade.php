@@ -185,9 +185,7 @@
                         <input type="text" wire:model.live.debounce.300ms="form.afslutning" placeholder="Søg afslutning..." class="mt-1 w-full rounded-md border-gray-300" />
                     @else
                         <select wire:model.live="form.afslutning" class="mt-1 w-full rounded-md border-gray-300">
-                            @if(!$form->afslutning)
-                                <option value="">Vælg afslutning</option>
-                            @endif
+                            <option value="">Vælg afslutning</option>
                             @foreach(($selectOptions['afslutning'] ?? []) as $id => $tekst)
                                 <option value="{{ $id }}" @selected($form->afslutning == $id)>{{ $tekst }}</option>
                             @endforeach
