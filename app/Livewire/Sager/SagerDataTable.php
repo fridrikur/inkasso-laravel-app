@@ -677,4 +677,16 @@ class SagerDataTable extends Component
 
         $sag->forceDelete();
     }
-}
+
+    public function sortBy(string $field): void
+    {
+        if ($this->sortField === $field) {
+            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+            $this->sortField = $field;
+            $this->sortDirection = 'asc';
+        }
+
+        $this->resetPage(); // Nulstil paginering ved sortering
+    }
+ }
