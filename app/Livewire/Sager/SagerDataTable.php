@@ -684,6 +684,13 @@ class SagerDataTable extends Component
         $this->modeCount = (clone $fullyFilteredQuery)->count();
     }
 
+    public function filterByKreditor($kreditorNavn): void
+    {
+        $this->selectedKreditor = $kreditorNavn;
+        $this->resetPage();
+        $this->loadKreditorStats(); // 🟢 Opdater tællere ved kreditor-filter
+    }
+    
     public function setMode(string $mode): void
     {
         $this->mode = $mode;
