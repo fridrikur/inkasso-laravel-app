@@ -1863,23 +1863,23 @@ class SagEditor extends Component
         $sag = $this->sag ?? null;
 
         if ($sag) {
-            // 1. Nulstil selve datoen på sagen
+            // 1. Nulstil afsluttet-datoen på selve sagen
             $sag->update([
                 'afsluttet' => null,
             ]);
 
-            // 2. Tving pivot-tabellen til at fjerne alle afslutningsrelationer (uanset om det var Insolvens eller andet)
+            // 2. Fjern afslutningsrelationen (uanset om det var 'Betalt', 'Insolvens' el. lign.)
             if (method_exists($sag, 'afslutning')) {
                 $sag->afslutning()->detach();
             }
         }
 
-        // 3. Nulstil formularens felter visuelt
+        // 3. Nulstil Livewire formularens felter visuelt
         $this->form->afsluttet = null;
         
-        // Nulstil afslutning afhængigt af om det er et array, en ID eller et felt i formularen:
-        if (isset($this->form->afslutning)) {
-            $this->form->afslutning = null; 
+        // Nulstil afslutningsfeltet i formularen (sæt det til null eller tomt array alt efter din implementation)
+        if (property_exists($this->form, 'afslutning')) {
+            $this->form->afslutning = null;
         }
 
         $this->showReopenModal = false;
