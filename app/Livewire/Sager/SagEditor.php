@@ -1868,25 +1868,24 @@ class SagEditor extends Component
                 'afsluttet' => null,
             ]);
 
-            // 2. Fjern afslutningsrelationen i databasen
+            // 2. Fjern afslutningsrelationen i databasen via pivot-tabellen
             if (method_exists($sag, 'afslutning')) {
                 $sag->afslutning()->detach();
             }
 
-            // 3. Fjern status-relationen i databasen (hvis den er knyttet via belongsToMany)
+            // 3. Fjern status-relationen i databasen (hvis den også skal nulstilles)
             if (method_exists($sag, 'status')) {
                 $sag->status()->detach();
             }
         }
 
-        // 4. Nulstil formularens felter visuelt
+        // 4. Nulstil formularens felter visuelt i Livewire
         $this->form->afsluttet = null;
         
         if (property_exists($this->form, 'afslutning')) {
             $this->form->afslutning = "";
         }
 
-        // Nulstil også status i formularen (sæt til tom streng eller null alt efter din implementation)
         if (property_exists($this->form, 'status') || property_exists($this->form, 'status_id')) {
             $this->form->status = ""; // eller $this->form->status_id = "";
         }
