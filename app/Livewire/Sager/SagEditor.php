@@ -1863,18 +1863,24 @@ class SagEditor extends Component
         $sag = $this->sag ?? null;
 
         if ($sag) {
+            // 1. Nulstil selve datoen på sagen
             $sag->update([
                 'afsluttet' => null,
             ]);
 
+            // 2. Tving pivot-tabellen til at fjerne alle afslutningsrelationer (uanset om det var Insolvens eller andet)
             if (method_exists($sag, 'afslutning')) {
                 $sag->afslutning()->detach();
             }
         }
 
-        // 🟢 Nulstil felterne visuelt i formularen / komponenten med det samme
+        // 3. Nulstil formularens felter visuelt
         $this->form->afsluttet = null;
-        $this->form->afslutning = null; // Sæt evt. detfeltnavn du bruger til afslutningsårsag
+        
+        // Nulstil afslutning afhængigt af om det er et array, en ID eller et felt i formularen:
+        if (isset($this->form->afslutning)) {
+            $this->form->afslutning = null; 
+        }
 
         $this->showReopenModal = false;
 
