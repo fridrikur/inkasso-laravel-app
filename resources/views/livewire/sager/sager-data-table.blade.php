@@ -346,6 +346,7 @@
                 <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-200/60">
                     <tr>
                         <th scope="col" class="px-6 py-4 cursor-pointer select-none hover:text-indigo-600 transition" wire:click="sortBy('sagers.sagsnr')">Sagsnr</th>
+                        <th scope="col" class="px-6 py-4">Kreditor</th>
                         <th scope="col" class="px-6 py-4">Sagsbehandler</th>
                         <th scope="col" class="px-6 py-4">Debitor</th>
                         <th scope="col" class="px-6 py-4">Post nr</th>
@@ -384,6 +385,10 @@
                                     </span>
                                 </div>
                             @endif
+                        </td>
+
+                        <td class="px-6 py-4 text-slate-600">
+                            {{ $sag->kreditor->pluck('navn')->implode(', ') ?: '-' }}
                         </td>
 
                         {{-- 2. Sagsbehandler (Henter fra belongsToMany relationen i stedet for JSON) --}}
