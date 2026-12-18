@@ -1860,8 +1860,7 @@ class SagEditor extends Component
 
     public function reopenSag(): void
     {
-        // Sørg for at hente den aktuelle sag
-        $sag = $this->sag ?? null; // eller $this->form->id osv. afhængigt af din struktur
+        $sag = $this->sag ?? null;
 
         if ($sag) {
             $sag->update([
@@ -1872,6 +1871,10 @@ class SagEditor extends Component
                 $sag->afslutning()->detach();
             }
         }
+
+        // 🟢 Nulstil felterne visuelt i formularen / komponenten med det samme
+        $this->form->afsluttet = null;
+        $this->form->afslutning = null; // Sæt evt. detfeltnavn du bruger til afslutningsårsag
 
         $this->showReopenModal = false;
 
