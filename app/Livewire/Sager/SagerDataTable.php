@@ -481,44 +481,8 @@ class SagerDataTable extends Component
         );
     }   
 
-    /**
-     * Genberegner tællerne for kreditor-fanebrikkerne
-     */
-    public function loadKreditorStats(): void
-    {
-        if ($this->uiMode === 'table') {
-            return;
-        }
+    
 
-        $this->kreditors = Kreditorer::query()
-            ->select('id', 'navn')
-            ->orderBy('navn')
-            ->get();
-
-        $filteredQuery = $this->applyMode($this->baseQuery());
-
-        $counts = (clone $filteredQuery)
-            ->join('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
-            ->reorder()
-            ->select('sager_kreditor.kreditor_id')
-            ->selectRaw('COUNT(DISTINCT sagers.id) as total')
-            ->groupBy('sager_kreditor.kreditor_id')
-            ->pluck('total', 'kreditor_id');
-
-        $this->recordsByKreditor = $this->kreditors
-            ->mapWithKeys(fn ($kreditor) => [
-                $kreditor->navn => (int) ($counts[$kreditor->id] ?? 0),
-            ])
-            ->toArray();
-
-        $this->modeCount = (clone $filteredQuery)->count();
-    }
-
-    public function filterByKreditor($kreditorNavn): void
-    {
-        $this->selectedKreditor = $kreditorNavn;
-        $this->resetPage(); // Nulstil paginering ved filterskift
-    }
     public function placeholder()
     {
         return <<<'HTML'
@@ -690,16 +654,35 @@ class SagerDataTable extends Component
         $this->resetPage(); // Nulstil paginering ved sortering
     }
 
-    public function updatedSearch(): void
+    public function loadKreditorStats(): void
     {
-        $this->resetPage(); // Nulstil paginering ved søgning
-    }
+        if ($this->uiMode === 'table') {
+            return;
+        }
 
-    public function setMode(string $mode): void
-    {
-        $this->mode = $mode;
-        $this->resetPage(); // Nulstiller paginering ved fane-skift
-        
-        $this->loadKreditorStats(); // Opdater altid kreditor-stats ved fane-skift
+        $this->kreditors = Kreditorer::query()
+            ->select('id', 'navn')
+            ->orderBy('navn')
+            ->get();
+
+        $filteredQuery = $this->applyMode($this->baseQuery());
+
+        $counts = (clone $filteredQuery)
+            ->join('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
+            ->reorder()
+            ->select('sager_kreditor.kreditor_id')
+            ->selectRaw('COUNT(DISTINCT sagers.id) as total')
+            ->groupBy('sager_kreditor.kreditor_id')
+            ->pluck('total', 'kreditor_id');
+
+        $this->recordsByKreditor = $this->kreditors
+            ->mapWithKeys(fn ($kreditor) => [
+                $kreditor->navn => (int) ($counts[$kreditor->id] ?? 0),
+            ])
+            ->toArray();
+
+        // 🟢 Inkluder også applyFilters her, så tælleren reagerer på søgning og kreditor-filter
+        $fullyFilteredQuery = $this->applyFilters($filteredQuery);
+        $this->modeCount = (clone $fullyFilteredQuery)->count();
     }
  }
