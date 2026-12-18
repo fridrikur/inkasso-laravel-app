@@ -1845,4 +1845,24 @@ class SagEditor extends Component
 
         return true;
     }
+
+    public function reopenSag($id): void
+    {
+        $sag = Sager::findOrFail($id);
+
+        // Nulstil afslutningsdato og tilknyttede afslutningsrelationer
+        $sag->update([
+            'afsluttet' => null,
+        ]);
+
+        // Fjern eventuelle relationer til afslutningsårsager (f.eks. sager_afslutning pivot-tabel)
+        if (method_exists($sag, 'afslutning')) {
+            $sag->afslutning()->detach();
+        }
+
+        $this->dispatch('toast', [
+            'message' => 'Sagen er genåbnet og sat tilbage til aktiv.',
+            'type' => 'success',
+        ]);
+    }
 }
