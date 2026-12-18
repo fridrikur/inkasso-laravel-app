@@ -44,6 +44,15 @@ class SagerDataTable extends Component
     public string $confirmButtonText = 'Bekræft';
     public string $confirmVariant = 'danger'; // 'danger' eller 'primary'
 
+    #[Computed]
+    public function modeCount(): int
+    {
+        $query = $this->applyMode($this->baseQuery());
+        $query = $this->applyFilters($query);
+
+        return $query->count();
+    }
+
     /**
      * 🟢 Dynamisk computed property til papirkurv-tælleren
      */
@@ -505,16 +514,6 @@ class SagerDataTable extends Component
         $this->modeCount = (clone $filteredQuery)->count();
     }
 
-    public function setMode(string $mode): void
-    {
-        $this->mode = $mode;
-        $this->resetPage(); // Nulstiller paginering ved fane-skift
-        
-        if ($this->uiMode === 'full') {
-            $this->loadKreditorStats();
-        }
-    }
-
     public function filterByKreditor($kreditorNavn): void
     {
         $this->selectedKreditor = $kreditorNavn;
@@ -694,5 +693,13 @@ class SagerDataTable extends Component
     public function updatedSearch(): void
     {
         $this->resetPage(); // Nulstil paginering ved søgning
+    }
+
+    public function setMode(string $mode): void
+    {
+        $this->mode = $mode;
+        $this->resetPage(); // Nulstiller paginering ved fane-skift
+        
+        $this->loadKreditorStats(); // Opdater altid kreditor-stats ved fane-skift
     }
  }
