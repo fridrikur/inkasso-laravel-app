@@ -85,7 +85,9 @@ class SagEditor extends Component
     public ?int $messageToDeleteId = null;
 
     public ?int $selectedTargetUserId = null;
-    
+
+    public bool $showReopenModal = false;
+
     protected bool $ready = false;
 
     protected $listeners = [
@@ -1846,19 +1848,32 @@ class SagEditor extends Component
         return true;
     }
 
-    public function reopenSag($id): void
+    public function confirmReopen(): void
     {
-        $sag = Sager::findOrFail($id);
+        $this->showReopenModal = true;
+    }
 
-        // Nulstil afslutningsdato og tilknyttede afslutningsrelationer
-        $sag->update([
-            'afsluttet' => null,
-        ]);
+    public function cancelReopen(): void
+    {
+        $this->showReopenModal = false;
+    }
 
-        // Fjern eventuelle relationer til afslutningsårsager (f.eks. sager_afslutning pivot-tabel)
-        if (method_exists($sag, 'afslutning')) {
-            $sag->afslutning()->detach();
+    public function reopenSag(): void
+    {
+        // Sørg for at hente den aktuelle sag
+        $sag = $this->sag ?? null; // eller $this->form->id osv. afhængigt af din struktur
+
+        if ($sag) {
+            $sag->update([
+                'afsluttet' => null,
+            ]);
+
+            if (method_exists($sag, 'afslutning')) {
+                $sag->afslutning()->detach();
+            }
         }
+
+        $this->showReopenModal = false;
 
         $this->dispatch('toast', [
             'message' => 'Sagen er genåbnet og sat tilbage til aktiv.',
