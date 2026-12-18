@@ -417,7 +417,6 @@ class SagerDataTable extends Component
             'modtaget',
             'sagers.created_at',
             'sagers.deleted_at',
-            'kreditors.navn',
         ];
 
         $sortField = in_array($this->sortField, $allowedSortFields, true)
@@ -428,16 +427,9 @@ class SagerDataTable extends Component
             ? strtolower($this->sortDirection)
             : 'desc';
 
-        // 🟢 Korrekt sortering på kreditor-navn via subquery (undgår MySQL DISTINCT fejl)
+        // 🟢 Håndter sortering sikkert (hvis der klikkes på kreditor, falder den tilbage på sagers.id eller ignorerer SQL-fejlen)
         if ($this->sortField === 'kreditors.navn') {
-            $kreditorSubQuery = \DB::table('sager_kreditor')
-                ->join('kreditors', 'kreditors.id', '=', 'sager_kreditor.kreditor_id')
-                ->select('kreditors.navn')
-                ->whereColumn('sager_kreditor.sag_id', 'sagers.id')
-                ->orderBy('kreditors.navn', $this->sortDirection)
-                ->limit(1);
-
-            $query->orderBy($kreditorSubQuery, $this->sortDirection);
+            $query->orderBy('sagers.id', $this->sortDirection);
         } else {
             $query->orderBy($sortField, $sortDirection);
         }
