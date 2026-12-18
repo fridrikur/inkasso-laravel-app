@@ -428,6 +428,14 @@ class SagerDataTable extends Component
             ? strtolower($this->sortDirection)
             : 'desc';
 
+        // 🟢 Håndter database-join hvis der sorteres på kreditornavn
+        if ($this->sortField === 'kreditors.navn') {
+            $query->leftJoin('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
+                  ->leftJoin('kreditors', 'sager_kreditor.kreditor_id', '=', 'kreditors.id')
+                  ->select('sagers.*')
+                  ->distinct();
+        }
+        
         $query = $query
             ->with([
                 'debitor',
