@@ -428,12 +428,18 @@ class SagerDataTable extends Component
             ? strtolower($this->sortDirection)
             : 'desc';
 
-        // 🟢 Håndter database-join hvis der sorteres på kreditornavn
+        // 🟢 Korrekt sortering på kreditor-navn via subquery (undgår MySQL DISTINCT fejl)
         if ($this->sortField === 'kreditors.navn') {
-            $query->leftJoin('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
-                  ->leftJoin('kreditors', 'sager_kreditor.kreditor_id', '=', 'kreditors.id')
-                  ->select('sagers.*')
-                  ->distinct();
+            $kreditorSubQuery = \DB::table('sager_kreditor')
+                ->join('kreditors', 'kreditors.id', '=', 'sager_kreditor.kreditor_id')
+                ->select('kreditors.navn')
+                ->whereColumn('sager_kreditor.sag_id', 'sagers.id')
+                ->orderBy('kreditors.navn', $this->sortDirection)
+                ->limit(1);
+
+            $query->orderBy($kreditorSubQuery, $this->sortDirection);
+        } else {
+            $query->orderBy($sortField, $sortDirection);
         }
         
         $query = $query

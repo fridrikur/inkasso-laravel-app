@@ -346,7 +346,6 @@
                 <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-200/60">
                     <tr>
                         <th scope="col" class="px-6 py-4 cursor-pointer select-none hover:text-indigo-600 transition" wire:click="sortBy('sagers.sagsnr')">Sagsnr</th>
-                        <th scope="col" class="px-6 py-4">Kreditor</th>
                         <th scope="col" class="px-6 py-4 cursor-pointer select-none hover:text-indigo-600 transition" wire:click="sortBy('kreditors.navn')">Kreditor</th>
                         <th scope="col" class="px-6 py-4">Sagsbehandler</th>
                         <th scope="col" class="px-6 py-4">Debitor</th>
