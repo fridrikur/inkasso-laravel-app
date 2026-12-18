@@ -454,17 +454,15 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::post('/session/{session}/rollback', [ImportExecuteController::class, 'rollback'])->name('session.rollback');
     });
 
-    Route::get('/sager/import', SelectKreditorForImport::class)
-        ->middleware(['auth', 'verified'])
-        ->name('sager.import');
+    Route::get('/sager/import', SelectKreditorForImport::class)->middleware(['auth', 'verified'])->name('sager.import');
 
-            Route::get('/admin/doctor-norton', SagDoctorDashboard::class)->name('sager.doctor');
-            Route::get('/breve/rediger', BrevManager::class)->name('admin.breve.rediger');
+    Route::get('/admin/doctor-norton', SagDoctorDashboard::class)->name('sager.doctor');
+    Route::get('/breve/rediger', BrevManager::class)->name('admin.breve.rediger');
 
-            Route::get('/breve/filter', [BrevFilterController::class, 'index'])->name('breve.filter');
-            Route::post('/breve/filter/{brevID}', [BrevFilterController::class, 'update'])->name('breve.filter.update');
-            Route::post('/breve/sortering', [BrevFilterController::class, 'updateSorting'])->name('breve.sortering.update');
-        });
+    Route::get('/breve/filter', [BrevFilterController::class, 'index'])->name('breve.filter');
+    Route::post('/breve/filter/{brevID}', [BrevFilterController::class, 'update'])->name('breve.filter.update');
+    Route::post('/breve/sortering', [BrevFilterController::class, 'updateSorting'])->name('breve.sortering.update');
+});
 
 /*
 |--------------------------------------------------------------------------
