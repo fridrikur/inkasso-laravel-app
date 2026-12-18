@@ -417,6 +417,7 @@ class SagerDataTable extends Component
             'modtaget',
             'sagers.created_at',
             'sagers.deleted_at',
+            'kreditors.navn',
         ];
 
         $sortField = in_array($this->sortField, $allowedSortFields, true)
