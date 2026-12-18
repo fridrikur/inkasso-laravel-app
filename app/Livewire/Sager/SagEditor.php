@@ -1868,18 +1868,27 @@ class SagEditor extends Component
                 'afsluttet' => null,
             ]);
 
-            // 2. Fjern afslutningsrelationen (uanset om det var 'Betalt', 'Insolvens' el. lign.)
+            // 2. Fjern afslutningsrelationen i databasen
             if (method_exists($sag, 'afslutning')) {
                 $sag->afslutning()->detach();
             }
+
+            // 3. Fjern status-relationen i databasen (hvis den er knyttet via belongsToMany)
+            if (method_exists($sag, 'status')) {
+                $sag->status()->detach();
+            }
         }
 
-        // 3. Nulstil Livewire formularens felter visuelt
+        // 4. Nulstil formularens felter visuelt
         $this->form->afsluttet = null;
         
-        // Nulstil afslutningsfeltet i formularen (sæt det til null eller tomt array alt efter din implementation)
         if (property_exists($this->form, 'afslutning')) {
-            $this->form->afslutning = null;
+            $this->form->afslutning = "";
+        }
+
+        // Nulstil også status i formularen (sæt til tom streng eller null alt efter din implementation)
+        if (property_exists($this->form, 'status') || property_exists($this->form, 'status_id')) {
+            $this->form->status = ""; // eller $this->form->status_id = "";
         }
 
         $this->showReopenModal = false;
