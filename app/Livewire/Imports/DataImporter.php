@@ -351,21 +351,20 @@ class DataImporter extends Component
     public function runSystemImport()
     {
         $statusFile = storage_path('app/system_import_status.json');
-        // File::put($statusFile, json_encode(['status' => 'running', 'progress' => 5, 'message' => 'Starter system-import...']));>
+        
         File::put($statusFile, json_encode([
             'status' => 'running', 
-            'progress' => 50, // Opdater efterhånden som den når f.eks. halvvejs
+            'progress' => 50, 
             'message' => 'Importerer sager...'
         ]));
 
         $this->isImportingSystem = true;
-        $this->systemImportMessage = 'Starter system-import...';
-        $this->systemImportProgress = 5;
+        $this->systemImportMessage = 'Importerer sager...';
+        $this->systemImportProgress = 50; // Sæt til 50 så det matcher JSON
 
         $artisanPath = base_path('artisan');
         $phpPath = PHP_BINARY; 
         
-        // Tilføjet %s til sidst for at fange $this->brevFile korrekt
         $cmd = sprintf(
             '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s --breve=%s > /dev/null 2>&1 &',
             escapeshellarg($phpPath),
@@ -1488,6 +1487,26 @@ class DataImporter extends Component
         }
     }
     
+    public function runSystemImportSync()
+    {
+        // Kør kommandoen direkte i forgrunden (synkront), så fejl vises i konsollen / terminalen
+        try {
+            $exitCode = \Illuminate\Support\Facades\Artisan::call('import:system', [
+                '--user' => $this->userFile,
+                '--kreditor' => $this->kreditorFile,
+                '--konsulent' => $this->konsulentFile,
+                '--sagsbehandler' => $this->sagsbehandlerFile,
+                '--debitor' => $this->debitorFile,
+                '--sager' => $this->sagerFile,
+            ]);
+
+            session()->flash('success', "Kommando færdig med exit code: {$exitCode}");
+        } catch (\Throwable $e) {
+            // Hvis der opstår en fatal fejl, fanger vi den og viser den på skærmen/konsollen
+            dd($e->getMessage(), $e->getTraceAsString());
+        }
+    }
+
     public function render()
     {
         return view('imports.data-importer', [

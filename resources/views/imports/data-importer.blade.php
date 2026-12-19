@@ -129,6 +129,10 @@
                 </div>
             @endif
         </div>
+
+        <button type="button" wire:click="runSystemImportSync" class="px-4 py-2 bg-red-600 text-white rounded">
+            Kør system-import synkront (Vis fejl i konsol)
+        </button>
     </div>
 
     {{-- ========================================== --}}

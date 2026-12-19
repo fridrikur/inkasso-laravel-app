@@ -16,8 +16,7 @@ class ImportSystemCommand extends Command
     public function handle()
     {
         $statusFile = storage_path('app/system_import_status.json');
-        $dbConfig = config('database.connections.' . config('database.default'));
-
+        
         File::put($statusFile, json_encode(['status' => 'running', 'progress' => 5, 'message' => 'Starter system-import...']));
 
         $tasks = [
@@ -34,21 +33,32 @@ class ImportSystemCommand extends Command
 
         foreach ($tasks as $name => $task) {
             $current++;
-            $progress = (int) (($current / $total) * 80);
+            $progress = 5 + (int) (($current / $total) * 80);
             
             if ($task['opt']) {
                 $filePath = storage_path($task['opt']);
                 File::put($statusFile, json_encode(['status' => 'running', 'progress' => $progress, 'message' => "Importerer {$name}..."]));
 
                 if (file_exists($filePath)) {
-                    $exitCode = Artisan::call($task['cmd'], ['file' => $filePath]);
-                    if ($exitCode === 0) {
-                        $outputLog[] = "✅ {$name}: Fuldført";
-                    } else {
-                        $outputLog[] = "❌ {$name}: Fejlede";
+                    try {
+                        $exitCode = Artisan::call($task['cmd'], ['file' => $filePath]);
+                        
+                        if ($exitCode === 0) {
+                            $outputLog[] = "✅ {$name}: Fuldført";
+                            $this->info("{$name}: Fuldført"); // 🟢 Viser succes i konsollen med det samme
+                        } else {
+                            $outputLog[] = "❌ {$name}: Fejlede med kode {$exitCode}";
+                            $this->error("{$name}: Fejlede med kode {$exitCode}"); // 🟢 Viser fejl i konsollen
+                        }
+                    } catch (\Throwable $e) {
+                        $outputLog[] = "❌ {$name} exception: " . $e->getMessage();
+                        
+                        // 🟢 Tving selve fejlen og fejlkoden ud i konsollen med det samme
+                        $this->error("Fejl i {$name}: " . $e->getMessage());
+                        $this->line($e->getTraceAsString()); 
                     }
                 } else {
-                    $outputLog[] = "⚠️ {$name}: Fil ikke fundet";
+                    $outputLog[] = "⚠️ {$name}: Fil ikke fundet ({$filePath})";
                 }
             }
         }
@@ -59,12 +69,15 @@ class ImportSystemCommand extends Command
             $outputLog[] = "✅ Dropdown data: Fuldført";
         } catch (\Throwable $e) {
             $outputLog[] = "❌ Dropdown data fejl: " . $e->getMessage();
+            \Illuminate\Support\Facades\Log::error("System import Dropdown seeder fejl: " . $e->getMessage());
         }
 
+        // Sæt altid status til completed, så progress-baren når 100%
         File::put($statusFile, json_encode([
             'status' => 'completed', 
             'progress' => 100, 
-            'message' => 'System-import fuldført succesfuldt!'
+            'message' => 'System-import fuldført succesfuldt!',
+            'log' => $outputLog
         ]));
 
         return 0;
