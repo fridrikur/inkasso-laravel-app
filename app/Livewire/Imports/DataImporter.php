@@ -351,7 +351,12 @@ class DataImporter extends Component
     public function runSystemImport()
     {
         $statusFile = storage_path('app/system_import_status.json');
-        File::put($statusFile, json_encode(['status' => 'running', 'progress' => 5, 'message' => 'Starter system-import...']));
+        // File::put($statusFile, json_encode(['status' => 'running', 'progress' => 5, 'message' => 'Starter system-import...']));>
+        File::put($statusFile, json_encode([
+            'status' => 'running', 
+            'progress' => 50, // Opdater efterhånden som den når f.eks. halvvejs
+            'message' => 'Importerer sager...'
+        ]));
 
         $this->isImportingSystem = true;
         $this->systemImportMessage = 'Starter system-import...';
@@ -360,8 +365,9 @@ class DataImporter extends Component
         $artisanPath = base_path('artisan');
         $phpPath = PHP_BINARY; 
         
+        // Tilføjet %s til sidst for at fange $this->brevFile korrekt
         $cmd = sprintf(
-            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s > /dev/null 2>&1 &',
+            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s --breve=%s > /dev/null 2>&1 &',
             escapeshellarg($phpPath),
             escapeshellarg($artisanPath),
             escapeshellarg($this->userFile),
