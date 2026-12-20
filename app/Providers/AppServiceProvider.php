@@ -38,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Attempting::class, function (Attempting $event): void {
             $currentIp = (string) request()->ip();
 
+            // Blacklist blokering fastholdes (kun for reelle trusler på blacklist)
             if ($currentIp !== '' && $this->isIpBlacklisted($currentIp)) {
                 Log::warning('Login blokeret — IP findes på aktiv blacklist', [
                     'ip'          => $currentIp,
@@ -52,9 +53,9 @@ class AppServiceProvider extends ServiceProvider
             $user = $this->resolveAttemptingUser($event->credentials);
             $isAdmin = $user && ($user->isAdmin() || $user->hasRole('Admin'));
 
-            // Regel: kun 1 IP pr. bruger (undtag Admin) — hvis expected_ip allerede er sat, skal den matche præcist
+            // Hvis brugeren logger ind fra en anden IP end expected_ip (og ikke er admin):
             if ($user && ! $isAdmin && filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
-                Log::warning('Login blokeret — brugeren har allerede en anden tilknyttet IP (max 1 IP pr. bruger)', [
+                Log::info('Bruger loggede ind fra en ny/anden IP (IP-afvigelse opdaget og sendt til admin)', [
                     'user_id'     => $user->id,
                     'email'       => $user->email,
                     'expected_ip' => $user->expected_ip,
@@ -68,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
                     ->exists();
 
                 if (! $recentDuplicate) {
+                    // Opret advarsel til admin-panelet, så admin kan se den
                     IpLoginAlert::create([
                         'user_id'      => $user->id,
                         'expected_ip'  => (string) $user->expected_ip,
@@ -76,9 +78,7 @@ class AppServiceProvider extends ServiceProvider
                     ]);
                 }
 
-                throw ValidationException::withMessages([
-                    'email' => "Login nægtet: Din konto er låst til IP-adressen ({$user->expected_ip}). Din nuværende IP er ({$currentIp}).",
-                ]);
+                // 🟢 INGEN ValidationException her! Brugeren lukkes igennem uden fejl.
             }
         });
 
@@ -116,21 +116,7 @@ class AppServiceProvider extends ServiceProvider
                     ]
                 );
 
-                Log::info('First login whitelist rule check', [
-                    'user_id'            => $user->id,
-                    'ip'                 => $currentIp,
-                    'rule_id'            => $rule->id,
-                    'was_recently_created' => $rule->wasRecentlyCreated,
-                ]);
-
                 Cache::forget(CheckLoginIpWhitelist::CACHE_KEY_WHITELIST);
-            } elseif (! $isAdmin && filled($user->expected_ip) && ! hash_equals((string) $user->expected_ip, $currentIp)) {
-                Log::warning('Bruger loggede ind fra anden IP end sin låste expected_ip', [
-                    'user_id'     => $user->id,
-                    'email'       => $user->email,
-                    'expected_ip' => $user->expected_ip,
-                    'actual_ip'   => $currentIp,
-                ]);
             }
 
             $user->forceFill($updates)->save();
