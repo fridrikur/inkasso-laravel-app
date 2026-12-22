@@ -443,22 +443,21 @@ class ImportExecuteController extends Controller
             $ktrLabel = $this->handleKtrImport($sag, (string) $ktrValue);
         }
 
-        // Opretter dialog-boble under klientinformation (kun ekstra CSV-data, ikke bogholderi)
-        $klientBubbleText = $this->createKlientinfoImportBubble($sag, $extraCsvData);
+        // 1. Klientinformation: kun ekstra CSV-data (ikke bogholderi)
+        $this->createKlientinfoImportBubble($sag, $session, $extraCsvData);
 
-        $klientSummary = $klientBubbleText;
-        if ($klientSummary === null && ! empty($mappedData['kort_bemaerkning'])) {
-            $klientSummary = "Bemærkning: {$mappedData['kort_bemaerkning']}";
-        }
+        // 2. Historik: kun import-metadata + kort bemærkning (ingen dobbelt dump)
+        $historikSummary = ! empty($mappedData['kort_bemaerkning'])
+            ? "Bemærkning: {$mappedData['kort_bemaerkning']}"
+            : null;
 
-        // Opretter dialog-boble under historik
         $this->recordImportHistory(
             sag: $sag,
             kreditor: $kreditor,
             session: $session,
             actionLabel: $actionLabel,
             ktrLabel: $ktrLabel,
-            klientSummary: $klientSummary
+            klientSummary: $historikSummary
         );
     }
 
@@ -476,7 +475,7 @@ class ImportExecuteController extends Controller
         $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true, decimals: 2);
     }
 
-    private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): ?string
+    private function createKlientinfoImportBubble(Sager $sag, ImportSession $session, array $extraCsvData): ?string
     {
         if (empty($extraCsvData)) {
             return null;
@@ -523,6 +522,7 @@ class ImportExecuteController extends Controller
 
         $remainingData = array_diff_key($extraCsvData, array_flip($handledKeys));
 
+        $sessionMarker = "[import_session:{$session->id}]";
         $bubbleText = "📊 EKSTRA IMPORT-OPLYSNINGER FRA CSV:\n";
         $bubbleText .= "----------------------------------------\n";
 
@@ -540,6 +540,7 @@ class ImportExecuteController extends Controller
             $bubbleText .= "• {$prettyLabel}: {$value}\n";
         }
 
+        $bubbleText .= "\n{$sessionMarker}";
         $trimmedText = trim($bubbleText);
 
         try {
@@ -547,11 +548,20 @@ class ImportExecuteController extends Controller
                 'type' => 'klientinformation',
             ]);
 
-            $dialog->messages()->create([
-                'sender_id' => auth()->id() ?? 1,
-                'tekst'     => $trimmedText,
-                'dato'      => now(),
-            ]);
+            $alreadyExists = $dialog->messages()
+                ->where(function ($query) use ($sessionMarker, $trimmedText) {
+                    $query->where('tekst', 'like', "%{$sessionMarker}%")
+                        ->orWhere('tekst', $trimmedText);
+                })
+                ->exists();
+
+            if (! $alreadyExists) {
+                $dialog->messages()->create([
+                    'sender_id' => auth()->id() ?? 1,
+                    'tekst'     => $trimmedText,
+                    'dato'      => now(),
+                ]);
+            }
 
             return $trimmedText;
         } catch (\Exception $e) {
@@ -569,6 +579,7 @@ class ImportExecuteController extends Controller
         ?string $ktrLabel,
         ?string $klientSummary
     ): void {
+        $sessionMarker = "[import_session:{$session->id}:{$actionLabel}]";
         $lines = [
             "📥 IMPORT-HISTORIK ({$actionLabel}):",
             "----------------------------------------",
@@ -585,6 +596,9 @@ class ImportExecuteController extends Controller
             $lines[] = $klientSummary;
         }
 
+        $lines[] = "";
+        $lines[] = $sessionMarker;
+
         $messageText = trim(implode("\n", $lines));
 
         try {
@@ -592,11 +606,23 @@ class ImportExecuteController extends Controller
                 'type' => 'historik',
             ]);
 
-            $dialog->messages()->create([
-                'sender_id' => auth()->id() ?? 1,
-                'tekst'     => $messageText,
-                'dato'      => now(),
-            ]);
+            $alreadyExists = $dialog->messages()
+                ->where(function ($query) use ($sessionMarker, $session, $actionLabel) {
+                    $query->where('tekst', 'like', "%{$sessionMarker}%")
+                        ->orWhere(function ($q) use ($session, $actionLabel) {
+                            $q->where('tekst', 'like', "%Session: #{$session->id}%")
+                                ->where('tekst', 'like', "%IMPORT-HISTORIK ({$actionLabel})%");
+                        });
+                })
+                ->exists();
+
+            if (! $alreadyExists) {
+                $dialog->messages()->create([
+                    'sender_id' => auth()->id() ?? 1,
+                    'tekst'     => $messageText,
+                    'dato'      => now(),
+                ]);
+            }
         } catch (\Exception $e) {
             Log::error("Kunne ikke oprette historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
