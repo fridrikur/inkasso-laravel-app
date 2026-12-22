@@ -493,6 +493,13 @@ class SagEditor extends Component
             $this->form->konsulent = $konsulentId ?: null;
             $allData['konsulent'] = $this->form->konsulent;
 
+            // 🟢 AFSLUTTEDE SAGER MÅ IKKE BEHOLDE EN STATUS
+            $isClosing = ! empty($this->form->afsluttet) || ! empty($this->form->afslutning);
+            if ($isClosing) {
+                $this->form->status = null;
+                unset($allData['status']);
+            }
+
             $this->sag->fill($allData);
 
             if (! $this->validateClosingAndStatus(true)) {
@@ -510,7 +517,14 @@ class SagEditor extends Component
             }
 
             if ($this->sag && $this->sag->exists) {
-                $pivotRelations = ['status', 'bemaerkning', 'ktr', 'afslutning', 'udlaeg', 'sagsbehandler'];
+                if ($isClosing) {
+                    $this->sag->status()->detach();
+                } else {
+                    $this->form->updateRelation('status', $this->sag->id);
+                }
+
+                // 'status' er bevidst udeladt her, så den ikke genindsættes på afsluttede sager
+                $pivotRelations = ['bemaerkning', 'ktr', 'afslutning', 'udlaeg', 'sagsbehandler'];
                 foreach ($pivotRelations as $relation) {
                     $this->form->updateRelation($relation, $this->sag->id);
                 }
@@ -613,7 +627,7 @@ class SagEditor extends Component
     }
 
     public function render()
-{
+    {
     // Sørg for at synkronisere låsetilstanden, hvis sagen eksisterer
     if ($this->sag?->exists && $this->sag->id) {
         $this->syncLockState();

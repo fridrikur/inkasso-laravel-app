@@ -74,8 +74,7 @@
         {{-- FUNNEL / STATUS FANER MED TOGGLE TIL AFSLUTNINGER OG BEMÆRKNINGER --}}
         @php
             $hasSubFilter = str_starts_with($statusFilter ?? '', 'afslutning_')
-                || str_starts_with($statusFilter ?? '', 'bemaerkning_')
-                || str_starts_with($statusFilter ?? '', 'status_');
+                || str_starts_with($statusFilter ?? '', 'bemaerkning_');
             $isClosedActive = ($statusFilter ?? '') === 'closed' || $hasSubFilter;
         @endphp
 
@@ -180,36 +179,6 @@
                     </div>
                 </div>
 
-                {{-- Status --}}
-                @if(isset($statusDropDown) && $statusDropDown->isNotEmpty())
-                    <div class="border-t border-slate-200/60 pt-2.5">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">Status:</span>
-                        <div class="flex flex-wrap items-center gap-2">
-                            @foreach($statusDropDown as $stat)
-                                @php
-                                    $isUnderBehandlingFilter = strcasecmp(trim((string) ($stat->tekst ?? '')), 'Under behandling') === 0;
-                                @endphp
-                                @continue($isUnderBehandlingFilter)
-
-                                @php
-                                    $statFilterKey = 'status_' . $stat->id;
-                                    $isStatActive = ($statusFilter ?? '') === $statFilterKey;
-                                @endphp
-                                <button
-                                    type="button"
-                                    wire:click="$set('statusFilter', '{{ $statFilterKey }}')"
-                                    class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-2 {{ $isStatActive ? 'bg-indigo-600 text-white shadow-sm font-bold' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/60' }}"
-                                >
-                                    <span>{{ $stat->tekst }}</span>
-                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $isStatActive ? 'bg-indigo-700 text-indigo-100' : 'bg-slate-100 text-slate-500' }}">
-                                        {{ $countsStatusDropDown[$stat->id] ?? 0 }}
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
                 {{-- Bemærkninger --}}
                 @if(isset($bemaerkningTyper) && $bemaerkningTyper->isNotEmpty())
                     <div class="border-t border-slate-200/60 pt-2.5">
@@ -307,31 +276,39 @@
                                     @php
                                         $erAfsluttet = !empty($sag->afsluttet) || $sag->afslutning->isNotEmpty();
                                         $statusCollection = $sag->status instanceof \Illuminate\Support\Collection ? $sag->status : collect();
-                                        $rawStatus = $statusCollection->first()?->tekst ?? (is_object($sag->status) ? ($sag->status->tekst ?? null) : null);
-
-                                        $isUnderBehandling = $rawStatus && strcasecmp(trim((string) $rawStatus), 'Under behandling') === 0;
-                                        $vistStatus = ($erAfsluttet && $isUnderBehandling) ? 'Ikke anvist' : $rawStatus;
+                                        $vistStatus = $erAfsluttet
+                                            ? null
+                                            : ($statusCollection->first()?->tekst ?? (is_object($sag->status) ? ($sag->status->tekst ?? null) : null));
                                     @endphp
 
                                     <div class="space-y-1 text-xs text-slate-700">
-                                        @if($vistStatus)
-                                            <div>
-                                                <span class="text-slate-400 font-medium">Status:</span>
-                                                <span class="text-slate-900 font-semibold">{{ $vistStatus }}</span>
-                                            </div>
-                                        @endif
+                                        @if($erAfsluttet)
+                                            @if($sag->afslutning->isNotEmpty())
+                                                <div>
+                                                    <span class="text-slate-400 font-medium">Afslutning:</span>
+                                                    <span class="text-slate-900 font-semibold">{{ $sag->afslutning->first()->tekst }}</span>
+                                                </div>
+                                            @else
+                                                <div>
+                                                    <span class="text-slate-400 font-medium">Status:</span>
+                                                    <span class="text-slate-600 font-semibold">Afsluttet</span>
+                                                </div>
+                                            @endif
 
-                                        @if($sag->afslutning->isNotEmpty())
-                                            <div>
-                                                <span class="text-slate-400 font-medium">Afslutning:</span>
-                                                <span class="text-slate-900 font-semibold">{{ $sag->afslutning->first()->tekst }}</span>
-                                            </div>
-                                        @elseif($sag->afsluttet && !$vistStatus)
-                                            <div>
-                                                <span class="text-slate-400 font-medium">Status:</span>
-                                                <span class="text-slate-600 font-semibold">Afsluttet</span>
-                                            </div>
-                                        @elseif(!$erAfsluttet)
+                                            @if($sag->afsluttet)
+                                                <div class="text-[11px] text-slate-500">
+                                                    <span class="text-slate-400">Afsluttet:</span>
+                                                    <span class="font-mono text-slate-600">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d/m-Y') }}</span>
+                                                </div>
+                                            @endif
+                                        @else
+                                            @if($vistStatus)
+                                                <div>
+                                                    <span class="text-slate-400 font-medium">Status:</span>
+                                                    <span class="text-slate-900 font-semibold">{{ $vistStatus }}</span>
+                                                </div>
+                                            @endif
+
                                             <div>
                                                 @if($sag->konsulent->isEmpty())
                                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/60 font-semibold text-[10px]">
@@ -342,13 +319,6 @@
                                                         Aktiv
                                                     </span>
                                                 @endif
-                                            </div>
-                                        @endif
-
-                                        @if($sag->afsluttet)
-                                            <div class="text-[11px] text-slate-500">
-                                                <span class="text-slate-400">Afsluttet:</span>
-                                                <span class="font-mono text-slate-600">{{ \Carbon\Carbon::parse($sag->afsluttet)->format('d/m-Y') }}</span>
                                             </div>
                                         @endif
 

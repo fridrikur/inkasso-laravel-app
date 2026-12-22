@@ -100,7 +100,7 @@
                         <select wire:model="form.status" class="mt-1 w-full rounded-md border-gray-300">
                             <option value="">Vælg status</option>
                             @foreach(($selectOptions['status'] ?? []) as $id => $tekst)
-                                <option value="{{ $id }}" @selected($form->status == $id)>{{ $tekst }}</option>
+                                <option value="{{ $id }}" @selected((string) $form->status === (string) $id)>{{ $tekst }}</option>
                             @endforeach
                         </select>
                     @endif
