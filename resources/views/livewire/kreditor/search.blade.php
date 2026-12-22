@@ -195,7 +195,6 @@
                         <tr class="border-b border-slate-100 text-slate-400 font-semibold uppercase tracking-wider text-[10px] bg-slate-50/30">
                             <th class="py-3 px-6">Sagsnr.</th>
                             <th class="py-3 px-6">Debitor</th>
-                            <th class="py-3 px-6">Hovedstol</th>
                             <th class="py-3 px-6">Modtaget</th>
                             <th class="py-3 px-6">Afsluttet</th>
                             <th class="py-3 px-6">Status</th>
@@ -212,9 +211,6 @@
                                     @foreach($sag->debitor as $debitor)
                                         {{ $debitor->navn }}{{ !$loop->last ? ', ' : '' }}
                                     @endforeach
-                                </td>
-                                <td class="py-3.5 px-6 font-semibold text-slate-900">
-                                    {{ number_format($sag->hovedstol, 2, ',', '.') }} kr.
                                 </td>
                                 <td class="py-3.5 px-6 text-slate-500">
                                     {{ optional($sag->modtaget)->format('d-m-Y') ?? '-' }}
