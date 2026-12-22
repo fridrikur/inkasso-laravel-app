@@ -143,7 +143,7 @@ class SagSearch extends Component
             'postnr' => $debitor?->postnr,
             'by' => $debitor?->by,
 
-            'hovedstol' => $sag->hovedstol,
+            'Restance / gældpost' => $sag->hovedstol,
             'renter' => $sag->renter,
             'gebyr' => $sag->gebyr,
             'indbetalt' => $sag->indbetalt,

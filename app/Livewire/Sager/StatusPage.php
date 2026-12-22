@@ -160,7 +160,7 @@ class StatusPage extends Component
             'debitor'       => $sag->debitor->first()?->navn ?? '',
             'modtaget'      => $sag->modtaget ? $sag->modtaget->format('d-m-Y') : '',
             'afsluttet'     => $sag->afsluttet ? $sag->afsluttet->format('d-m-Y') : '',
-            'hovedstol'     => number_format((float) str_replace(',', '.', $sag->hovedstol ?? 0), 2, ',', '.'),
+            'Restance / gældpost:'     => number_format((float) str_replace(',', '.', $sag->hovedstol ?? 0), 2, ',', '.'),
             'rente'         => number_format((float) str_replace(',', '.', $sag->rente ?? 0), 2, ',', '.'),
             'gebyr'         => number_format((float) str_replace(',', '.', $sag->gebyr ?? 0), 2, ',', '.'),
             'saldo'         => number_format((float) str_replace(',', '.', $sag->saldo ?? 0), 2, ',', '.'),

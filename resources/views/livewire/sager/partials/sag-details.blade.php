@@ -18,9 +18,11 @@
         ?? (is_string($sag->status) ? $sag->status : null)
         ?? 'Under behandling';
 
-    $vistStatus = ($erAfsluttet && strcasecmp(trim((string) $statusTekst), 'Under behandling') === 0)
-        ? 'Ikke anvist'
-        : $statusTekst;
+    $laseAarsag = !empty($afslutningTekst)
+        ? $afslutningTekst
+        : ($harAfsluttetDato ? 'Afsluttet' : null);
+
+    $vistStatus = $erAfsluttet ? $laseAarsag : $statusTekst;
 @endphp
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
     {{-- 1. Modtaget & 2. Status (Side om side) --}}
