@@ -139,6 +139,7 @@ class ImportExecuteController extends Controller
 
             DB::commit();
 
+            // Filen bevares i temp-imports, så "Forsøg import igen" stadig kan tilgå den
             $session->refresh();
             $session->load('kreditor');
         } catch (\Exception $e) {
@@ -280,6 +281,17 @@ class ImportExecuteController extends Controller
         return $filePath;
     }
 
+    private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
+    {
+        if ($request->boolean('save_template') && $request->filled('template_name')) {
+            ImportMappingTemplate::create([
+                'kreditor_id' => $kreditor->id,
+                'navn'        => $request->input('template_name'),
+                'mapping'     => array_flip(array_filter($userMapping)),
+            ]);
+        }
+    }
+
     private function processImportRow(
         Kreditorer $kreditor,
         ImportSession $session,
@@ -324,68 +336,26 @@ class ImportExecuteController extends Controller
             return;
         }
 
-        $maerke = trim((string) ($mappedData['aktiv'] ?? ''));
-        $model  = trim((string) ($mappedData['model'] ?? ''));
-        $regNr  = trim((string) ($mappedData['reg_nr'] ?? ''));
-
-        $bilTekst = trim(implode(' ', array_filter([$maerke, $model])));
-        $regTekst = $regNr !== ''
-            ? 'Reg.' . preg_replace('/^reg\.?\s*/i', '', $regNr)
-            : '';
-
-        if ($bilTekst !== '' && $regTekst !== '') {
-            $mappedData['aktiv'] = "{$bilTekst}, {$regTekst}";
-        } elseif ($bilTekst !== '') {
-            $mappedData['aktiv'] = $bilTekst;
-        } elseif ($regTekst !== '') {
-            $mappedData['aktiv'] = $regTekst;
-        }
-
-        $amountFields = [
-            'hovedstol',
-            'restgaeld_kreditor',
-            'n_mdlydelse',
-            'renter',
-            'gebyr',
-            'indbetalt',
-        ];
-
-        foreach ($amountFields as $field) {
-            if (array_key_exists($field, $mappedData) && $mappedData[$field] !== '') {
-                $mappedData[$field] = $this->stripKrFromAmount($mappedData[$field]);
-            }
+        if (! empty($mappedData['reg_nr'])) {
+            $bilMaerke = $mappedData['aktiv'] ?? '';
+            $regNr = $mappedData['reg_nr'];
+            $mappedData['aktiv'] = $bilMaerke !== ''
+                ? "{$bilMaerke} (Reg.nr: {$regNr})"
+                : "Reg.nr: {$regNr}";
         }
 
         $sagFields = [
-            'sagsnr', 'hovedstol', 'restgaeld_kreditor', 'n_mdlydelse', 'renter',
+            'sagsnr', 'hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter',
             'gebyr', 'indbetalt', 'stelnr', 'fakturanr', 'modtaget', 'kort_bemaerkning', 'aktiv',
         ];
 
-        if (array_key_exists('restgaeld_kreditor', $mappedData) && $mappedData['restgaeld_kreditor'] !== '') {
-            $rawBalance = trim((string) $mappedData['restgaeld_kreditor']);
-
-            $cleanedForCheck = preg_replace('/^(kr\.?|dkk)\s*/iu', '', $rawBalance);
-            $cleanedForCheck = str_replace(["\xc2\xa0", ' '], '', (string) $cleanedForCheck);
-
-            if (! preg_match('/^-?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?$|^-?\d+(?:[.,]\d+)?$/', $cleanedForCheck)) {
-                $failedRows[] = [
-                    'row'    => $rowNumber,
-                    'sagsnr' => $sagsnr,
-                    'reason' => "Ugyldig Udestående Balance ('{$rawBalance}') — skal være et tal",
-                ];
-
-                return;
-            }
-        }
-
         $sagData = array_intersect_key($mappedData, array_flip($sagFields));
         $this->formatNumericFields($sagData);
-
+    
         $sagData['modtaget'] = $sagData['modtaget'] ?? now();
 
         $existingSag = Sager::where('sagsnr', $sagsnr)->first();
         $sag = null;
-        $actionLabel = 'Oprettet';
 
         if ($existingSag) {
             if ($duplicateAction === 'skip') {
@@ -402,7 +372,6 @@ class ImportExecuteController extends Controller
                 }
 
                 $sag = $existingSag;
-                $actionLabel = 'Opdateret';
                 $stats['updated']++;
             }
         }
@@ -418,104 +387,51 @@ class ImportExecuteController extends Controller
                 $sag->importSessions()->syncWithoutDetaching([$session->id]);
             }
 
-            $actionLabel = 'Oprettet';
             $stats['inserted']++;
         }
 
         $this->handleDebitorImport($sag, $mappedData, 'debitor', 'hoveddebitor');
         $this->handleDebitorImport($sag, $mappedData, 'meddebitor', 'meddebitor');
 
-        $ktrValue = $mappedData['ktr'] ?? null;
-
-        if ($ktrValue === null || trim((string) $ktrValue) === '') {
-            foreach ($extraCsvData as $headerKey => $extraVal) {
-                $normalizedKey = mb_strtolower(trim((string) $headerKey));
-                if (in_array($normalizedKey, ['lånetype', 'låne type', 'laanetyp', 'laane type', 'produktnavn'], true) && trim((string) $extraVal) !== '') {
-                    $ktrValue = trim((string) $extraVal);
-                    break;
-                }
-            }
+        if (! empty($mappedData['ktr'])) {
+            $this->handleKtrImport($sag, $mappedData['ktr']);
         }
 
-        $ktrLabel = null;
-        if ($ktrValue !== null && trim((string) $ktrValue) !== '') {
-            $ktrLabel = $this->handleKtrImport($sag, (string) $ktrValue);
-        }
-
-        // Byg evt. kort opsummering fra bemærkning / ekstra kolonner
-        $summaryParts = [];
-        if (! empty($mappedData['kort_bemaerkning'])) {
-            $summaryParts[] = "Bemærkning: {$mappedData['kort_bemaerkning']}";
-        }
-
-        $klientSummary = ! empty($summaryParts) ? implode("\n", $summaryParts) : null;
-
-        $this->recordImportHistory(
-            sag: $sag,
-            kreditor: $kreditor,
-            session: $session,
-            actionLabel: $actionLabel,
-            ktrLabel: $ktrLabel,
-            klientSummary: $klientSummary
-        );
+        $this->createKlientinfoImportBubble($sag, $extraCsvData);
     }
 
     private function formatNumericFields(array &$data): void
     {
-        $fields = [
-            'hovedstol',
-            'restgaeld_kreditor',
-            'n_mdlydelse',
-            'renter',
-            'gebyr',
-            'indbetalt',
-        ];
-
-        $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true, decimals: 2);
+        $fields = ['hovedstol', 'restgaeld_dkg', 'n_mdlydelse', 'renter', 'gebyr', 'indbetalt'];
+        $this->belobService->parseArrayFields($data, $fields, nullWhenEmpty: true);
     }
 
-    private function recordImportHistory(
-        Sager $sag,
-        Kreditorer $kreditor,
-        ImportSession $session,
-        string $actionLabel,
-        ?string $ktrLabel,
-        ?string $klientSummary
-    ): void {
-        $lines = [
-            "📥 IMPORT-HISTORIK ({$actionLabel}):",
-            "----------------------------------------",
-            "• Session: #{$session->id}",
-            "• Kreditor: {$kreditor->navn}",
-        ];
-
-        if ($ktrLabel) {
-            $lines[] = "• Kontrakttype: {$ktrLabel}";
+    private function createKlientinfoImportBubble(Sager $sag, array $extraCsvData): void
+    {
+        if (empty($extraCsvData)) {
+            return;
         }
 
-        if ($klientSummary) {
-            $lines[] = "";
-            $lines[] = $klientSummary;
+        $bubbleText = "📊 EKSTRA IMPORT-OPLYSNINGER FRA CSV:\n";
+        $bubbleText .= "----------------------------------------\n";
+
+        foreach ($extraCsvData as $columnHeader => $value) {
+            $prettyLabel = Str::headline($columnHeader);
+            $bubbleText .= "• {$prettyLabel}: {$value}\n";
         }
 
-        $messageText = trim(implode("\n", $lines));
-        $senderId = auth()->id() ?? 1;
-        $now = now();
+        try {
+            $dialog = $sag->dialogs()->firstOrCreate([
+                'type' => 'klientinformation',
+            ]);
 
-        foreach (['historik', 'klientinformation'] as $dialogType) {
-            try {
-                $dialog = $sag->dialogs()->firstOrCreate([
-                    'type' => $dialogType,
-                ]);
-
-                $dialog->messages()->create([
-                    'sender_id' => $senderId,
-                    'tekst'     => $messageText,
-                    'dato'      => $now,
-                ]);
-            } catch (\Throwable $e) {
-                Log::error("Kunne ikke oprette {$dialogType}-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
-            }
+            $dialog->messages()->create([
+                'sender_id' => auth()->id() ?? 1,
+                'tekst'     => trim($bubbleText),
+                'dato'      => now(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error("Kunne ikke oprette klientinformation import-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
     }
 
@@ -541,7 +457,6 @@ class ImportExecuteController extends Controller
                 'navn'    => $navn,
                 'adresse' => $mappedData["{$prefix}_adresse"] ?? null,
                 'postnr'  => ! empty($mappedData["{$prefix}_postnr"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_postnr"])) : null,
-                'by'      => $mappedData["{$prefix}_by"] ?? null,
                 'email'   => $mappedData["{$prefix}_email"] ?? null,
                 'tlf'     => ! empty($mappedData["{$prefix}_tlf"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_tlf"])) : null,
                 'mobil'   => ! empty($mappedData["{$prefix}_mobil"]) ? preg_replace('/\.0+$/', '', trim((string) $mappedData["{$prefix}_mobil"])) : null,
@@ -631,25 +546,12 @@ class ImportExecuteController extends Controller
         $mapping = [];
         $knownAliases = [
             'sagsnr'          => ['sagsnr', 'sagsnummer', 'kontraktnr', 'kontraktnummer', 'sag_id', 'sags nr', 'sags nr.', 'kundenr'],
-            'ktr' => [
-    'kontrakttype',
-    'kontrakt type',
-    'lånetype',
-    'laanetyp',
-    'låne type',
-    'laane type',
-    'låne_type',
-    'laane_type',
-    'lane_type',
-    'produktnavn',
-    'ktr',
-    'kontrakttype:',
-    'kontrakttype_navn',
-],
-            'aktiv'           => ['aktiv', 'mærke', 'maerke', 'bil mærke', 'bil_mærke', 'bil mærke', 'genstand'],
-            'model'           => ['model', 'bilmodel', 'bil_model', 'bil model'],
-            'reg_nr'          => ['regnr', 'reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
+            'ktr'             => ['kontrakttype', 'kontrakt type', 'ktr', 'kontrakttype:', 'kontrakttype_navn'],
+            'aktiv'           => ['aktiv', 'bil mærke', 'bil_mærke', 'genstand'],
+            'reg_nr'          => ['reg nr.', 'reg. nr.', 'reg nr', 'reg.nr.', 'reg_nr', 'registreringsnummer', 'nummerplade'],
             'kort_bemaerkning'=> ['bemærkninger', 'bemaerkninger', 'kort_bemaerkning', 'bemærkning', 'bemaerkning', 'bemærkninger:'],
+            'hovedstol'       => ['hovedstol', 'beløb', 'belob', 'krav', 'saldo', 'udestående_balance', 'udestående balance', 'udestående'],
+            'restgaeld_dkg'   => ['total_restance', 'total restance', 'restance', 'restgaeld_dkg'],
             'n_mdlydelse'     => ['installment', 'ydelse', 'afdrag', 'n_mdlydelse'],
             'renter'          => ['renter', 'rente'],
             'gebyr'           => ['gebyr', 'gebyrer', 'omkostninger'],
@@ -666,32 +568,6 @@ class ImportExecuteController extends Controller
             'debitor_email'   => ['mailadr_hoveddebitor', 'debitor_email', 'email', 'mail'],
             'meddebitor_cpr'  => ['cpr_meddebitor', 'meddebitor_cpr'],
             'meddebitor_navn' => ['navn_meddebitor', 'meddebitor_navn'],
-            'hovedstol' => [
-                'hovedstol',
-                'total_restance',
-                'total restance',
-                'gældspost',
-                'gaeldspost',
-                'beløb',
-                'belob',
-                'krav',
-            ],
-            'restgaeld_kreditor' => [
-                'restgaeld_kreditor',
-                'restgæld kreditor',
-                'restgæld_kreditor',
-                'restgaeld kreditor',
-                'kreditor restgæld',
-                'kreditor_restgaeld',
-                'restgæld hos kreditor',
-                'restgaeld hos kreditor',
-                'udestående_balance',
-                'udestående balance',
-                'balance',
-                'saldo',
-                'udestående',
-                'udestaaende',
-            ],
         ];
 
         foreach ($headers as $index => $header) {
@@ -706,131 +582,40 @@ class ImportExecuteController extends Controller
         return $mapping;
     }
 
-    private function saveTemplateIfRequested(Kreditorer $kreditor, Request $request, array $userMapping): void
+    private function handleKtrImport(Sager $sag, ?string $ktrValue): void
     {
-        $flippedMapping = array_flip(array_filter($userMapping));
-
-        if ($request->boolean('update_existing_template') && $request->filled('existing_template_id')) {
-            $template = ImportMappingTemplate::where('id', $request->input('existing_template_id'))
-                ->where(function ($query) use ($kreditor) {
-                    $query->where('kreditor_id', $kreditor->id)
-                        ->orWhereNull('kreditor_id');
-                })
-                ->first();
-
-            if ($template) {
-                $updateData = ['mapping' => $flippedMapping];
-                if ($request->filled('template_name')) {
-                    $updateData['navn'] = $request->input('template_name');
-                }
-                $template->update($updateData);
-            }
-
+        if (empty($ktrValue)) {
             return;
         }
 
-        if ($request->boolean('save_template') && $request->filled('template_name')) {
-            ImportMappingTemplate::create([
-                'kreditor_id' => $kreditor->id,
-                'navn'        => $request->input('template_name'),
-                'mapping'     => $flippedMapping,
-            ]);
-        }
-    }
-
-    private function stripKrFromAmount(?string $value): ?string
-    {
-        if ($value === null) {
-            return null;
-        }
-
-        $trimmed = trim($value);
-        if ($trimmed === '') {
-            return '';
-        }
-
-        // Fjerner foranstillet eller efterstillet "kr" / "kr." (inkl. mellemrum og non-breaking space)
-        $cleaned = preg_replace('/^(?:kr\.?\s*)+|(?:[\s\xc2\xa0]*kr\.?)+$/iu', '', $trimmed);
-
-        return trim((string) $cleaned);
-    }
-
-    private function handleKtrImport(Sager $sag, ?string $ktrValue): ?string
-    {
-        if ($ktrValue === null || trim($ktrValue) === '') {
-            return null;
-        }
+        $rawKtrValue = trim($ktrValue);
+        $normalizedInput = mb_strtolower(preg_replace('/[\s\-]+/', '', $rawKtrValue));
 
         try {
-            $ktr = $this->findOrCreateKtr($ktrValue);
+            $ktr = KTR::where('tekst', $rawKtrValue)
+                ->orWhere('forkortelse', $rawKtrValue)
+                ->first();
+
+            if (! $ktr) {
+                $ktr = KTR::all()->first(function ($item) use ($normalizedInput) {
+                    $dbTekst = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->tekst));
+                    $dbForkortelse = mb_strtolower(preg_replace('/[\s\-]+/', '', (string) $item->forkortelse));
+
+                    return $dbTekst === $normalizedInput || ($dbForkortelse !== '' && $dbForkortelse === $normalizedInput);
+                });
+            }
+
+            if (! $ktr) {
+                $ktr = KTR::create([
+                    'tekst' => $rawKtrValue,
+                ]);
+            }
 
             if ($ktr && method_exists($sag, 'ktr')) {
                 $sag->ktr()->syncWithoutDetaching([$ktr->id]);
             }
-
-            return $ktr?->tekst ?? trim($ktrValue);
         } catch (\Exception $e) {
             Log::error("Fejl i handleKtrImport for sag #{$sag->sagsnr}: " . $e->getMessage());
-
-            return null;
         }
-    }
-
-    private function findOrCreateKtr(string $loanType): ?KTR
-    {
-        $clean = trim($loanType);
-        if ($clean === '') {
-            return null;
-        }
-
-        $lower = mb_strtolower($clean);
-        $compact = preg_replace('/[\s\-_.]+/u', '', $lower);
-
-        // 1. Direkte opslag på eksisterende tekst eller forkortelse
-        $ktr = KTR::query()
-            ->whereRaw('LOWER(tekst) = ?', [$lower])
-            ->orWhereRaw('LOWER(forkortelse) = ?', [$lower])
-            ->first();
-
-        if ($ktr) {
-            return $ktr;
-        }
-
-        // 2. Normaliseret opslag (uden mellemrum, bindestreger eller punktummer)
-        $ktr = KTR::query()
-            ->whereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(tekst, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
-            ->orWhereRaw("LOWER(REPLACE(REPLACE(REPLACE(COALESCE(forkortelse, ''), ' ', ''), '-', ''), '.', '')) = ?", [$compact])
-            ->first();
-
-        if ($ktr) {
-            return $ktr;
-        }
-
-        // 3. Eksplicit mapping til eksisterende KTR-rækker
-        $mapToExistingText = [
-            'financial lease'     => 'Leasingaftale',
-            'finansiell leasing'  => 'Leasingaftale',
-            'privatleasing'       => 'Privatleasing',
-            'flex privat brugte'  => 'Privatleasing',
-            'erhverv flexleasing' => 'Erhverv Flexleasing',
-            'flex'                => 'Erhverv Flexleasing',
-            'loan'                => 'Blancolån',
-            'loan with safe'      => 'Blancolån',
-            'loan mc with safe'   => 'Blancolån',
-        ];
-
-        if (isset($mapToExistingText[$lower])) {
-            $mapped = KTR::query()
-                ->whereRaw('LOWER(tekst) = ?', [mb_strtolower($mapToExistingText[$lower])])
-                ->orWhereRaw('LOWER(forkortelse) = ?', [mb_strtolower($mapToExistingText[$lower])])
-                ->first();
-
-            if ($mapped) {
-                return $mapped;
-            }
-        }
-
-        // 4. Fallback til eksisterende "Standard KTR" frem for at oprette ny række
-        return KTR::query()->whereRaw('LOWER(tekst) = ?', ['standard ktr'])->first();
     }
 }
