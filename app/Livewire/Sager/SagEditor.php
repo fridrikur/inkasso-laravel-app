@@ -467,44 +467,59 @@ class SagEditor extends Component
     {
         try {
             // Validering og hentning af data
-            $this->form->validate(); 
-            $allData = $this->form->all(); 
+            $this->form->validate();
+            $allData = $this->form->all();
 
-            if (!($this->sag instanceof Sager)) {
+            if (! ($this->sag instanceof Sager)) {
                 $this->sag = new Sager();
                 $isNew = true;
             } else {
-                $isNew = !$this->sag->exists;
+                $isNew = ! $this->sag->exists;
             }
 
-            // 🟢 TILDEL HOVEDKONSULENT HVIS NY SAG OG INGEN KONSULENT ER VALGT
-            if (empty($this->form->konsulent)) {
+            // 🟢 SIKKER KONSULENT-GUARD (forhindrer SQL 1452 på sager_konsulent)
+            $konsulentId = $this->form->konsulent;
+
+            if (empty($konsulentId) && $isNew) {
                 $hoved = HovedKonsulent::current();
-                if ($hoved) {
-                    // Sæt værdien i formularen, så pivot-relationen fanger den ved updateRelation()
-                    $this->form->konsulent = $hoved->konsulent_id ?? $hoved->id; 
-                }
+                $konsulentId = $hoved?->konsulent_id ?? $hoved?->id;
             }
+
+            if ($konsulentId && ! Konsulenter::whereKey($konsulentId)->exists()) {
+                // Fallback til første eksisterende konsulent (eller null hvis tabellen er tom)
+                $konsulentId = Konsulenter::query()->value('id');
+            }
+
+            $this->form->konsulent = $konsulentId ?: null;
+            $allData['konsulent'] = $this->form->konsulent;
 
             $this->sag->fill($allData);
 
             if (! $this->validateClosingAndStatus(true)) {
                 return;
             }
+
             $this->sag->save();
 
             if ($isNew) {
-                 $token = Tokens::create([
-                    'token' => bin2hex(random_bytes(16)),
+                $token = Tokens::create([
+                    'token'      => bin2hex(random_bytes(16)),
                     'created_at' => now(),
                 ]);
                 $this->sag->tokens()->sync([$token->id]);
             }
 
             if ($this->sag && $this->sag->exists) {
-                $pivotRelations = ['status', 'bemaerkning', 'ktr', 'afslutning', 'udlaeg', 'konsulent', 'sagsbehandler'];
+                $pivotRelations = ['status', 'bemaerkning', 'ktr', 'afslutning', 'udlaeg', 'sagsbehandler'];
                 foreach ($pivotRelations as $relation) {
                     $this->form->updateRelation($relation, $this->sag->id);
+                }
+
+                // Håndtér konsulent-pivot sikkert efter foreign key-validering
+                if ($this->form->konsulent && Konsulenter::whereKey($this->form->konsulent)->exists()) {
+                    $this->sag->konsulent()->sync([$this->form->konsulent]);
+                } else {
+                    $this->sag->konsulent()->detach();
                 }
 
                 $debitorId = $this->form->UpdateDebitor($this->sag);
@@ -516,8 +531,8 @@ class SagEditor extends Component
 
                 // 🟢 KREDITOR RETTELSE: Slå kreditor op via lotusID og synkroniser korrekt
                 $kreditorId = null;
-                if (!empty($this->form->kreditor_lotusID)) {
-                    $kreditor = \App\Models\Kreditorer::where('lotusID', $this->form->kreditor_lotusID)->first();
+                if (! empty($this->form->kreditor_lotusID)) {
+                    $kreditor = Kreditorer::where('lotusID', $this->form->kreditor_lotusID)->first();
                     $kreditorId = $kreditor?->id;
                 }
 
@@ -539,26 +554,22 @@ class SagEditor extends Component
             $this->savedRecently = true;
             $this->js('setTimeout(() => { $wire.savedRecently = false; }, 2500)');
 
-            // Opdater aktivitet og tjek lås FØR eventuel nulstilling (så $this->sag ikke er null)
+            // Opdater aktivitet FØR eventuel nulstilling (så $this->sag ikke er null)
             if ($this->sag && $this->sag->id) {
                 SagActivity::where('sag_id', $this->sag->id)
                     ->where('user_id', auth()->id())
                     ->update([
                         'last_edited_at' => now(),
                     ]);
-
-                $currentsagLocked = SagLock::where('sag_id', $this->sag->id)->first();
             }
 
             // 🟢 NULSTILLING OG TOAST FOR NYE SAGER
             if ($isNew) {
                 $this->sag = new Sager();
                 $this->form->reset();
-                
-                // 1. Send toast'en med via sessionen, da vi skifter side
+
                 session()->flash('toast', $toast->success('Sagen blev oprettet med succes!'));
 
-                // Tjek om brugeren er admin eller medarbejder, og send dem til den korrekte rute
                 if (auth()->user()->hasRole('Admin')) {
                     return redirect()->route('sager.index');
                 }
@@ -568,39 +579,35 @@ class SagEditor extends Component
 
             // 🟢 TOAST-LOGIK FOR EKSISTERENDE SAGER (Edit)
             if ($this->sag->wasChanged('afsluttet')) {
-                if (!empty($this->form->afsluttet)) {
+                if (! empty($this->form->afsluttet)) {
                     $this->dispatch('toast', [
                         'message' => 'Sagen er gemt og markeret som AFSLUTTET.',
-                        'type'    => 'success'
+                        'type'    => 'success',
                     ]);
                 } else {
                     $this->dispatch('toast', [
                         'message' => 'Afslutningsdatoen blev fjernet – sagen er nu aktiv igen.',
-                        'type'    => 'warning'
+                        'type'    => 'warning',
                     ]);
                 }
-            } elseif (!empty($this->form->afsluttet)) {
+            } elseif (! empty($this->form->afsluttet)) {
                 $this->dispatch('toast', [
                     'message' => 'Sagen er gemt (AFSLUTTET).',
-                    'type'    => 'success'
+                    'type'    => 'success',
                 ]);
             } else {
-                $toast = new ToastService();
-
-            // Når sagen gemmes succesfuldt:
-            $this->dispatch('toast', $toast->success('Sagen er gemt.'));
+                $this->dispatch('toast', $toast->success('Sagen er gemt.'));
             }
-
         } catch (\Illuminate\Validation\ValidationException $e) {
             $this->dispatch('toast', [
-                'message' => 'Tjek dine inputfelter! Fejlbeskrivelse: '.$e->getMessage(),
-                'type'    => 'error'
+                'message' => 'Tjek dine inputfelter! Fejlbeskrivelse: ' . $e->getMessage(),
+                'type'    => 'error',
             ]);
         } catch (\Exception $e) {
-            \Log::error("Sag save error: " . $e->getMessage());
+            \Log::error('Sag save error: ' . $e->getMessage());
             $this->dispatch('toast', [
                 'message' => $e->getMessage(),
-                'type'    => 'error'
+                'type'    => 'error',
             ]);
         }
     }
