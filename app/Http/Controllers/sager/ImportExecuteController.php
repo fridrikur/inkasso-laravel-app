@@ -438,27 +438,22 @@ class ImportExecuteController extends Controller
             }
         }
 
-        $ktrLabel = null;
         if ($ktrValue !== null && trim((string) $ktrValue) !== '') {
-            $ktrLabel = $this->handleKtrImport($sag, (string) $ktrValue);
+            $this->handleKtrImport($sag, (string) $ktrValue);
         }
 
-        // 1. Klientinformation: kun ekstra CSV-data (ikke bogholderi)
-        $this->createKlientinfoImportBubble($sag, $session, $extraCsvData);
+        // 1. Klientinformation: CSV-ekstradata (ikke bogholderi)
+        $bubbleText = $this->createKlientinfoImportBubble($sag, $session, $extraCsvData);
 
-        // 2. Historik: kun import-metadata + kort bemærkning (ingen dobbelt dump)
-        $historikSummary = ! empty($mappedData['kort_bemaerkning'])
-            ? "Bemærkning: {$mappedData['kort_bemaerkning']}"
-            : null;
-
-        $this->recordImportHistory(
-            sag: $sag,
-            kreditor: $kreditor,
-            session: $session,
-            actionLabel: $actionLabel,
-            ktrLabel: $ktrLabel,
-            klientSummary: $historikSummary
-        );
+        // 2. Historik: identisk tekst som klientinformation (med historik-session-markør)
+        if ($bubbleText !== null) {
+            $this->recordImportHistoryIdentical(
+                sag: $sag,
+                session: $session,
+                actionLabel: $actionLabel,
+                identicalText: $bubbleText
+            );
+        }
     }
 
     private function formatNumericFields(array &$data): void
@@ -571,35 +566,18 @@ class ImportExecuteController extends Controller
         }
     }
 
-    private function recordImportHistory(
+    private function recordImportHistoryIdentical(
         Sager $sag,
-        Kreditorer $kreditor,
         ImportSession $session,
         string $actionLabel,
-        ?string $ktrLabel,
-        ?string $klientSummary
+        string $identicalText
     ): void {
         $sessionMarker = "[import_session:{$session->id}:{$actionLabel}]";
-        $lines = [
-            "📥 IMPORT-HISTORIK ({$actionLabel}):",
-            "----------------------------------------",
-            "• Session: #{$session->id}",
-            "• Kreditor: {$kreditor->navn}",
-        ];
-
-        if ($ktrLabel) {
-            $lines[] = "• Kontrakttype: {$ktrLabel}";
-        }
-
-        if ($klientSummary) {
-            $lines[] = "";
-            $lines[] = $klientSummary;
-        }
-
-        $lines[] = "";
-        $lines[] = $sessionMarker;
-
-        $messageText = trim(implode("\n", $lines));
+        $historyText = preg_replace(
+            '/\[import_session:\d+\]\s*$/',
+            $sessionMarker,
+            $identicalText
+        ) ?? ($identicalText . "\n{$sessionMarker}");
 
         try {
             $dialog = $sag->dialogs()->firstOrCreate([
@@ -607,24 +585,21 @@ class ImportExecuteController extends Controller
             ]);
 
             $alreadyExists = $dialog->messages()
-                ->where(function ($query) use ($sessionMarker, $session, $actionLabel) {
+                ->where(function ($query) use ($sessionMarker, $historyText) {
                     $query->where('tekst', 'like', "%{$sessionMarker}%")
-                        ->orWhere(function ($q) use ($session, $actionLabel) {
-                            $q->where('tekst', 'like', "%Session: #{$session->id}%")
-                                ->where('tekst', 'like', "%IMPORT-HISTORIK ({$actionLabel})%");
-                        });
+                        ->orWhere('tekst', $historyText);
                 })
                 ->exists();
 
             if (! $alreadyExists) {
                 $dialog->messages()->create([
                     'sender_id' => auth()->id() ?? 1,
-                    'tekst'     => $messageText,
+                    'tekst'     => $historyText,
                     'dato'      => now(),
                 ]);
             }
         } catch (\Exception $e) {
-            Log::error("Kunne ikke oprette historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
+            Log::error("Kunne ikke oprette identisk historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
     }
 
