@@ -84,10 +84,18 @@
                 </div>
 
                 {{-- RAD 2: Status (col 1), Seneste rapport (col 2), Sagsbehandler (col 3), Afsluttet (col 4) --}}
+                @php
+                    $isAfsluttet = !empty($form->afsluttet) || !empty($form->afslutning);
+                @endphp
+
                 <div>
                     <label class="block text-sm font-medium">Status</label>
                     @if($isSearchMode)
                         <input type="text" wire:model.lazy="form.status" placeholder="Søg status..." class="mt-1 w-full rounded-md border-gray-300" />
+                    @elseif($isAfsluttet)
+                        <div class="mt-1 w-full rounded-md border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-500">
+                            Afsluttet (Status ikke relevant)
+                        </div>
                     @else
                         <select wire:model="form.status" class="mt-1 w-full rounded-md border-gray-300">
                             <option value="">Vælg status</option>
