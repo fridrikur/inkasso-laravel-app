@@ -187,6 +187,11 @@
                         <div class="flex flex-wrap items-center gap-2">
                             @foreach($statusDropDown as $stat)
                                 @php
+                                    $isUnderBehandlingFilter = strcasecmp(trim((string) ($stat->tekst ?? '')), 'Under behandling') === 0;
+                                @endphp
+                                @continue($isUnderBehandlingFilter)
+
+                                @php
                                     $statFilterKey = 'status_' . $stat->id;
                                     $isStatActive = ($statusFilter ?? '') === $statFilterKey;
                                 @endphp
@@ -303,9 +308,9 @@
                                         $erAfsluttet = !empty($sag->afsluttet) || $sag->afslutning->isNotEmpty();
                                         $statusCollection = $sag->status instanceof \Illuminate\Support\Collection ? $sag->status : collect();
                                         $rawStatus = $statusCollection->first()?->tekst ?? (is_object($sag->status) ? ($sag->status->tekst ?? null) : null);
-                                        $vistStatus = ($erAfsluttet && $rawStatus && strcasecmp(trim((string) $rawStatus), 'Under behandling') === 0)
-                                            ? 'Ikke anvist'
-                                            : $rawStatus;
+
+                                        $isUnderBehandling = $rawStatus && strcasecmp(trim((string) $rawStatus), 'Under behandling') === 0;
+                                        $vistStatus = ($erAfsluttet && $isUnderBehandling) ? 'Ikke anvist' : $rawStatus;
                                     @endphp
 
                                     <div class="space-y-1 text-xs text-slate-700">

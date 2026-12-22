@@ -158,6 +158,12 @@ class KreditorSagerIndex extends Component
         $bemaerkningTyper = \App\Models\bemaerkning::all();
         $statusDropDown = \App\Models\Status::all();
 
+        $underBehandlingStatusIds = $statusDropDown
+            ->filter(fn ($st) => strcasecmp(trim((string) ($st->tekst ?? '')), 'Under behandling') === 0)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         $allKreditorSager = Sager::query()
             ->whereHas('kreditor', function ($q) use ($kreditor) {
                 $q->where('kreditor_id', $kreditor->id);
@@ -182,18 +188,20 @@ class KreditorSagerIndex extends Component
 
         $countsStatusDropDown = [];
         foreach ($statusDropDown as $stat) {
-            $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(function ($s) use ($stat) {
-                $statuses = $s->status;
+            $isUnderBehandling = in_array((int) $stat->id, $underBehandlingStatusIds, true);
 
+            $countsStatusDropDown[$stat->id] = $allKreditorSager->filter(function ($s) use ($stat, $isUnderBehandling) {
+                $erAfsluttet = !empty($s->afsluttet) || $s->afslutning->isNotEmpty();
+                if ($erAfsluttet && $isUnderBehandling) {
+                    return false;
+                }
+
+                $statuses = $s->status;
                 if ($statuses instanceof \Illuminate\Support\Collection) {
                     return $statuses->contains('id', $stat->id);
                 }
 
-                if ($statuses instanceof \App\Models\Status) {
-                    return (int) $statuses->id === (int) $stat->id;
-                }
-
-                return false;
+                return $statuses instanceof \App\Models\Status && (int) $statuses->id === (int) $stat->id;
             })->count();
         }
 
@@ -212,9 +220,13 @@ class KreditorSagerIndex extends Component
                 $id = str_replace('bemaerkning_', '', $this->statusFilter);
                 $q->whereHas('bemaerkning', fn ($q2) => $q2->where('bemaerkning.id', $id));
             })
-            ->when(str_starts_with($this->statusFilter ?? '', 'status_'), function ($q) {
-                $id = str_replace('status_', '', $this->statusFilter);
+            ->when(str_starts_with($this->statusFilter ?? '', 'status_'), function ($q) use ($underBehandlingStatusIds) {
+                $id = (int) str_replace('status_', '', $this->statusFilter);
                 $q->whereHas('status', fn ($q2) => $q2->where('status.id', $id));
+
+                if (in_array($id, $underBehandlingStatusIds, true)) {
+                    $q->whereNull('afsluttet')->whereDoesntHave('afslutning');
+                }
             })
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {

@@ -118,7 +118,7 @@
 
                         @if($isReadByKreditor && ! $senderIsKreditor)
                             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                Læst af kreditor
+                                {{-- Læst af kreditor --}}
                             </span>
                         @elseif($hasKreditorReplyAfter)
                             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
