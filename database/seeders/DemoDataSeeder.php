@@ -2,22 +2,22 @@
 
 namespace Database\Seeders;
 
+use App\Models\afslutning;
+use App\Models\bemaerkning;
+use App\Models\Debitorer;
+use App\Models\Konsulenter;
+use App\Models\Kreditorer;
+use App\Models\KTR;
+use App\Models\Sager;
+use App\Models\Sagsbehandler;
+use App\Models\Status;
+use App\Models\udlaeg;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use App\Models\User;
-use App\Models\Sager;
-use App\Models\Kreditorer;
-use App\Models\Debitorer;
-use App\Models\Sagsbehandler;
-use App\Models\Konsulenter;
-use App\Models\Status;
-use App\Models\KTR;
-use App\Models\bemaerkning;
-use App\Models\afslutning;
-use App\Models\udlaeg;
-use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class DemoDataSeeder extends Seeder
 {
@@ -44,7 +44,7 @@ class DemoDataSeeder extends Seeder
             ['navn' => 'Sjællandsk Inkasso', 'lotusID' => 9993],
             ['navn' => 'Jysk Fordringshåndtering', 'lotusID' => 9994],
         ];
-        
+
         $kreditorer = collect();
         foreach ($demoKreditorerData as $data) {
             $kreditorer->push(
@@ -79,7 +79,7 @@ class DemoDataSeeder extends Seeder
             'Peter Testmand, Testvej 1, 6000 Kolding',
             'Mette Prøvepers, Eksempelvej 4, 6400 Sønderborg',
             'Carsten Eksempel, Fabriksvej 12, 6700 Esbjerg',
-            'Hanne Prøversen, Bygade 9, 6200 Aabenraa'
+            'Hanne Prøversen, Bygade 9, 6200 Aabenraa',
         ];
 
         $debitorer = collect();
@@ -106,7 +106,7 @@ class DemoDataSeeder extends Seeder
         $ktrData = [
             ['tekst' => 'Standard KTR', 'forkortelse' => 'SKTR'],
             ['tekst' => 'Haste sak', 'forkortelse' => 'HKTR'],
-            ['tekst' => 'Fจับelg krave', 'forkortelse' => 'FKTR'],
+            ['tekst' => 'Følgekrav', 'forkortelse' => 'FKTR'],
         ];
         $ktrListe = collect();
         foreach ($ktrData as $k) {
@@ -148,17 +148,25 @@ class DemoDataSeeder extends Seeder
 
         // 6. NULSTIL OG GENERER KUN DEMO-SAGER
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('sager_kreditor')->truncate();
-        DB::table('sager_debitor')->truncate();
-        DB::table('sager_sagsbehandler')->truncate();
-        DB::table('sager_konsulent')->truncate();
-        DB::table('sager_status')->truncate();
-        DB::table('sager_ktr')->truncate();
-        DB::table('sager_bemaerkning')->truncate();
-        DB::table('sager_afslutning')->truncate();
-        DB::table('sager_udlaeg')->truncate();
-        DB::table('sagers')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+
+        try {
+            foreach ([
+                'sager_kreditor',
+                'sager_debitor',
+                'sager_sagsbehandler',
+                'sager_konsulent',
+                'sager_status',
+                'sager_ktr',
+                'sager_bemaerkning',
+                'sager_afslutning',
+                'sager_udlaeg',
+                'sagers',
+            ] as $table) {
+                DB::table($table)->truncate();
+            }
+        } finally {
+            DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        }
 
         $totalSager = 20;
 
@@ -168,20 +176,20 @@ class DemoDataSeeder extends Seeder
             $isAfsluttet = (rand(1, 100) <= 25);
 
             $ialt = round(rand(200000, 2000000) / 100, 2);
-            $indbetalt = $isAfsluttet ? $ialt : round(rand(0, (int)($ialt / 2 * 100)) / 100, 2);
+            $indbetalt = $isAfsluttet ? $ialt : round(rand(0, (int) ($ialt / 2 * 100)) / 100, 2);
             $restgaeldDkg = max(0, $ialt - $indbetalt);
 
             $sag = Sager::create([
-                'sagsnr' => $uniqueSagsnr,
-                'modtaget' => $modtagetDato,
-                'dato' => $modtagetDato,
-                'ialt' => $ialt,
-                'indbetalt' => $indbetalt,
-                'restgaeld_dkg' => $restgaeldDkg,
+                'sagsnr'             => $uniqueSagsnr,
+                'modtaget'           => $modtagetDato,
+                'dato'               => $modtagetDato,
+                'ialt'               => $ialt,
+                'indbetalt'          => $indbetalt,
+                'restgaeld_dkg'      => $restgaeldDkg,
                 'restgaeld_kreditor' => $restgaeldDkg,
-                'aktiv' => !$isAfsluttet,
-                'fakturanr' => 'DEMO-FAK-' . (2026000 + $i),
-                'created_at' => $modtagetDato,
+                'aktiv'              => ! $isAfsluttet,
+                'fakturanr'          => 'DEMO-FAK-' . (2026000 + $i),
+                'created_at'         => $modtagetDato,
             ]);
 
             // Tilknyt tilfældige demo-relationer for at skabe variation
@@ -192,11 +200,11 @@ class DemoDataSeeder extends Seeder
             $sag->status()->attach($statuser->random()->id);
             $sag->ktr()->attach($ktrListe->random()->id);
             $sag->bemaerkning()->attach($bemaerkninger->random()->id);
-            
+
             if ($isAfsluttet) {
                 $sag->afslutning()->attach($afslutninger->random()->id);
             }
-            
+
             $sag->udlaeg()->attach($udlaegListe->random()->id);
         }
     }
