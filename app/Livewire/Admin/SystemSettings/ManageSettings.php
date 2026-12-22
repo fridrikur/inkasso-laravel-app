@@ -257,14 +257,53 @@ class ManageSettings extends Component
     public function runDemoFromSettings()
     {
         if ($this->environment === 'live') {
-            return; 
+            return;
         }
+
+        $connectionName = config('database.default');
+        $databaseName = config("database.connections.{$connectionName}.database");
+
+        $beforeCounts = [
+            'konsulenters'     => DB::table('konsulenters')->count(),
+            'sagers'           => DB::table('sagers')->count(),
+            'hoved_konsulent'  => Schema::hasTable('hoved_konsulent') ? DB::table('hoved_konsulent')->count() : null,
+            'skjult_konsulent' => Schema::hasTable('skjult_konsulent') ? DB::table('skjult_konsulent')->count() : null,
+        ];
+
+        \Illuminate\Support\Facades\Log::info('DemoDataSeeder reset startet', [
+            'connection' => $connectionName,
+            'database'   => $databaseName,
+            'before'     => $beforeCounts,
+        ]);
 
         try {
             @set_time_limit(300);
             @ini_set('max_execution_time', '300');
 
             Schema::disableForeignKeyConstraints();
+
+            // Eksplicit oprydning i sandkasse før seeder, så gamle test-rækker (fx "Test") ikke overlever
+            $sandboxTables = [
+                'sager_kreditor',
+                'sager_debitor',
+                'sager_sagsbehandler',
+                'sager_konsulent',
+                'sager_status',
+                'sager_ktr',
+                'sager_bemaerkning',
+                'sager_afslutning',
+                'sager_udlaeg',
+                'hoved_konsulent',
+                'skjult_konsulent',
+                'sagers',
+                'konsulenters',
+            ];
+
+            foreach ($sandboxTables as $table) {
+                if (Schema::hasTable($table)) {
+                    DB::table($table)->truncate();
+                }
+            }
 
             $seedersToRun = [
                 DemoDataSeeder::class,
@@ -275,13 +314,35 @@ class ManageSettings extends Component
                     (new $seederClass())->run();
                 }
             }
-
         } catch (\Throwable $e) {
-            Schema::enableForeignKeyConstraints();
-            throw new \Exception('Seeder fejl: ' . $e->getMessage() . ' (Linje: ' . $e->getLine() . ' i ' . basename($e->getFile()) . ')');
+            \Illuminate\Support\Facades\Log::error('DemoDataSeeder reset fejlede', [
+                'connection' => $connectionName,
+                'database'   => $databaseName,
+                'error'      => $e->getMessage(),
+                'file'       => basename($e->getFile()),
+                'line'       => $e->getLine(),
+            ]);
+
+            throw new \Exception(
+                'Seeder fejl: ' . $e->getMessage() . ' (Linje: ' . $e->getLine() . ' i ' . basename($e->getFile()) . ')'
+            );
         } finally {
             Schema::enableForeignKeyConstraints();
         }
+
+        $afterCounts = [
+            'konsulenters'     => DB::table('konsulenters')->count(),
+            'sagers'           => DB::table('sagers')->count(),
+            'hoved_konsulent'  => Schema::hasTable('hoved_konsulent') ? DB::table('hoved_konsulent')->count() : null,
+            'skjult_konsulent' => Schema::hasTable('skjult_konsulent') ? DB::table('skjult_konsulent')->count() : null,
+        ];
+
+        \Illuminate\Support\Facades\Log::info('DemoDataSeeder reset fuldført', [
+            'connection' => $connectionName,
+            'database'   => $databaseName,
+            'after'      => $afterCounts,
+            'konsulenter'=> DB::table('konsulenters')->pluck('navn', 'id')->toArray(),
+        ]);
 
         // Ryd alt cache
         Artisan::call('cache:clear');
