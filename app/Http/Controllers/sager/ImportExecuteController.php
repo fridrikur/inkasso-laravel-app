@@ -441,6 +441,23 @@ class ImportExecuteController extends Controller
         if ($ktrValue !== null && trim((string) $ktrValue) !== '') {
             $ktrLabel = $this->handleKtrImport($sag, (string) $ktrValue);
         }
+
+        // Byg evt. kort opsummering fra bemærkning / ekstra kolonner
+        $summaryParts = [];
+        if (! empty($mappedData['kort_bemaerkning'])) {
+            $summaryParts[] = "Bemærkning: {$mappedData['kort_bemaerkning']}";
+        }
+
+        $klientSummary = ! empty($summaryParts) ? implode("\n", $summaryParts) : null;
+
+        $this->recordImportHistory(
+            sag: $sag,
+            kreditor: $kreditor,
+            session: $session,
+            actionLabel: $actionLabel,
+            ktrLabel: $ktrLabel,
+            klientSummary: $klientSummary
+        );
     }
 
     private function formatNumericFields(array &$data): void
