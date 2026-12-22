@@ -482,19 +482,23 @@ class ImportExecuteController extends Controller
         }
 
         $messageText = trim(implode("\n", $lines));
+        $senderId = auth()->id() ?? 1;
+        $now = now();
 
-        try {
-            $dialog = $sag->dialogs()->firstOrCreate([
-                'type' => 'historik',
-            ]);
+        foreach (['historik', 'klientinformation'] as $dialogType) {
+            try {
+                $dialog = $sag->dialogs()->firstOrCreate([
+                    'type' => $dialogType,
+                ]);
 
-            $dialog->messages()->create([
-                'sender_id' => auth()->id() ?? 1,
-                'tekst'     => $messageText,
-                'dato'      => now(),
-            ]);
-        } catch (\Exception $e) {
-            Log::error("Kunne ikke oprette historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
+                $dialog->messages()->create([
+                    'sender_id' => $senderId,
+                    'tekst'     => $messageText,
+                    'dato'      => $now,
+                ]);
+            } catch (\Throwable $e) {
+                Log::error("Kunne ikke oprette {$dialogType}-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
+            }
         }
     }
 
