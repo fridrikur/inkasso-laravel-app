@@ -132,7 +132,6 @@ class SagSearch extends Component
                         $dq->where('navn', 'like', $like)
                             ->orWhere('adresse', 'like', $like)
                             ->orWhere('postnr', 'like', $like)
-                            ->orWhere('by', 'like', $like)
                             ->orWhere('pnr', 'like', $like)
                             ->orWhere('email', 'like', $like)
                             ->orWhere('email2', 'like', $like)
