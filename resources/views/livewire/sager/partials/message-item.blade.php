@@ -6,10 +6,10 @@
     $isEditing = isset($editingMessageId) && (int) $editingMessageId === (int) $msg->id;
 @endphp
 
-<div class="p-4 rounded-2xl border transition-all {{ $isOwn ? 'bg-indigo-50/80 border-indigo-100 ml-6' : 'bg-white border-slate-200 mr-6 shadow-sm' }}">
-    <div class="flex items-center justify-between gap-3 mb-1.5 text-sm">
+<div class="p-4 rounded-2xl border mb-3 transition-all {{ $isOwn ? 'bg-indigo-50/80 border-indigo-100 ml-6' : 'bg-white border-slate-200 mr-6 shadow-sm' }}">
+    <div class="flex items-center justify-between gap-3 mb-1.5">
         <div class="flex items-center gap-2 min-w-0">
-            <span class="font-bold truncate {{ $isOwn ? 'text-indigo-900' : 'text-slate-800' }}">
+            <span class="text-sm font-bold truncate {{ $isOwn ? 'text-indigo-900' : 'text-slate-800' }}">
                 👤 {{ $senderName }}
             </span>
 
@@ -28,24 +28,24 @@
             @endif
 
             @unless($isEditing)
-                <button
-                    type="button"
-                    wire:click="editMessage({{ $msg->id }})"
-                    class="text-xs text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
-                >
-                    Rediger
-                </button>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        wire:click="editMessage({{ $msg->id }})"
+                        class="text-xs text-indigo-600 hover:text-indigo-800 font-bold cursor-pointer"
+                    >
+                        Rediger
+                    </button>
 
-                <button
-                    type="button"
-                    wire:click="confirmDeleteMessage({{ $msg->id }})"
-                    class="p-1 text-slate-400 hover:text-rose-600 transition rounded-lg hover:bg-rose-50 cursor-pointer"
-                    title="Flyt til papirkurv"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                    </svg>
-                </button>
+                    <button
+                        type="button"
+                        wire:click="confirmDeleteMessage({{ $msg->id }})"
+                        class="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                        title="Flyt til papirkurv"
+                    >
+                        🗑 Slet
+                    </button>
+                </div>
             @endunless
         </div>
     </div>
@@ -76,8 +76,6 @@
             </div>
         </div>
     @else
-        <p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
-            {!! $msg->tekst !!}
-        </p>
+        <p class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{!! trim((string) $msg->tekst) !!}</p>
     @endif
 </div>
