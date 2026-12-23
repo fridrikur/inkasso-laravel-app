@@ -1,4 +1,4 @@
-<div class="relative space-y-5">
+<div class="relative space-y-5" wire:key="sag-search-root">
 
     <x-search-breadcrumbs />
 
@@ -52,12 +52,11 @@
         </div>
     @endif
 
-    {{-- TOMT SAGS-VIEW (SØGEFORMULAR) --}}
+    {{-- TOMT SAGS-VIEW (SØGEFORMULAR -> form-fields-search.blade.php) --}}
     @if(!$showResults)
         <form wire:submit.prevent="search" class="space-y-4">
-            @include('livewire.sager.partials.form-fields', [
+            @include('livewire.sager.partials.form-fields-search', [
                 'form' => $form,
-                'isSearchMode' => true,
                 'selectOptions' => $selectOptions ?? [],
             ])
 
@@ -84,7 +83,6 @@
                 Ingen sager matchede din søgning.
             </div>
         @else
-            {{-- Hurtig liste/faner --}}
             <div class="border-b flex gap-1.5 overflow-x-auto pb-1">
                 @foreach($resultsCollection as $sag)
                     @php $deb = $sag->debitor->first(); @endphp

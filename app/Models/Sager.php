@@ -368,25 +368,75 @@ class Sager extends Model
 
     public function scopeFilter(Builder $query, array $filters): Builder
     {
+        // Fritekst (hvis headeren stadig bruges)
         if (! empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function (Builder $q) use ($search) {
-                $q->where('sagsnr', 'like', "%{$search}%")
-                    ->orWhere('stelnr', 'like', "%{$search}%")
-                    ->orWhere('kort_bemaerkning', 'like', "%{$search}%");
+            $like = '%' . trim((string) $filters['search']) . '%';
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('sagsnr', 'like', $like)
+                    ->orWhere('stelnr', 'like', $like)
+                    ->orWhere('fakturanr', 'like', $like)
+                    ->orWhere('kort_bemaerkning', 'like', $like);
             });
         }
 
-        if (! empty($filters['status_id'])) {
-            $query->whereHas('status', function (Builder $q) use ($filters) {
-                $q->where('statuses.id', $filters['status_id']);
+        // Direkte felter på `sagers`
+        foreach (['sagsnr', 'stelnr', 'aktiv', 'fakturanr', 'kode', 'kort_bemaerkning'] as $col) {
+            if (! empty($filters[$col])) {
+                $query->where($col, 'like', '%' . trim((string) $filters[$col]) . '%');
+            }
+        }
+
+        // Datoer (eksakt match hvis brugeren vælger en dato i feltet)
+        foreach (['modtaget', 'senesterapport', 'afsluttet', 'betalt', 'faktureret', 'fakturadato', 'dato'] as $dateCol) {
+            if (! empty($filters[$dateCol])) {
+                $query->whereDate($dateCol, $filters[$dateCol]);
+            }
+        }
+
+        // Debitor-felter (direkte på `debitors`-tabellen)
+        $debitorFields = ['navn', 'co', 'adresse', 'postnr', 'pnr', 'email', 'email2', 'tlf', 'tlf2', 'mobil'];
+        $hasDebitorFilter = collect($debitorFields)->contains(fn ($f) => ! empty($filters[$f]));
+
+        if ($hasDebitorFilter) {
+            $query->whereHas('debitor', function (Builder $dq) use ($filters, $debitorFields) {
+                foreach ($debitorFields as $field) {
+                    if (! empty($filters[$field])) {
+                        $dq->where($field, 'like', '%' . trim((string) $filters[$field]) . '%');
+                    }
+                }
+            });
+        }
+
+        // By (ligger i `postnummer`-relationen, ikke direkte på `debitors`)
+        if (! empty($filters['by'])) {
+            $by = '%' . trim((string) $filters['by']) . '%';
+            $query->whereHas('debitor.postnummer', fn (Builder $pq) => $pq->where('by', 'like', $by));
+        }
+
+        // Kreditor
+        if (! empty($filters['kreditor_lotusID']) || ! empty($filters['kreditor_navn'])) {
+            $query->whereHas('kreditor', function (Builder $kq) use ($filters) {
+                if (! empty($filters['kreditor_lotusID'])) {
+                    $kq->where('lotusID', 'like', '%' . trim((string) $filters['kreditor_lotusID']) . '%');
+                }
+                if (! empty($filters['kreditor_navn'])) {
+                    $kq->where('navn', 'like', '%' . trim((string) $filters['kreditor_navn']) . '%');
+                }
+            });
+        }
+
+        // Relationer (hvis man skriver tekst/id i søgefelterne)
+        if (! empty($filters['status_id']) || ! empty($filters['status'])) {
+            $val = $filters['status_id'] ?? $filters['status'];
+            $query->whereHas('status', function (Builder $q) use ($val) {
+                is_numeric($val)
+                    ? $q->where('statuses.id', $val)
+                    : $q->where('statuses.tekst', 'like', '%' . trim((string) $val) . '%');
             });
         }
 
         if (! empty($filters['kreditor_id'])) {
-            $query->whereHas('kreditor', function (Builder $q) use ($filters) {
-                $q->where('kreditors.id', $filters['kreditor_id']);
-            });
+            $query->whereHas('kreditor', fn (Builder $q) => $q->where('kreditors.id', $filters['kreditor_id']));
         }
 
         return $query;
