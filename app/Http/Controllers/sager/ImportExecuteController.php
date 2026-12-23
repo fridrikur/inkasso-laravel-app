@@ -555,6 +555,7 @@ class ImportExecuteController extends Controller
                     'sender_id' => auth()->id() ?? 1,
                     'tekst'     => $trimmedText,
                     'dato'      => now(),
+                    'read_at'   => now(),
                 ]);
             }
 

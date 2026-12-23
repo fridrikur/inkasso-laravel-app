@@ -90,23 +90,26 @@ class MedarbejderDashboard extends Component
         // --- Aktive sager ---
         $this->myActiveSagerCount = Sager::whereNull('afsluttet')->count();
 
+        // --- Sager med nye beskeder (udeluk automatiske CSV-importbeskeder) ---
+        $realUnreadMessageFilter = function ($mq) use ($user) {
+            $mq->whereNull('read_at')
+                ->where('sender_id', '!=', $user->id)
+                ->where('tekst', 'not like', '%[import_session:%')
+                ->where('tekst', 'not like', '%EKSTRA IMPORT-OPLYSNINGER FRA CSV:%');
+        };
         // --- Sager med nye beskeder ---
-        $this->sagerWithNewMessages = Sager::with(['debitor', 'kreditor', 'sagsbehandler']) // 🟢 Sørg for 'sagsbehandler' er her
-            ->whereHas('dialogs', function ($q) use ($user) {
-                $q->where('type', 'klientinformation')
-                ->whereHas('messages', function ($mq) use ($user) {
-                    $mq->whereNull('read_at')->where('sender_id', '!=', $user->id);
-                });
-            })
-            ->withCount(['dialogs as unread_messages_count' => function ($q) use ($user) {
-                $q->where('type', 'klientinformation')
-                ->whereHas('messages', function ($mq) use ($user) {
-                    $mq->whereNull('read_at')->where('sender_id', '!=', $user->id);
-                });
-            }])
-            ->latest()
-            ->take(6)
-            ->get();
+        $this->sagerWithNewMessages = Sager::with(['debitor', 'kreditor', 'sagsbehandler'])
+        ->whereHas('dialogs', function ($q) use ($realUnreadMessageFilter) {
+            $q->where('type', 'klientinformation')
+                ->whereHas('messages', $realUnreadMessageFilter);
+        })
+        ->withCount(['dialogs as unread_messages_count' => function ($q) use ($realUnreadMessageFilter) {
+            $q->where('type', 'klientinformation')
+                ->whereHas('messages', $realUnreadMessageFilter);
+        }])
+        ->latest()
+        ->take(6)
+        ->get();
     }
 
     public function render()
