@@ -1,4 +1,4 @@
-<div class="max-w-7xl mx-auto space-y-6" x-data="{ openFolders: {} }">
+<div class="max-w-7xl mx-auto space-y-6">
 
     {{-- HEADER & GLOBALE STATISTIKKER --}}
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
@@ -9,14 +9,14 @@
                 <span class="text-xs text-slate-500 font-medium">{{ number_format($totalDokumenterCount, 0, ',', '.') }} filer i alt</span>
             </div>
             <h1 class="text-xl font-bold text-slate-900 mt-1">
-                Fugleperspektiv: Dokumenter & Sagshierarki
+                Fugleperspektiv: Dokumenter &amp; Sagshierarki
             </h1>
         </div>
 
         {{-- HURTIG STAT-BADGE --}}
         <div class="flex items-center gap-3">
             <div class="px-4 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-600 flex items-center gap-2">
-                <span>💾</span> Samlet forbrug: <strong class="text-slate-900">{{ round($totalStorageSize / 1024 / 1024, 1) }} MB</strong>
+                <span>💾</span> Samlet forbrug: <strong class="text-slate-900">{{ number_format(($totalStorageSize ?? 0) / 1024 / 1024, 1, ',', '.') }} MB</strong>
             </div>
         </div>
     </div>
@@ -31,16 +31,16 @@
         <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
             <select name="type" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 outline-none">
                 <option value="">Alle filtyper</option>
-                <option value="pdf" @selected(request('type') == 'pdf')>PDF dokumenter</option>
-                <option value="xlsx" @selected(request('type') == 'xlsx')>Excel ark</option>
-                <option value="jpg" @selected(request('type') == 'jpg')>Billeder (JPG/PNG)</option>
+                <option value="pdf" @selected(request('type') === 'pdf')>PDF dokumenter</option>
+                <option value="xlsx" @selected(request('type') === 'xlsx')>Excel ark</option>
+                <option value="image" @selected(request('type') === 'image')>Billeder (JPG/PNG/WEBP)</option>
             </select>
 
             <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer">
                 Filtrér 🔎
             </button>
 
-            @if(request('q') || request('type'))
+            @if(request()->filled('q') || request()->filled('type'))
                 <a href="{{ route('admin.dokumenter.portal') }}" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition">
                     Nulstil
                 </a>
@@ -58,9 +58,9 @@
             </div>
         @else
             @foreach($sager as $sag)
-                <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300" 
+                <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden transition-all hover:border-slate-300"
                      x-data="{ open: true }">
-                    
+
                     {{-- MAPPE-HEADER (SAG) --}}
                     <div @click="open = !open" class="p-4 sm:p-5 bg-slate-50/70 hover:bg-slate-100/70 transition flex items-center justify-between cursor-pointer select-none">
                         <div class="flex items-center gap-3.5">
@@ -77,8 +77,8 @@
                                     </span>
                                 </div>
                                 <p class="text-[11px] text-slate-500 mt-0.5">
-                                    Oprettet: {{ $sag->created_at ? $sag->created_at->format('d/m/Y') : 'Ukendt' }} 
-                                    @if($sag->kreditor && $sag->kreditor->isNotEmpty()) 
+                                    Oprettet: {{ $sag->created_at ? $sag->created_at->format('d/m/Y') : 'Ukendt' }}
+                                    @if($sag->kreditor && $sag->kreditor->isNotEmpty())
                                         · Kreditor: <span class="font-semibold text-slate-700">{{ $sag->kreditor->first()->navn ?? 'Ikke angivet' }}</span>
                                     @endif
                                 </p>
@@ -87,7 +87,7 @@
 
                         <div class="flex items-center gap-3">
                             <a href="{{ route('sager.dokumenter.index', $sag->id) }}" @click.stop class="px-3.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition shadow-xs">
-                                Gå til sag ➔
+                                Åbn dokumenter ➔
                             </a>
                             <span class="text-slate-400 transition-transform duration-200 w-5 h-5 flex items-center justify-center rounded-lg hover:bg-slate-200/60" :class="open ? 'rotate-180' : ''">▼</span>
                         </div>
@@ -106,7 +106,7 @@
                                     default => '📎'
                                 };
                                 $sizeKb = round(($dok->file_size ?? 0) / 1024, 1);
-                                $sizeFormatted = $sizeKb > 1024 ? round($sizeKb / 1024, 1) . ' MB' : $sizeKb . ' KB';
+                                $sizeFormatted = $sizeKb > 1024 ? number_format($sizeKb / 1024, 1, ',', '.') . ' MB' : number_format($sizeKb, 1, ',', '.') . ' KB';
                             @endphp
 
                             <div class="py-3 px-6 pl-14 hover:bg-slate-50/60 transition flex items-center justify-between gap-4">
@@ -132,7 +132,6 @@
                 </div>
             @endforeach
 
-            {{-- Pænere Pagination indpakning --}}
             <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-xs mt-6">
                 {{ $sager->withQueryString()->links() }}
             </div>
