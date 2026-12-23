@@ -2,181 +2,195 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
-use App\Models\Sager;
 use App\Livewire\Forms\SagForm;
+use App\Models\Sager;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 use Livewire\WithPagination;
 
 class SagSearch extends Component
 {
+    use WithPagination;
+
     public SagForm $form;
 
-    use WithPagination;
+    public string $quickQuery = '';
 
     public int $total = 0;
 
-    public array $tabs = []; // each tab = [id => sagId]
+    public array $tabs = [];
+
     public ?int $activeTabId = null;
 
     public $results = [];
 
-    public $activeSagId = null;
+    public ?int $activeSagId = null;
 
     public bool $showResults = false;
-    
+
     public bool $showByDropdown = false;
 
     public bool $isSearchMode = true;
 
-    public function search()
+    public function mount(): void
     {
-        $filters = $this->form->toFilterArray();
+        $this->results = collect();
+    }
 
-        if (empty(array_filter($filters))) {
+    public function updated(): void
+    {
+        $this->resetPage();
+
+        if (! $this->hasAnySearchCriteria()) {
+            $this->total = 0;
+            return;
+        }
+
+        $this->total = $this->buildSearchQuery()->count();
+    }
+
+    public function search(): void
+    {
+        $this->resetPage();
+
+        if (! $this->hasAnySearchCriteria()) {
             $this->results = collect();
             $this->total = 0;
+            $this->activeSagId = null;
             $this->showResults = false;
             return;
         }
 
-        $this->results = Sager::query()
-            ->with([
-                'debitor',
-                'kreditor',
-                'sagsbehandler'
-            ])
-            ->filter($filters)
+        $this->results = $this->buildSearchQuery()
             ->limit(50)
             ->get();
 
         $this->total = $this->results->count();
-
         $first = $this->results->first();
-
         $this->activeSagId = $first?->id;
-
-        if ($first) {
-            $this->form->fill($this->mapSagToForm($first));
-        }
+        $this->showResults = true;
     }
 
-    public function updated()
+    public function loadResults(): void
     {
-        $filters = $this->form->toFilterArray();
+        $this->search();
+    }
 
+    public function resetSearch(): void
+    {
+        $this->quickQuery = '';
+        $this->form->reset();
+        $this->results = collect();
+        $this->total = 0;
+        $this->activeSagId = null;
         $this->showResults = false;
         $this->resetPage();
+    }
 
-        if (empty(array_filter($filters))) {
-            $this->results = [];
-            $this->total = 0;
+    protected function hasAnySearchCriteria(): bool
+    {
+        if (trim($this->quickQuery) !== '') {
+            return true;
+        }
+
+        $filters = method_exists($this->form, 'toFilterArray')
+            ? $this->form->toFilterArray()
+            : [];
+
+        return ! empty(array_filter($filters, fn ($v) => $v !== null && $v !== ''));
+    }
+
+    protected function buildSearchQuery(): Builder
+    {
+        $filters = method_exists($this->form, 'toFilterArray')
+            ? $this->form->toFilterArray()
+            : [];
+
+        $query = Sager::query()->with([
+            'debitor',
+            'kreditor',
+            'sagsbehandler',
+            'status',
+            'afslutning',
+        ]);
+
+        // Brug eksisterende scopeFilter hvis den findes, ellers fald tilbage til feltsøgning
+        if (! empty(array_filter($filters)) && method_exists(Sager::class, 'scopeFilter')) {
+            $query->filter($filters);
+        }
+
+        $term = trim($this->quickQuery);
+        if ($term !== '') {
+            $like = '%' . $term . '%';
+
+            $query->where(function (Builder $q) use ($like) {
+                $q->where('sagsnr', 'like', $like)
+                    ->orWhere('stelnr', 'like', $like)
+                    ->orWhere('fakturanr', 'like', $like)
+                    ->orWhere('kort_bemaerkning', 'like', $like)
+                    ->orWhereHas('debitor', function (Builder $dq) use ($like) {
+                        $dq->where('navn', 'like', $like)
+                            ->orWhere('adresse', 'like', $like)
+                            ->orWhere('postnr', 'like', $like)
+                            ->orWhere('by', 'like', $like)
+                            ->orWhere('pnr', 'like', $like)
+                            ->orWhere('email', 'like', $like)
+                            ->orWhere('email2', 'like', $like)
+                            ->orWhere('tlf', 'like', $like)
+                            ->orWhere('tlf2', 'like', $like)
+                            ->orWhere('mobil', 'like', $like);
+                    })
+                    ->orWhereHas('kreditor', function (Builder $kq) use ($like) {
+                        $kq->where('navn', 'like', $like)
+                            ->orWhere('lotusID', 'like', $like);
+                    });
+            });
+        }
+
+        return $query->latest('id');
+    }
+
+    public function setActiveSag(int $sagId): void
+    {
+        $sag = collect($this->results)->firstWhere('id', $sagId);
+        if (! $sag) {
             return;
         }
 
-        $this->total = Sager::query()
-            ->filter($filters)
-            ->count();
+        $this->activeSagId = $sagId;
     }
 
-    public function loadResults()
+    public function openSag(int $sagId): void
     {
+        $this->setActiveSag($sagId);
         $this->showResults = true;
-
-        $this->results = Sager::query()
-            ->with(['debitor','kreditor','sagsbehandler'])
-            ->filter($this->form->toFilterArray())
-            ->limit(50)
-            ->get();
-
-        $first = $this->results->first();
-
-        $this->activeSagId = $first?->id;
-
-        if ($first) {
-            $this->form->fill($this->mapSagToForm($first));
-        }
-
-        $this->resetPage();
     }
 
- 
-    public function openTab($sagId)
-    {
-        $sagId = (int) $sagId;
-
-        // already open?
-        $existingTabKey = collect($this->tabs)->search(fn ($t) => $t['id'] === $sagId);
-
-        if ($existingTabKey === false) {
-            $sag = $this->results->firstWhere('id', $sagId);
-
-            $this->tabs[] = [
-                'id' => $sagId,
-                'label' => $sag?->sagsnr ?? 'Unknown',
-            ];
-        }
-
-        $this->activeTabId = $sagId;
-    }
-
-    public function closeTab($sagId)
-    {
-        $this->tabs = array_values(array_filter(
-            $this->tabs,
-            fn ($t) => $t['id'] !== $sagId
-        ));
-
-        if ($this->activeTabId === $sagId) {
-            $this->activeTabId = $this->tabs[0]['id'] ?? null;
-        }
-    }
-
-    public function mapSagToForm($sag): array
+    public function mapSagToForm(Sager $sag): array
     {
         $debitor = $sag->debitor->first();
-        $handler = $sag->sagsbehandler->first();    
+        $handler = $sag->sagsbehandler->first();
+        $status  = $sag->status->first();
+
         return [
-            'sagsnr' => $sag->sagsnr,
-            'navn' => $debitor?->navn,
-            'co' => $debitor?->co,
-            'adresse' => $debitor?->adresse,
-            'postnr' => $debitor?->postnr,
-            'by' => $debitor?->by,
-
-            'Restance / gældpost' => $sag->hovedstol,
-            'renter' => $sag->renter,
-            'gebyr' => $sag->gebyr,
-            'indbetalt' => $sag->indbetalt,
-
-            'status' => $sag->status,
+            'sagsnr'        => $sag->sagsnr,
+            'stelnr'        => $sag->stelnr,
+            'navn'          => $debitor?->navn,
+            'co'            => $debitor?->co,
+            'adresse'       => $debitor?->adresse,
+            'postnr'        => $debitor?->postnr,
+            'by'            => $debitor?->by,
+            'pnr'           => $debitor?->pnr,
+            'email'         => $debitor?->email,
+            'tlf'           => $debitor?->tlf,
+            'mobil'         => $debitor?->mobil,
+            'hovedstol'     => $sag->hovedstol,
+            'renter'        => $sag->renter,
+            'gebyr'         => $sag->gebyr,
+            'indbetalt'     => $sag->indbetalt,
+            'status'        => $status?->id,
             'sagsbehandler' => $handler?->id,
         ];
-    }
-    
-    public function setActiveSag($sagId)
-    {
-        $sag = $this->results->firstWhere('id', $sagId);
-
-        if (!$sag) return;
-
-        $this->activeSagId = $sagId;
-
-        // 🔥 THIS IS THE MISSING PIECE
-        $this->form->fill($this->mapSagToForm($sag));
-    }
-
-    public function openSag($sagId)
-    {
-        $sag = $this->results->firstWhere('id', $sagId);
-
-        if (!$sag) return;
-
-        $this->activeSagId = $sagId;
-
-        // 🔥 hydrate form for editing
-        $this->form->fill($this->mapSagToForm($sag));
-
-        $this->showResults = true;
     }
 
     public function render()
