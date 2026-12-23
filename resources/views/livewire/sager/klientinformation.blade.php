@@ -3,7 +3,7 @@
 
     @include('livewire.sager.partials.sag-header', [
         'sag' => $sag,
-        'activeTab' => 'breve',
+        'activeTab' => 'klientinformation',
         'title' => 'Sag #' . $sag->sagsnr . ' – Klient-information',
     ])
 
