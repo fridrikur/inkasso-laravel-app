@@ -7,68 +7,39 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use App\Models\Sager;
 use App\Models\Konsulenter;
-use Illuminate\Support\Facades\Storage;
 use App\Models\Sagsbehandler;
 use App\Models\Tokens;
-use App\Models\Sagervalglistetype;
-use App\Models\Sagervalgliste;
 use App\Models\Kreditorer;
-use App\Models\Debitorer;
 use App\Models\Status;
 use App\Models\Bemaerkning;
 use App\Models\afslutning;
 use App\Models\KTR;
 use App\Models\udlaeg;
 use App\Livewire\Forms\SagForm;
-use Illuminate\Support\Facades\Auth;
-use App\Models\SagerFieldSetting;
-use App\Models\DebitorFieldSetting;
 use DB;
-use ReflectionClass;
-use ReflectionProperty;
 use Illuminate\Support\Collection;
 use App\Models\Postnr;
-use App\Models\Dialog;
 use App\Models\SagActivity;
 use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Hash;
 use App\Models\SagLock;
 use App\Models\SagEditRequest;
-use Illuminate\Support\Facades\Broadcast;
-use Livewire\WithFileUploads;
-use App\Models\Dokument;
-use Carbon\Carbon;
 use App\Services\ToastService;
 use App\Models\HovedKonsulent;
 use App\Services\BelobService;
 
 class SagEditor extends Component
 {
-
-    use WithFileUploads; // Gør det muligt at uploade filer med Livewire
-
     public ?int $sagId = null;
 
-    public string $activeTab = 'stamdata';
     public bool $currentsagLocked = false;
-    
-    
-    public $newDokument; // Binder til inputfeltet i formen
-    
+
     public bool $showDeleteOptionsModal = false;
     public bool $showPermanentDeleteUnlockModal = false;
     public string $permanentDeleteUnlockCode = '';
 
-    
-    #[On('tab-changed')]
-    public function setTab($tab): void
-    {
-        $this->activeTab = is_array($tab) ? ($tab['tab'] ?? 'stamdata') : $tab;
-    }
-
     public ?Sager $sag = null;
 
-    
     public bool $isSearchMode = false;
 
     public string $lockState = 'unlocked';
@@ -92,21 +63,20 @@ class SagEditor extends Component
 
     protected $listeners = [
         'kreditor-changed' => 'onKreditorChanged',
-        'klientinformationUpdated' => 'refreshKlientinformation',
         'confirm-delete-message' => 'confirmDeleteMessage',
     ];
 
     protected bool $totalsReady = false;
 
     public bool $loading = true;
-    
+
     public array $aliases = [];
 
     public Collection $financialFields;
     public Collection $relationFields;
     public Collection $generalFields;
-    public float $restgaeldInk = 0; // restgæld inkl. inkassosalær
-    
+    public float $restgaeldInk = 0;
+
     public array $financialFieldNames = [];
     public array $selectOptions = [];
 
@@ -147,15 +117,13 @@ class SagEditor extends Component
     public array $bySuggestions = [];
     public bool $showByDropdown = false;
     public string $lastByValue = '';
-    public $newMessages = 0;
-    public $newKlientinformation = 0;
     public ?array $lock = null;
 
     public bool $showAfsluttetDateReminder = false;
-    
+
     public bool $showUnlockModal = false;
     public string $unlock_code = '';
-    
+
     public string $unlockCode = '';
 
     public bool $showTakeoverModal = false;
@@ -167,10 +135,6 @@ class SagEditor extends Component
     public ?\App\Models\SagEditRequest $myTakeoverRequest = null;
 
     public bool $showAcceptedModal = false;
-
-    public int $klientinformationUnread = 0;
-    public int $unreadBogholderi = 0;
-    public int $unreadHistorik = 0;
 
     public function lockSag(): void
     {
@@ -201,11 +165,6 @@ class SagEditor extends Component
         $this->syncLockState();
     }
 
-    public function refreshKlientinformation()
-    {
-        $this->dispatch('sager.klientinformation', 'updateUnreadCount');
-    }
-    
     protected function loadFormRelations()
     {
         if (!$this->sag) return;
@@ -213,10 +172,10 @@ class SagEditor extends Component
         $this->form->sag = $this->sag;
         $this->form->sag_id = $this->sag->id;
 
-        foreach (['status', 'bemaerkning', 'ktr', 'afslutning','konsulent','udlaeg'] as $relation) {
+        foreach (['status', 'bemaerkning', 'ktr', 'afslutning', 'konsulent', 'udlaeg'] as $relation) {
             $this->form->setRelation($relation, $this->sag);
         }
-        
+
         $this->form->SetKreditor($this->sag);
         $this->form->SetSag($this->sag);
         $this->form->SetDebitor($this->sag);
@@ -277,19 +236,16 @@ class SagEditor extends Component
     {
         $this->loading = true;
 
-        // 🟢 Hvis sagen er slettet (ligger i papirkurven), skal den ikke kunne redigeres
         if ($sag instanceof Sager && $sag->trashed()) {
             abort(403, 'Denne sag er i papirkurven og kan ikke redigeres.');
         }
 
-        // 🟢 Hvis sagen findes, sæt den, ellers opret en ny tom instans
         if ($sag instanceof Sager && $sag->exists) {
             $this->sag = $sag;
         } else {
             $this->sag = new Sager();
         }
 
-        // 🟢 Kun load relationer hvis sagen rent faktisk findes i databasen!
         if ($this->sag->exists) {
             $this->sagId = $this->sag->id;
             $this->sag->load([
@@ -301,7 +257,6 @@ class SagEditor extends Component
 
         $this->isEditMode = $this->sag->exists;
 
-        // 🟢 ALT LÅSE- OG REDIGERINGSLOGIK KUN FOR EKSISTERENDE SAGER
         if ($this->isEditMode) {
             $lock = SagLock::where('sag_id', $this->sag->id)->first();
 
@@ -330,7 +285,6 @@ class SagEditor extends Component
             }
 
             $this->acquireLock();
-            $this->refreshBadge();
 
             SagActivity::updateOrCreate(
                 [
@@ -355,17 +309,14 @@ class SagEditor extends Component
                 $this->currentsagLocked = true;
             }
         } else {
-            // Logik for NY sag (ingen låse, intet tjek på SagLock)
             $this->form->konsulent = null;
             $this->loadKonsulentOptions();
             $this->selectOptions['sagsbehandler'] = [];
         }
 
-        // Fælles initialisering for både nye og eksisterende sager
         $this->loadFormRelations();
         $this->loadSelectOptions();
 
-        // 🟢 Beregn og formater alle tal ved opstart
         $this->calculateTotals();
         $this->databaseValuePostnr();
 
@@ -376,7 +327,7 @@ class SagEditor extends Component
         $this->loading = false;
         $this->pendingRequests = collect();
     }
-    
+
     public function formatOnBlur(string $field): void
     {
         if (!property_exists($this->form, $field)) {
@@ -432,36 +383,30 @@ class SagEditor extends Component
 
     public function calculateTotals(): void
     {
-        // Indtastede felter (A, B, C, F, G)
         $A_hovedstol = $this->parseNumber($this->form->hovedstol ?? 0);
         $B_renter    = $this->parseNumber($this->form->renter ?? 0);
         $C_gebyr     = $this->parseNumber($this->form->gebyr ?? 0);
         $F_indbetalt = $this->parseNumber($this->form->indbetalt ?? 0);
         $G_restKred  = $this->parseNumber($this->form->restgaeld_kreditor ?? 0);
 
-        // Øvrige felter
         $startgebyr  = $this->parseNumber($this->form->startgebyr ?? 0);
-        $n_mdlydelse  = $this->parseNumber($this->form->n_mdlydelse ?? 0);
+        $n_mdlydelse = $this->parseNumber($this->form->n_mdlydelse ?? 0);
 
-        // 🟢 Formler jf. arket (D, E, H)
-        $D_ialt          = $A_hovedstol + $B_renter + $C_gebyr;  // D = A + B + C
-        $E_resterende    = $D_ialt - $F_indbetalt;               // E = D - F
-        $H_restgaeldDkg  = $G_restKred + $C_gebyr;               // H = G + C
+        $D_ialt         = $A_hovedstol + $B_renter + $C_gebyr;
+        $E_resterende   = $D_ialt - $F_indbetalt;
+        $H_restgaeldDkg = $G_restKred + $C_gebyr;
 
-        // Gem formaterede tal i formularen
         $this->form->hovedstol          = $this->formatNumber($A_hovedstol);
         $this->form->renter             = $this->formatNumber($B_renter);
         $this->form->gebyr              = $this->formatNumber($C_gebyr);
         $this->form->indbetalt          = $this->formatNumber($F_indbetalt);
         $this->form->restgaeld_kreditor = $this->formatNumber($G_restKred);
 
-        // Beregnede felter
         $this->form->ialt               = $this->formatNumber($D_ialt);
         $this->form->resterende         = $this->formatNumber($E_resterende);
         $this->form->restgaeld          = $this->formatNumber($E_resterende);
         $this->form->restgaeld_dkg      = $this->formatNumber($H_restgaeldDkg);
 
-        // Øvrige felter
         $this->form->startgebyr         = $this->formatNumber($startgebyr);
         $this->form->n_mdlydelse        = $this->formatNumber($n_mdlydelse);
     }
@@ -469,7 +414,6 @@ class SagEditor extends Component
     public function save(ToastService $toast)
     {
         try {
-            // Validering og hentning af data
             $this->form->validate();
             $allData = $this->form->all();
 
@@ -480,7 +424,6 @@ class SagEditor extends Component
                 $isNew = ! $this->sag->exists;
             }
 
-            // 🟢 SIKKER KONSULENT-GUARD (forhindrer SQL 1452 på sager_konsulent)
             $konsulentId = $this->form->konsulent;
 
             if (empty($konsulentId) && $isNew) {
@@ -489,14 +432,12 @@ class SagEditor extends Component
             }
 
             if ($konsulentId && ! Konsulenter::whereKey($konsulentId)->exists()) {
-                // Fallback til første eksisterende konsulent (eller null hvis tabellen er tom)
                 $konsulentId = Konsulenter::query()->value('id');
             }
 
             $this->form->konsulent = $konsulentId ?: null;
             $allData['konsulent'] = $this->form->konsulent;
 
-            // 🟢 AFSLUTTEDE SAGER MÅ IKKE BEHOLDE EN STATUS
             $isClosing = ! empty($this->form->afsluttet) || ! empty($this->form->afslutning);
             if ($isClosing) {
                 $this->form->status = null;
@@ -526,13 +467,11 @@ class SagEditor extends Component
                     $this->form->updateRelation('status', $this->sag->id);
                 }
 
-                // 'status' er bevidst udeladt her, så den ikke genindsættes på afsluttede sager
                 $pivotRelations = ['bemaerkning', 'ktr', 'afslutning', 'udlaeg', 'sagsbehandler'];
                 foreach ($pivotRelations as $relation) {
                     $this->form->updateRelation($relation, $this->sag->id);
                 }
 
-                // Håndtér konsulent-pivot sikkert efter foreign key-validering
                 if ($this->form->konsulent && Konsulenter::whereKey($this->form->konsulent)->exists()) {
                     $this->sag->konsulent()->sync([$this->form->konsulent]);
                 } else {
@@ -546,7 +485,6 @@ class SagEditor extends Component
                     $this->sag->debitor()->detach();
                 }
 
-                // 🟢 KREDITOR RETTELSE: Slå kreditor op via lotusID og synkroniser korrekt
                 $kreditorId = null;
                 if (! empty($this->form->kreditor_lotusID)) {
                     $kreditor = Kreditorer::where('lotusID', $this->form->kreditor_lotusID)->first();
@@ -567,11 +505,9 @@ class SagEditor extends Component
                 }
             }
 
-            // Marker at sagen er gemt (Viser grøn knap)
             $this->savedRecently = true;
             $this->js('setTimeout(() => { $wire.savedRecently = false; }, 2500)');
 
-            // Opdater aktivitet FØR eventuel nulstilling (så $this->sag ikke er null)
             if ($this->sag && $this->sag->id) {
                 SagActivity::where('sag_id', $this->sag->id)
                     ->where('user_id', auth()->id())
@@ -580,7 +516,6 @@ class SagEditor extends Component
                     ]);
             }
 
-            // 🟢 NULSTILLING OG TOAST FOR NYE SAGER
             if ($isNew) {
                 $this->sag = new Sager();
                 $this->form->reset();
@@ -594,7 +529,6 @@ class SagEditor extends Component
                 return redirect()->route('medarbejder.sager.index');
             }
 
-            // 🟢 TOAST-LOGIK FOR EKSISTERENDE SAGER (Edit)
             if ($this->sag->wasChanged('afsluttet')) {
                 if (! empty($this->form->afsluttet)) {
                     $this->dispatch('toast', [
@@ -631,24 +565,23 @@ class SagEditor extends Component
 
     public function render()
     {
-    // Sørg for at synkronisere låsetilstanden, hvis sagen eksisterer
-    if ($this->sag?->exists && $this->sag->id) {
-        $this->syncLockState();
-    }
-
-    if ($this->showAcceptedModal && $this->acceptedModalUntil) {
-        if (now()->timestamp >= $this->acceptedModalUntil) {
-            $this->showAcceptedModal = false;
-            $this->acceptedModalUntil = null;
+        if ($this->sag?->exists && $this->sag->id) {
+            $this->syncLockState();
         }
-    }
 
-    if ($this->sag?->exists && $this->sag->isEligibleForGdprDeletion()) {
-        abort(403, 'Adgang nægtet: Sagen har overskredet GDPR 5-års grænsen og er låst for visning indtil anonymisering/sletning.');
-    }
+        if ($this->showAcceptedModal && $this->acceptedModalUntil) {
+            if (now()->timestamp >= $this->acceptedModalUntil) {
+                $this->showAcceptedModal = false;
+                $this->acceptedModalUntil = null;
+            }
+        }
 
-    return view('livewire.sager.sag-editor');
-}
+        if ($this->sag?->exists && $this->sag->isEligibleForGdprDeletion()) {
+            abort(403, 'Adgang nægtet: Sagen har overskredet GDPR 5-års grænsen og er låst for visning indtil anonymisering/sletning.');
+        }
+
+        return view('livewire.sager.sag-editor');
+    }
 
     protected function loadKonsulentOptions(): void
     {
@@ -659,7 +592,7 @@ class SagEditor extends Component
         $this->selectOptions['konsulent'] = $allKonsulenter->pluck('navn', 'id')->toArray();
 
         if (!$this->sag || !$this->sag->exists) {
-            $hoved = Konsulenter::all()->firstWhere(fn($k) => $k->isHoved());
+            $hoved = Konsulenter::all()->firstWhere(fn ($k) => $k->isHoved());
             if ($hoved) {
                 $this->form->konsulent = $hoved->id;
             }
@@ -699,7 +632,6 @@ class SagEditor extends Component
         $this->totalsReady = true;
     }
 
-    
     public function databaseValuePostnr(): void
     {
         $postnr = trim((string) ($this->form->postnr ?? ''));
@@ -736,7 +668,6 @@ class SagEditor extends Component
 
     public function updatedFormBy($value): void
     {
-        // Ingen auto-overskrivning af postnr eller by, så manuel indtastning bevares.
         $this->bySuggestions = [];
         $this->showByDropdown = false;
     }
@@ -762,11 +693,11 @@ class SagEditor extends Component
                 ]);
         });
     }
+
     public function placeholder(array $params = [])
     {
         return view('livewire.sager.loading_sag');
     }
-
 
     public function updatedFormKreditorNavn($value): void
     {
@@ -818,9 +749,9 @@ class SagEditor extends Component
             return;
         }
 
-        $this->form->kreditor          = $k['id'];
-        $this->form->kreditor_navn     = $k['navn'];
-        $this->form->kreditor_lotusID  = $k['lotusID'];
+        $this->form->kreditor         = $k['id'];
+        $this->form->kreditor_navn    = $k['navn'];
+        $this->form->kreditor_lotusID = $k['lotusID'];
 
         $this->kreditorSuggestions = [];
         $this->showKreditorDropdown = false;
@@ -835,10 +766,10 @@ class SagEditor extends Component
                 ->select('id', 'navn', 'lotusID')
                 ->get()
                 ->map(fn ($k) => [
-                    'id'        => $k->id,
-                    'navn'      => $k->navn,
-                    'navn_lc'   => mb_strtolower($k->navn),
-                    'lotusID'   => $k->lotusID,
+                    'id'      => $k->id,
+                    'navn'    => $k->navn,
+                    'navn_lc' => mb_strtolower($k->navn),
+                    'lotusID' => $k->lotusID,
                 ]);
         });
     }
@@ -856,18 +787,14 @@ class SagEditor extends Component
                 $this->kreditorHighlightIndex + 1,
                 $max
             ),
-
             'ArrowUp' => $this->kreditorHighlightIndex = max(
                 $this->kreditorHighlightIndex - 1,
                 0
             ),
-
             'Enter' => $this->selectKreditor(
                 $this->kreditorSuggestions[$this->kreditorHighlightIndex]['id']
             ),
-
             'Escape' => $this->closeKreditorDropdown(),
-
             default => null,
         };
     }
@@ -894,28 +821,6 @@ class SagEditor extends Component
         return $distance < 10 ? 10 + $distance : 100;
     }
 
-    
-    public function refreshBadge(): void
-    {
-        $user = auth()->user();
-
-        if (! $user || ! $this->sag) {
-            $this->klientinformationUnread = 0;
-            $this->unreadBogholderi = 0;
-            $this->unreadHistorik = 0;
-            return;
-        }
-
-        $dialogs = Dialog::where('sag_id', $this->sag->id)
-            ->whereIn('type', ['klientinformation', 'bogholderi', 'historik'])
-            ->get()
-            ->keyBy('type');
-
-        $this->klientinformationUnread = $dialogs->get('klientinformation')?->unreadForUser($user) ?? 0;
-        $this->unreadBogholderi        = $dialogs->get('bogholderi')?->unreadForUser($user) ?? 0;
-        $this->unreadHistorik          = $dialogs->get('historik')?->unreadForUser($user) ?? 0;
-    }
-
     public function releaseLock(): void
     {
         if (! $this->sag?->id || ! auth()->check()) {
@@ -934,7 +839,7 @@ class SagEditor extends Component
         $this->lockState = 'unlocked';
         $this->lock = null;
     }
-    
+
     public function acquireLock(): void
     {
         if (! $this->sag?->id) {
@@ -981,28 +886,24 @@ class SagEditor extends Component
             return;
         }
 
-        // 1. Opdatér låsens seneste aktivitet
         SagLock::where('sag_id', $this->sag->id)
             ->where('user_id', auth()->id())
             ->update([
                 'locked_at' => now(),
             ]);
 
-        // 2. Genindlæs låsens tilstand
         $lock = SagLock::where('sag_id', $this->sag->id)
             ->where('user_id', auth()->id())
             ->first();
 
         $this->currentsagLocked = (bool) $lock?->currentsag_locked;
 
-        // 3. 🟢 HENT DE SENESTE OVERTAGELSES-ANMODNINGER
         $this->pendingRequests = SagEditRequest::where('sag_id', $this->sag->id)
             ->where('status', 'pending')
             ->with('requester')
             ->latest()
             ->get();
 
-        // 4. 🟢 HVIS DER ER KOMMET NYE ANMODNINGER, ÅBN MODALEN AUTOMATISK
         if ($this->pendingRequests->isNotEmpty() && !$this->showTakeoverModal) {
             $this->showTakeoverModal = true;
         }
@@ -1016,8 +917,7 @@ class SagEditor extends Component
         SagEditRequest::where('id', $requestId)
             ->update(['status' => 'rejected']);
 
-        // Nulstil/fjern øjeblikkeligt fra listen lokalt for at undgå UI-låsning
-        $this->pendingRequests = $this->pendingRequests->reject(fn($r) => $r->id === $requestId);
+        $this->pendingRequests = $this->pendingRequests->reject(fn ($r) => $r->id === $requestId);
 
         if ($this->pendingRequests->isEmpty()) {
             $this->showTakeoverModal = false;
@@ -1056,15 +956,14 @@ class SagEditor extends Component
             return;
         }
 
-        // Hent eksisterende eller opret ny
         $lock = SagLock::firstOrNew([
             'sag_id' => $this->sag->id,
         ]);
 
         $lock->user_id = auth()->id();
-        $lock->currentsag_locked = true; // Sættes eksplizit til sand
+        $lock->currentsag_locked = true;
         $lock->locked_at = now();
-        $lock->save(); // Gemmer sikkert til databasen
+        $lock->save();
 
         $this->currentsagLocked = true;
         $this->syncLockState();
@@ -1077,10 +976,7 @@ class SagEditor extends Component
         $hash = SystemSetting::get('global_unlock_code');
 
         if (!$hash || !Hash::check($this->unlockCode, $hash)) {
-            $this->dispatch('toast',
-                message: 'Forkert kode',
-                type: 'error'
-            );
+            $this->dispatch('toast', message: 'Forkert kode', type: 'error');
             return;
         }
 
@@ -1094,27 +990,21 @@ class SagEditor extends Component
         $this->currentsagLocked = false;
         $this->unlockCode = '';
 
-        $this->dispatch('toast',
-            message: 'Skærm låst op',
-            type: 'success'
-        );
+        $this->dispatch('toast', message: 'Skærm låst op', type: 'success');
     }
 
     public function acceptTakeover(int $requestId): void
     {
         $request = SagEditRequest::findOrFail($requestId);
 
-        // 1. Slet eksisterende lås
         SagLock::where('sag_id', $this->sag->id)->delete();
 
-        // 2. Opret ny lås til den bruger, der anmodede
         SagLock::create([
             'sag_id' => $this->sag->id,
             'user_id' => $request->requested_by,
             'locked_at' => now(),
         ]);
 
-        // 3. Markér anmodningen som accepteret
         $request->update([
             'status' => 'accepted',
             'responded_at' => now(),
@@ -1167,7 +1057,6 @@ class SagEditor extends Component
             return;
         }
 
-        // Tjek om brugeren allerede har en aktiv eller rejected anmodning
         $request = SagEditRequest::firstOrCreate(
             [
                 'sag_id' => $this->sag->id,
@@ -1178,7 +1067,6 @@ class SagEditor extends Component
             ]
         );
 
-        // Hvis den var afvist eller behandlet tidligere, genåbn den som pending
         if ($request->status !== 'pending') {
             $request->update([
                 'status' => 'pending',
@@ -1189,9 +1077,8 @@ class SagEditor extends Component
         $this->loadMyTakeoverRequest();
         $this->syncLockState();
 
-        // 🟢 Giv øjeblikkelig visuel feedback til brugeren!
-        $this->dispatch('toast', 
-            message: 'Anmodning om overtagelse er sendt til ' . ($this->lock['user_name'] ?? 'brugeren') . '!', 
+        $this->dispatch('toast',
+            message: 'Anmodning om overtagelse er sendt til ' . ($this->lock['user_name'] ?? 'brugeren') . '!',
             type: 'success'
         );
     }
@@ -1215,9 +1102,6 @@ class SagEditor extends Component
         return $this->sag->gdpr_status['code'] === 'warning';
     }
 
-    /**
-     * Tjekker i baggrunden om ANDRE brugere har anmodet om overtagelse
-     */
     public function checkTakeoverRequests(): void
     {
         if (!$this->sag?->id) {
@@ -1231,7 +1115,6 @@ class SagEditor extends Component
             ->latest()
             ->get();
 
-        // Hvis der er kommet NYE anmodninger, og modalen IKKE allerede er åben
         if ($newRequests->isNotEmpty()) {
             if ($this->pendingRequests->isEmpty() && !$this->showTakeoverModal) {
                 $this->dispatch('play-knock-sound');
@@ -1247,7 +1130,6 @@ class SagEditor extends Component
             }
         }
 
-        // Tjek om din egen anmodning blev accepteret
         if ($this->myTakeoverRequest?->status === 'pending') {
             $this->loadMyTakeoverRequest();
             if ($this->myTakeoverRequest?->status === 'accepted') {
@@ -1259,7 +1141,7 @@ class SagEditor extends Component
 
     protected function syncLockState(): void
     {
-            if (!$this->sag?->id) {
+        if (!$this->sag?->id) {
             $this->lockState = 'unlocked';
             $this->hasLock = false;
             $this->isLockedByOther = false;
@@ -1267,7 +1149,6 @@ class SagEditor extends Component
             return;
         }
 
-        // Hent låsen for denne sag uanset hvem der ejer den
         $lock = SagLock::where('sag_id', $this->sag->id)->first();
 
         if ($lock && $lock->isExpired()) {
@@ -1284,20 +1165,17 @@ class SagEditor extends Component
             $this->redirectRoute('sager.index', navigate: true);
             return;
         }
-        // 🟢 KAFFEPAUSE-TJEK:
+
         if ($lock) {
             if ($lock->user_id === auth()->id()) {
-                // Hvis det er ADMINS EGEN lås, skal kaffepause-status respekteres (så admin kan låse sin egen skærm)
                 $this->currentsagLocked = (bool) $lock->currentsag_locked;
             } else {
-                // Hvis det er en ANDEN medarbejders lås, skal admin IKKE have kaffepause-blokering på skærmen
                 $this->currentsagLocked = false;
             }
         } else {
             $this->currentsagLocked = false;
         }
 
-        // VIGTIGT: Hent KUN anmodninger fra ANDRE brugere!
         $this->pendingRequests = SagEditRequest::where('sag_id', $this->sag->id)
             ->where('requested_by', '!=', auth()->id())
             ->where('status', 'pending')
@@ -1327,9 +1205,6 @@ class SagEditor extends Component
         ];
     }
 
-    /**
-     * Hjælpemetode fra modalen: Sætter dags dato i Afsluttet-feltet
-     */
     public function applyTodayAfsluttetDate(): void
     {
         $this->form->afsluttet = now()->format('Y-m-d');
@@ -1341,64 +1216,6 @@ class SagEditor extends Component
         );
 
         $this->checkAfsluttetStatusConflict();
-    }
-
-    /**
-     * Reagerer i realtid når afslutningsårsag vælges
-     */
-    
-    /**
-     * Reagerer i realtid når afslutningsdato vælges
-     */
-    
-    public function uploadDokument()
-    {
-        $this->validate([
-            'newDokument' => 'required|file|max:10240', // Maks 10MB
-        ]);
-
-        $file = $this->newDokument;
-        $path = $file->store('dokumenter/' . $this->sag->id, 'public');
-
-        Dokument::create([
-            'sag_id'        => $this->sag->id,
-            'file_name'     => $file->getClientOriginalName(),
-            'file_path'     => $path,
-            'file_size'     => $file->getSize(),
-            'uploaded_date' => now(),
-        ]);
-
-        // Nulstil feltet efter upload
-        $this->reset('newDokument');
-
-        $this->dispatch('dokumentChanged');
-
-        $this->dispatch('toast', [
-            'message' => 'Dokumentet blev uploadet succesfuldt!',
-            'type'    => 'success'
-        ]);
-    }
-
-    // Håndtér sletning af dokument
-    public function deleteDokument($dokumentId)
-    {
-        $dokument = Dokument::find($dokumentId);
-
-        if ($dokument && $dokument->sag_id === $this->sag->id) {
-            Storage::disk('public')->delete($dokument->file_path);
-            $dokument->delete();
-
-            $this->dispatch('toast', [
-                'message' => 'Dokumentet blev slettet.',
-                'type'    => 'success'
-            ]);
-        }
-    }
-
-    // Hent antallet af dokumenter til tælleren på fanen
-    public function getDokumenterCountProperty()
-    {
-        return $this->sag->dokumenter()->count();
     }
 
     public function confirmDeleteSag()
@@ -1413,8 +1230,6 @@ class SagEditor extends Component
         $this->permanentDeleteUnlockCode = '';
     }
 
-    
-    // 2. Gå videre til kodelås for permanent sletning
     public function promptPermanentDelete()
     {
         $this->showDeleteOptionsModal = false;
@@ -1469,7 +1284,7 @@ class SagEditor extends Component
                 $sag = Sager::withTrashed()->findOrFail($sagId);
 
                 SagLock::where('sag_id', $sagId)->delete();
-                
+
                 if (class_exists(SagEditRequest::class)) {
                     SagEditRequest::where('sag_id', $sagId)->delete();
                 }
@@ -1492,40 +1307,35 @@ class SagEditor extends Component
 
                 $sag->forceDelete();
             });
-
         } catch (\Exception $e) {
             \Log::error("Permanent sletning fejlede for sag #{$sagId}: " . $e->getMessage());
-            
-            $this->dispatch('toast', 
-                message: 'Fejl ved permanent sletning: ' . $e->getMessage(), 
-                type: 'error', 
+
+            $this->dispatch('toast',
+                message: 'Fejl ved permanent sletning: ' . $e->getMessage(),
+                type: 'error',
                 icon: 'error'
             );
             return;
         }
 
-        // 🟢 UDEN FOR try/catch: Tving en benhård HTTP-omdirigering igennem med query-parametre
         header("Location: " . route('sager.index', ['slettet' => 1, 'deleted' => 1]));
         exit;
     }
 
-    // 1. Åbn modalen og gem ID'et
     public function confirmDeleteMessage(int $id): void
     {
         $this->messageToDeleteId = $id;
         $this->showDeleteMessageModal = true;
     }
 
-    // 2. Udfør selve soft deleten og send en toast med "Fortryd" funktion
     public function executeDeleteMessage()
     {
         if (!$this->messageToDeleteId) return;
 
-        // 🟢 Brug DialogMessage i stedet for Message
         $message = \App\Models\DialogMessage::withTrashed()->find($this->messageToDeleteId);
 
         if ($message) {
-            $message->delete(); 
+            $message->delete();
 
             $this->showDeleteMessageModal = false;
             $msgId = $this->messageToDeleteId;
@@ -1539,8 +1349,7 @@ class SagEditor extends Component
                     'method' => "restoreMessage({$msgId})"
                 ]
             ]);
-            
-            // Opdater fanen så beskeden forsvinder fra listen
+
             $this->dispatch('dialogUpdated');
         }
     }
@@ -1574,7 +1383,6 @@ class SagEditor extends Component
 
     public function adminForceTakeover(): void
     {
-        // Tjek at brugeren rent faktisk er Admin
         if (!auth()->user()->hasRole('Admin')) {
             $this->dispatch('toast', message: 'Kun administratorer kan gennemtvinge overtagelse.', type: 'error');
             return;
@@ -1584,37 +1392,31 @@ class SagEditor extends Component
             return;
         }
 
-        // 1. Slet enhver eksisterende lås på sagen
         SagLock::where('sag_id', $this->sag->id)->delete();
 
-        // 2. Afvis evt. udestående anmodninger, så tavlen er ren
         SagEditRequest::where('sag_id', $this->sag->id)
             ->where('status', 'pending')
             ->update(['status' => 'rejected']);
 
-        // 3. Opret en ny lås til den administrator/medarbejder der udfører handlingen
         SagLock::create([
             'sag_id' => $this->sag->id,
             'user_id' => auth()->id(),
             'locked_at' => now(),
         ]);
 
-        // 4. Opdater state og spil succeslyd
         $this->syncLockState();
         $this->dispatch('play-success-sound');
-        
+
         $this->dispatch('toast', message: 'Admin har tvunget overtagelse af sagen. Du har nu låsen.', type: 'success');
     }
 
     public function adminReleaseLock(int $sagId): void
     {
-        // Sikre at kun administratorer kan gøre dette
         if (!auth()->user()->hasRole('Admin')) {
             $this->dispatch('toast', message: 'Kun administratorer kan frigive låste sager.', type: 'error');
             return;
         }
 
-        // Slet låsen og afvis eventuelle ventende anmodninger for denne sag
         SagLock::where('sag_id', $sagId)->delete();
         SagEditRequest::where('sag_id', $sagId)->update(['status' => 'rejected']);
 
@@ -1633,13 +1435,11 @@ class SagEditor extends Component
             return;
         }
 
-        // 1. Slet eksisterende lås og udestående anmodninger
         SagLock::where('sag_id', $this->sag->id)->delete();
         SagEditRequest::where('sag_id', $this->sag->id)
             ->where('status', 'pending')
             ->update(['status' => 'rejected']);
 
-        // 2. Opret en ny lås direkte til den valgte medarbejder
         SagLock::create([
             'sag_id' => $this->sag->id,
             'user_id' => $this->selectedTargetUserId,
@@ -1657,7 +1457,6 @@ class SagEditor extends Component
 
     public function fillDummyData()
     {
-        // 1. Sæt generelle stamdata-felter på formen
         $this->form->sagsnr = 'TEST-' . rand(1000, 9999);
         $this->form->hovedstol = '150000';
         $this->form->navn = 'Test Testesen';
@@ -1666,15 +1465,13 @@ class SagEditor extends Component
         $this->form->by = 'Sønderborg';
         $this->form->co = 'C/O Testfirma';
         $this->form->pnr = '123456-7890';
-        
-        // 2. Kontaktfelter (inkl. de nye felter)
+
         $this->form->email = 'test1@example.com';
         $this->form->email2 = 'test2@example.com';
         $this->form->tlf = '12345678';
         $this->form->tlf2 = '87654321';
-        $this->form->mobil = '11223344'; // Hvor tlf3 = mobil
-        
-        // 3. Økonomi- og beløbsfelter
+        $this->form->mobil = '11223344';
+
         $this->form->renter = '5000';
         $this->form->gebyr = '500';
         $this->form->startgebyr = '250';
@@ -1683,16 +1480,14 @@ class SagEditor extends Component
         $this->form->indbetalt = '10000';
         $this->form->resterende = '145750';
         $this->form->n_mdlydelse = '1500';
-        
-        // 4. Datoer og tekstfelter
+
         $this->form->modtaget = now()->format('Y-m-d');
         $this->form->fakturadato = now()->format('Y-m-d');
         $this->form->stelnr = 'STEL123456789';
         $this->form->fakturanr = 'FKT-9988';
         $this->form->kort_bemaerkning = 'Dette er en kort testbemærkning.';
         $this->form->kontakt_bemaerkning = 'Kontakt venligst efter kl. 14.';
-        
-        // Vis en bekræftelse via en toast
+
         $this->dispatch('toast', [
             'message' => 'Dummy-data er indsat i formularen!',
             'type'    => 'success'
@@ -1815,7 +1610,6 @@ class SagEditor extends Component
         $hasAfslutning = ! empty($this->form->afslutning);
         $hasAfsluttet  = ! empty($this->form->afsluttet);
 
-        // 1. Afslutningsårsag valgt uden afslutningsdato
         if ($hasAfslutning && ! $hasAfsluttet) {
             $this->reminderType = 'date';
             $this->showAfsluttetDateReminder = true;
@@ -1830,7 +1624,6 @@ class SagEditor extends Component
             return false;
         }
 
-        // 2. Afslutningsdato angivet uden afslutningsårsag
         if ($hasAfsluttet && ! $hasAfslutning) {
             $this->reminderType = 'reason';
             $this->showAfsluttetDateReminder = true;
@@ -1863,31 +1656,27 @@ class SagEditor extends Component
         $sag = $this->sag ?? null;
 
         if ($sag) {
-            // 1. Nulstil afsluttet-datoen på selve sagen
             $sag->update([
                 'afsluttet' => null,
             ]);
 
-            // 2. Fjern afslutningsrelationen i databasen via pivot-tabellen
             if (method_exists($sag, 'afslutning')) {
                 $sag->afslutning()->detach();
             }
 
-            // 3. Fjern status-relationen i databasen (hvis den også skal nulstilles)
             if (method_exists($sag, 'status')) {
                 $sag->status()->detach();
             }
         }
 
-        // 4. Nulstil formularens felter visuelt i Livewire
         $this->form->afsluttet = null;
-        
+
         if (property_exists($this->form, 'afslutning')) {
             $this->form->afslutning = "";
         }
 
         if (property_exists($this->form, 'status') || property_exists($this->form, 'status_id')) {
-            $this->form->status = ""; // eller $this->form->status_id = "";
+            $this->form->status = "";
         }
 
         $this->showReopenModal = false;
