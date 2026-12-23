@@ -1,4 +1,4 @@
-<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+<div class="relative rounded-3xl p-4 sm:p-6 space-y-4 transition-colors duration-200 border border-slate-200/60 shadow-xs"
      style="background-color: var(--theme-sag-editor-wrapper-bg);">
 
     @include('livewire.sager.partials.sag-header', [
@@ -8,104 +8,99 @@
     ])
 
     <div style="background-color: var(--theme-sag-editor-bg);"
-         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200">
-         
-         <div x-data="{
-    showCopyAnimation: false,
-    insertAtCursor(event) {
-        let textToInsert = event.target.value;
-        if (!textToInsert) return;
+         class="rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm transition-colors duration-200">
 
-        let textarea = this.$refs.historikInput;
-        let startPos = textarea.selectionStart || 0;
-        let endPos = textarea.selectionEnd || 0;
-        let currentValue = textarea.value || '';
+        <div x-data="{
+            showCopyAnimation: false,
+            insertAtCursor(event) {
+                let textToInsert = event.target.value;
+                if (!textToInsert) return;
 
-        let newValue = currentValue.substring(0, startPos) 
-                     + textToInsert 
-                     + currentValue.substring(endPos, currentValue.length);
+                let textarea = this.$refs.historikInput;
+                let startPos = textarea.selectionStart || 0;
+                let endPos = textarea.selectionEnd || 0;
+                let currentValue = textarea.value || '';
 
-        textarea.value = newValue;
-        $wire.set('messageText', newValue);
-        
-        // 🟢 Giv Livewire besked om at der er valgt en autotekst
-        $wire.call('setAutotekstSelected', true);
+                let newValue = currentValue.substring(0, startPos)
+                             + textToInsert
+                             + currentValue.substring(endPos, currentValue.length);
 
-        this.$nextTick(() => {
-            textarea.focus();
-            textarea.setSelectionRange(startPos + textToInsert.length, startPos + textToInsert.length);
-        });
+                textarea.value = newValue;
+                $wire.set('messageText', newValue);
+                $wire.call('setAutotekstSelected', true);
 
-        event.target.value = '';
-    }
-}" 
-x-on:klientinformation-updated.window="
-    showCopyAnimation = true; 
-    setTimeout(() => showCopyAnimation = false, 3500);
-"
-class="space-y-3 relative">
+                this.$nextTick(() => {
+                    textarea.focus();
+                    textarea.setSelectionRange(startPos + textToInsert.length, startPos + textToInsert.length);
+                });
 
-    {{-- ANIMATION BANNER (Kun ved kopiering til Klientinformation) --}}
-    <div 
-        x-show="showCopyAnimation"
-        x-cloak
-        x-transition:enter="transition ease-out duration-300 transform -translate-y-2 opacity-0"
-        x-transition:enter-end="transform translate-y-0 opacity-100"
-        x-transition:leave="transition ease-in duration-300 transform -translate-y-2 opacity-0"
-        class="rounded-2xl border border-indigo-200 bg-indigo-50/90 p-3.5 shadow-sm flex items-center justify-between"
-    >
-        <div class="flex items-center gap-3">
-            <div class="relative flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold shrink-0 shadow-sm">
-                <span class="absolute inline-flex h-full w-full animate-ping rounded-xl bg-indigo-400 opacity-75"></span>
-                <svg class="w-4 h-4 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                </svg>
+                event.target.value = '';
+            }
+        }"
+        x-on:klientinformation-updated.window="
+            showCopyAnimation = true;
+            setTimeout(() => showCopyAnimation = false, 3500);
+        "
+        class="space-y-3 relative">
+
+            <div
+                x-show="showCopyAnimation"
+                x-cloak
+                x-transition:enter="transition ease-out duration-300 transform -translate-y-2 opacity-0"
+                x-transition:enter-end="transform translate-y-0 opacity-100"
+                x-transition:leave="transition ease-in duration-300 transform -translate-y-2 opacity-0"
+                class="rounded-2xl border border-indigo-200 bg-indigo-50/90 p-3.5 shadow-sm flex items-center justify-between"
+            >
+                <div class="flex items-center gap-3">
+                    <div class="relative flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold shrink-0 shadow-sm">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-xl bg-indigo-400 opacity-75"></span>
+                        <svg class="w-4 h-4 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-indigo-900 flex items-center gap-1.5">
+                            <span>Note gemt &amp; kopi oprettet i Klientinformation</span>
+                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        </p>
+                        <p class="text-xs text-indigo-700">
+                            Kreditor kan nu se beskeden direkte under Klientinformation-fanen.
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    @click="showCopyAnimation = false"
+                    class="text-indigo-400 hover:text-indigo-700 transition p-1"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </div>
-            <div>
-                <p class="text-sm font-bold text-indigo-900 flex items-center gap-1.5">
-                    <span>Note gemt & kopi oprettet i Klientinformation</span>
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                </p>
-                <p class="text-xs text-indigo-700">
-                    Kreditor kan nu se beskeden direkte under Klientinformation-fanen.
-                </p>
+
+            <div class="flex items-center justify-between">
+                <label class="text-sm font-bold text-slate-700">Skriv intern historik / note</label>
+
+                <select
+                    @change="insertAtCursor($event)"
+                    class="text-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-600 focus:border-indigo-500 outline-none cursor-pointer"
+                >
+                    <option value="">⚡ Indsæt autotekst ved markør...</option>
+                    @foreach(\App\Models\Autotekster::orderBy('id', 'desc')->get() as $autotekst)
+                        <option value="{{ $autotekst->tekst }}">
+                            {{ \Illuminate\Support\Str::limit($autotekst->tekst, 45) }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
-        </div>
 
-        <button 
-            type="button" 
-            @click="showCopyAnimation = false" 
-            class="text-indigo-400 hover:text-indigo-700 transition p-1"
-        >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-    </div>
-
-    {{-- OVERSKRIFT & DROPDOWN --}}
-    <div class="flex items-center justify-between">
-        <label class="text-sm font-bold text-slate-700">Skriv intern historik / note</label>
-
-        <select 
-            @change="insertAtCursor($event)"
-            class="text-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-600 focus:border-indigo-500 outline-none cursor-pointer"
-        >
-            <option value="">⚡ Indsæt autotekst ved markør...</option>
-            @foreach(\App\Models\Autotekster::orderBy('id', 'desc')->get() as $autotekst)
-                <option value="{{ $autotekst->tekst }}">
-                    {{ \Illuminate\Support\Str::limit($autotekst->tekst, 45) }}
-                </option>
-            @endforeach
-        </select>
-    </div>
-
-    {{-- TEKSTAREAL --}}
-    <textarea 
-        x-ref="historikInput"
-        wire:model.live="messageText" 
-        rows="3" 
-        class="w-full rounded-2xl border border-slate-200 p-3.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition"
-        placeholder="Skriv note her..."
-    ></textarea>
+            <textarea
+                x-ref="historikInput"
+                wire:model.live="messageText"
+                rows="3"
+                class="w-full rounded-2xl border border-slate-200 p-3.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 transition"
+                placeholder="Skriv note her..."
+            ></textarea>
 
     {{-- GEM-KNAP MED KORREKT PADDING OG STØRRELSE --}}
     <div class="flex justify-end">
