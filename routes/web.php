@@ -564,6 +564,13 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::post('/import-legacy', [DokumenterController::class, 'importLegacy'])
             ->name('import-legacy');
     });
+
+Route::middleware(['auth', 'role:Admin|Medarbejder'])
+    ->prefix('medarbejder') // eller jeres faktiske sager-prefix
+    ->name('medarbejder.')
+    ->group(function () {
+        Route::get('/sager/{sag}/breve', VisBrev::class)->name('sager.breve');
+    });
     
 
     Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
