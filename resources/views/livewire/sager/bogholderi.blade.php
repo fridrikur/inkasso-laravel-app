@@ -1,4 +1,14 @@
-<div class="space-y-4">
+<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+     style="background-color: var(--theme-sag-editor-wrapper-bg);">
+
+    @include('livewire.sager.partials.sag-header', [
+        'sag' => $sag,
+        'activeTab' => 'bogholderi',
+        'title' => 'Sag #' . $sag->sagsnr . ' – Bogholderi',
+    ])
+
+    <div style="background-color: var(--theme-sag-editor-bg);"
+         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200"><div class="space-y-4">
     <h2 class="text-xl font-bold mb-2 text-slate-800">Bogholderi</h2>
 
     {{-- Formular til oprettelse af bogholderinote --}}
@@ -208,4 +218,4 @@
             </div>
         </div>
     @endif
-</div>
+</div></div>
