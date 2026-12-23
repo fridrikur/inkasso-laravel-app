@@ -17,6 +17,9 @@ class MedarbejderDashboard extends Component
     public $ubehandledeSagerCount = 0;
     public $myActiveSagerCount = 0;
     public $activeTab = 'overview'; // 'overview', 'unread', 'messages'
+    
+    public bool $showAllMessages = false;
+    public int $sagerWithNewMessagesCount = 0;
 
     protected $listeners = [
         'klientinformationUpdated' => 'loadData',
@@ -97,19 +100,32 @@ class MedarbejderDashboard extends Component
                 ->where('tekst', 'not like', '%[import_session:%')
                 ->where('tekst', 'not like', '%EKSTRA IMPORT-OPLYSNINGER FRA CSV:%');
         };
-        // --- Sager med nye beskeder ---
-        $this->sagerWithNewMessages = Sager::with(['debitor', 'kreditor', 'sagsbehandler'])
-        ->whereHas('dialogs', function ($q) use ($realUnreadMessageFilter) {
-            $q->where('type', 'klientinformation')
-                ->whereHas('messages', $realUnreadMessageFilter);
-        })
-        ->withCount(['dialogs as unread_messages_count' => function ($q) use ($realUnreadMessageFilter) {
-            $q->where('type', 'klientinformation')
-                ->whereHas('messages', $realUnreadMessageFilter);
-        }])
-        ->latest()
-        ->take(6)
-        ->get();
+
+        $unreadSagerQuery = Sager::query()
+            ->whereHas('dialogs', function ($q) use ($realUnreadMessageFilter) {
+                $q->where('type', 'klientinformation')
+                    ->whereHas('messages', $realUnreadMessageFilter);
+            });
+
+        $this->sagerWithNewMessagesCount = (clone $unreadSagerQuery)->count();
+
+        $listQuery = (clone $unreadSagerQuery)
+            ->with(['debitor', 'kreditor', 'sagsbehandler'])
+            ->withCount(['dialogs as unread_messages_count' => function ($q) use ($realUnreadMessageFilter) {
+                $q->where('type', 'klientinformation')
+                    ->whereHas('messages', $realUnreadMessageFilter);
+            }])
+            ->latest();
+
+        $this->sagerWithNewMessages = $this->showAllMessages
+            ? $listQuery->take(200)->get() // sikkerhedsloft hvis der er tusindvis
+            : $listQuery->take(6)->get();
+    }
+
+    public function toggleAllMessages(): void
+    {
+        $this->showAllMessages = ! $this->showAllMessages;
+        $this->loadData();
     }
 
     public function render()
