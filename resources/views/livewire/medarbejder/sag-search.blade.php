@@ -1,10 +1,11 @@
-<div>
+<div class="relative space-y-5" wire:key="medarbejder-sag-search-root">
+
     {{-- HEADER --}}
-    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-slate-900">Søg sager</h1>
             <p class="mt-1 text-sm text-slate-500">
-                Søg på tværs af sagsnumre, debitornavne og kreditornavne.
+                Fri søgning: telefon, nummerplade/stelnr., navn, CPR/CVR, mail eller kreditor.
             </p>
         </div>
 
@@ -15,13 +16,13 @@
         </a>
     </div>
 
-    {{-- SØGEFELT KORT --}}
-    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm mb-6">
-        <div class="relative w-full">
+    {{-- FRITEKST-SØGNING (SAMME MOTOR SOM SAGSEARCH) --}}
+    <form wire:submit.prevent="search" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div class="relative flex-1">
             <input
                 type="search"
-                wire:model.live.debounce.600ms="search"
-                placeholder="Indtast sagsnr, debitor eller kreditor for at søge..."
+                wire:model.live.debounce.600ms="quickQuery"
+                placeholder="Fri søgning: telefon, nummerplade/stelnr., navn, CPR/CVR, mail eller kreditor..."
                 class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pl-11 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none"
                 autofocus
             >
@@ -31,75 +32,99 @@
                 </svg>
             </div>
         </div>
-    </div>
 
-    {{-- SØGERESULTATER TABEL --}}
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden relative">
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left border-collapse">
-                <thead class="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider border-b border-slate-200/60">
-                    <tr>
-                        <th scope="col" class="px-6 py-4">Sagsnr</th>
-                        <th scope="col" class="px-6 py-4">Debitor</th>
-                        <th scope="col" class="px-6 py-4">Kreditor</th>
-                        <th scope="col" class="px-6 py-4">Modtaget</th>
-                        <th scope="col" class="px-6 py-4">Status</th>
-                        <th scope="col" class="px-6 py-4 text-right">Handling</th>
-                    </tr>
-                </thead>
+        <div class="flex items-center gap-2">
+            <button
+                type="submit"
+                class="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer"
+            >
+                Søg ({{ $total ?? 0 }})
+            </button>
+            <button
+                type="button"
+                wire:click="resetSearch"
+                class="px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-semibold transition cursor-pointer"
+            >
+                Nulstil
+            </button>
+        </div>
+    </form>
 
-                <tbody class="divide-y divide-slate-100 bg-white text-slate-700">
-                @forelse($this->searchResults as $sag)
-                    @php
-                        $debitor = $sag->debitor->first();
-                        $kreditor = $sag->kreditor->first();
-                    @endphp
-                    <tr class="hover:bg-slate-50/60 transition duration-150">
-                        <td class="whitespace-nowrap px-6 py-4 font-semibold text-slate-900">
-                            <span class="font-mono text-slate-700">#{{ $sag->display_number ?? $sag->sagsnr ?? $sag->id }}</span>
-                        </td>
-                        <td class="px-6 py-4 font-medium text-slate-800">{{ $debitor->navn ?? '-' }}</td>
-                        <td class="px-6 py-4 text-slate-600">{{ $kreditor->navn ?? '-' }}</td>
-                        <td class="whitespace-nowrap px-6 py-4 font-mono text-slate-500">
-                            {{ $sag->modtaget ? \Carbon\Carbon::parse($sag->modtaget)->format('d-m-Y') : ($sag->created_at ? $sag->created_at->format('d-m-Y') : '-') }}
-                        </td>
-                        <td class="whitespace-nowrap px-6 py-4">
-                            @if($sag->afsluttet)
-                                <span class="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                                    Afsluttet
-                                </span>
-                            @else
-                                <span class="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-700 shadow-sm">
-                                    <span class="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                                    Aktiv
-                                </span>
-                            @endif
-                        </td>
-                        <td class="whitespace-nowrap px-6 py-4 text-right font-medium">
-                            <a href="{{ route('medarbejder.sager.edit', $sag->id) }}" 
-                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white text-xs font-bold transition shadow-2xs">
-                                <span>Åbn sag</span>
-                            </a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="px-6 py-16 text-center text-slate-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-8 w-8 text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
-                            </svg>
-                            <span class="block text-sm font-semibold text-slate-900">
-                                @if(empty(trim($search)))
-                                    Indtast noget i søgefeltet ovenfor for at finde sager.
-                                @else
-                                    Ingen sager matcher din søgning ("{{ $search }}")
-                                @endif
-                            </span>
-                        </td>
-                    </tr>
-                @endforelse
-                </tbody>
-            </table>
+    {{-- LOADING OVERLAY --}}
+    <div wire:loading.flex
+         wire:target="search,resetSearch,setActiveSag"
+         class="fixed inset-0 bg-white/50 backdrop-blur-xs z-50 items-center justify-center pointer-events-none">
+        <div class="bg-white px-4 py-2.5 rounded-xl shadow-lg border flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <svg class="animate-spin h-4 w-4 text-indigo-600" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/>
+            </svg>
+            <span>Søger i sager...</span>
         </div>
     </div>
+
+    {{-- SØGERESULTATER --}}
+    @php
+        $resultsCollection = collect($results ?? []);
+        $activeSag = $resultsCollection->firstWhere('id', $activeSagId ?? null) ?? $resultsCollection->first();
+    @endphp
+
+    @if(trim($quickQuery ?? '') === '')
+        <div class="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-8 w-8 text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+            <span class="block text-sm font-semibold text-slate-900">
+                Indtast noget i søgefeltet ovenfor for at finde sager.
+            </span>
+        </div>
+    @elseif($resultsCollection->isEmpty())
+        <div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">
+            Ingen sager matcher din søgning ("{{ $quickQuery }}").
+        </div>
+    @else
+        <div class="border-b flex gap-1.5 overflow-x-auto pb-1">
+            @foreach($resultsCollection as $sag)
+                @php $deb = $sag->debitor->first(); @endphp
+                <button
+                    type="button"
+                    wire:click="setActiveSag({{ $sag->id }})"
+                    class="px-3 py-2 text-xs border rounded-t-lg whitespace-nowrap transition cursor-pointer {{ $activeSag?->id === $sag->id ? 'bg-white font-bold text-indigo-700 border-b-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}"
+                >
+                    #{{ $sag->sagsnr }} · {{ $deb?->navn ?? 'Ukendt' }}
+                </button>
+            @endforeach
+        </div>
+
+        @if($activeSag)
+            @php $deb = $activeSag->debitor->first(); @endphp
+            <div class="bg-white shadow-xl rounded-2xl border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+                    <div class="text-sm font-semibold text-slate-800">
+                        Sag #{{ $activeSag->sagsnr }}
+                        <span class="text-xs font-normal text-slate-500 ml-2">
+                            {{ $deb?->navn ?? '' }}
+                            @if($activeSag->stelnr) · Stelnr/plade: {{ $activeSag->stelnr }} @endif
+                        </span>
+                    </div>
+                    <a
+                        href="{{ route('medarbejder.sager.edit', $activeSag->id) }}"
+                        class="px-3.5 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+                    >
+                        Åbn / Redigér sag
+                    </a>
+                </div>
+
+                <div class="p-4 space-y-2 text-xs text-slate-700">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                        <div><span class="text-slate-400">Debitor:</span> <span class="font-semibold">{{ $deb?->navn ?? '-' }}</span></div>
+                        <div><span class="text-slate-400">CPR/CVR:</span> <span class="font-mono">{{ $deb?->pnr ?? '-' }}</span></div>
+                        <div><span class="text-slate-400">Mail:</span> <span>{{ $deb?->email ?? '-' }}</span></div>
+                        <div><span class="text-slate-400">Tlf:</span> <span class="font-mono">{{ $deb?->tlf ?? '-' }}</span></div>
+                        <div><span class="text-slate-400">Mobil:</span> <span class="font-mono">{{ $deb?->mobil ?? '-' }}</span></div>
+                        <div><span class="text-slate-400">Kreditor:</span> <span>{{ $activeSag->kreditor->first()?->navn ?? '-' }}</span></div>
+                    </div>
+                </div>
+            </div>
+        @endif
+    @endif
 </div>
