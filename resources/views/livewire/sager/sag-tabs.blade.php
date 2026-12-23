@@ -1,84 +1,87 @@
+@php
+    $docCount = $sag ? $sag->dokumenter()->count() : 0;
+
+    $tabRoutes = $sag ? [
+        'stamdata'          => route('medarbejder.sager.edit', $sag),
+        'breve'             => route('medarbejder.sager.breve', $sag),
+        'klientinformation' => route('medarbejder.sager.klientinformation', $sag),
+        'historik'          => route('medarbejder.sager.historik', $sag),
+        'bogholderi'        => route('medarbejder.sager.bogholderi', $sag),
+        'dokumenter'        => route('medarbejder.sager.dokumenter', $sag),
+    ] : [];
+@endphp
+
 <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap justify-between items-center gap-4">
-    <nav class="flex flex-wrap gap-1 items-center" wire:loading.class="opacity-75 pointer-events-none">
-        
+    <nav class="flex flex-wrap gap-1 items-center">
         {{-- 1. SAGSSTAMME --}}
-        <button
-            type="button"
-            wire:click="selectTab('stamdata')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['stamdata'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'stamdata' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
             <span>📂 Sagsstamme</span>
-        </button>
+        </a>
 
         {{-- 2. BREVE --}}
-        <button
-            type="button"
-            wire:click="selectTab('breve')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['breve'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'breve' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
             <span>📨 Breve</span>
-        </button>
+        </a>
 
         {{-- 3. KLIENTINFORMATION --}}
-        <button
-            type="button"
-            wire:click="selectTab('klientinformation')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['klientinformation'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'klientinformation' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
             <span>👤 Klientinformation</span>
-            @if(isset($unreadKlientinfo) && $unreadKlientinfo > 0)
+            @if(($unreadKlientinfo ?? 0) > 0)
                 <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full animate-bounce">
                     +{{ $unreadKlientinfo }}
                 </span>
             @endif
-        </button>
+        </a>
 
         {{-- 4. HISTORIK --}}
-        <button
-            type="button"
-            wire:click="selectTab('historik')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['historik'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'historik' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
             <span>📜 Historik</span>
-            @if(isset($unreadHistorik) && $unreadHistorik > 0)
+            @if(($unreadHistorik ?? 0) > 0)
                 <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
                     +{{ $unreadHistorik }}
                 </span>
             @endif
-        </button>
+        </a>
 
         {{-- 5. BOGHOLDERI --}}
-        <button
-            type="button"
-            wire:click="selectTab('bogholderi')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['bogholderi'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'bogholderi' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
             <span>💳 Bogholderi</span>
-            @if(isset($unreadBogholderi) && $unreadBogholderi > 0)
+            @if(($unreadBogholderi ?? 0) > 0)
                 <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
                     +{{ $unreadBogholderi }}
                 </span>
             @endif
-        </button>
+        </a>
 
         {{-- 6. DOKUMENTER --}}
-        @php
-            $docCount = $sag ? $sag->dokumenter()->count() : 0;
-        @endphp
-        <button
-            type="button"
-            wire:click="selectTab('dokumenter')"
-            wire:loading.attr="disabled"
+        <a
+            href="{{ $tabRoutes['dokumenter'] ?? '#' }}"
+            wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'dokumenter' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
         >
@@ -89,8 +92,7 @@
                     <span>{{ $docCount }}</span>
                 </span>
             @endif
-        </button>
-
+        </a>
     </nav>
 
     {{-- HØJRE SIDE: Handlingsknapper --}}
