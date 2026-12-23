@@ -1,5 +1,9 @@
 <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start pb-12">
 
+    @if(isset($sag) && $sag)
+        <livewire:sager.sag-tabs :sag="$sag" active-tab="breve" :key="'sag-tabs-breve-' . $sag->id" />
+    @endif
+
     {{-- KOLONNE 1: SKABELON-LISTE (Fast venstremenu) --}}
     <div class="lg:col-span-1 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
         <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider px-2 pb-2 border-b border-slate-100">
