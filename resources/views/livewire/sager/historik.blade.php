@@ -1,4 +1,16 @@
-<div x-data="{
+<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+     style="background-color: var(--theme-sag-editor-wrapper-bg);">
+
+    @include('livewire.sager.partials.sag-header', [
+        'sag' => $sag,
+        'activeTab' => 'historik',
+        'title' => 'Sag #' . $sag->sagsnr . ' – Historik',
+    ])
+
+    <div style="background-color: var(--theme-sag-editor-bg);"
+         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200">
+         
+         <div x-data="{
     showCopyAnimation: false,
     insertAtCursor(event) {
         let textToInsert = event.target.value;
@@ -218,3 +230,4 @@ class="space-y-3 relative">
         </div>
     @endif
 </div>
+    </div>
