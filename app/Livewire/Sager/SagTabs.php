@@ -45,7 +45,20 @@ class SagTabs extends Component
     public function selectTab(string $tab): void
     {
         $this->activeTab = $tab;
-        $this->dispatch('tab-changed', tab: $tab);
+
+        if (in_array($tab, ['klientinformation', 'bogholderi', 'historik'], true) && auth()->check() && $this->sag) {
+            $userId = auth()->id();
+
+            DialogMessage::whereHas('dialog', function ($q) use ($tab) {
+                $q->where('sag_id', $this->sag->id)
+                    ->where('type', $tab);
+            })
+                ->whereNull('read_at')
+                ->where('sender_id', '!=', $userId)
+                ->update(['read_at' => now()]);
+        }
+
+        $this->refreshBadge();
     }
 
     public function refreshBadges(): void

@@ -149,7 +149,6 @@ class SagEditor extends Component
     public string $lastByValue = '';
     public $newMessages = 0;
     public $newKlientinformation = 0;
-    public $klientinformationUnread = 0;
     public ?array $lock = null;
 
     public bool $showAfsluttetDateReminder = false;
@@ -168,6 +167,10 @@ class SagEditor extends Component
     public ?\App\Models\SagEditRequest $myTakeoverRequest = null;
 
     public bool $showAcceptedModal = false;
+
+    public int $klientinformationUnread = 0;
+    public int $unreadBogholderi = 0;
+    public int $unreadHistorik = 0;
 
     public function lockSag(): void
     {
@@ -892,18 +895,25 @@ class SagEditor extends Component
     }
 
     
-    public function refreshBadge()
+    public function refreshBadge(): void
     {
-        $dialog = Dialog::where('sag_id', $this->sag->id)
-            ->where('type', 'klientinformation')
-            ->first();
+        $user = auth()->user();
 
-        if (!$dialog) {
+        if (! $user || ! $this->sag) {
             $this->klientinformationUnread = 0;
+            $this->unreadBogholderi = 0;
+            $this->unreadHistorik = 0;
             return;
         }
 
-        $this->klientinformationUnread = $dialog->unreadForUser(auth()->user());
+        $dialogs = Dialog::where('sag_id', $this->sag->id)
+            ->whereIn('type', ['klientinformation', 'bogholderi', 'historik'])
+            ->get()
+            ->keyBy('type');
+
+        $this->klientinformationUnread = $dialogs->get('klientinformation')?->unreadForUser($user) ?? 0;
+        $this->unreadBogholderi        = $dialogs->get('bogholderi')?->unreadForUser($user) ?? 0;
+        $this->unreadHistorik          = $dialogs->get('historik')?->unreadForUser($user) ?? 0;
     }
 
     public function releaseLock(): void
