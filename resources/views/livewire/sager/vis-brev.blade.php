@@ -1,4 +1,3 @@
-<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start pb-12">
 
     <div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
      style="background-color: var(--theme-sag-editor-wrapper-bg);">
@@ -277,4 +276,4 @@
         @endif
 
     </div>
-</div></div></div>
+</div></div>
