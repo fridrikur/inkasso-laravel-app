@@ -453,9 +453,30 @@ class SagForm extends Form
 
     public function toFilterArray(): array
     {
+        $excluded = [
+            'sag',
+            'debitor',
+            'kreditor',
+            'readonlyFields',
+            'data',
+            'sagsbehandler_text_only',
+        ];
+
+        $defaultByPlaceholder = 'Tryk pil ned for at vælge by eller skriv en værdi i postnummer feltet!';
+
         return collect($this->all())
-            ->filter(function ($value) {
-                return $value !== null && $value !== '';
+            ->except($excluded)
+            ->map(fn ($value) => is_string($value) ? trim($value) : $value)
+            ->reject(function ($value, $key) use ($defaultByPlaceholder) {
+                if ($value === null || $value === '') {
+                    return true;
+                }
+
+                if ($key === 'by' && $value === $defaultByPlaceholder) {
+                    return true;
+                }
+
+                return false;
             })
             ->toArray();
     }
