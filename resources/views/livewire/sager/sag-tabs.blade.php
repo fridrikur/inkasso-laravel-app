@@ -3,7 +3,7 @@
 
     $tabRoutes = $sag ? [
         'stamdata'          => route('medarbejder.sager.edit', $sag),
-        'breve'             => route('medarbejder.sager.vis-brev', $sag),
+        'breve'             => route('livewire.sager.vis-brev', $sag),
         'klientinformation' => route('medarbejder.sager.klientinformation', $sag),
         'historik'          => route('medarbejder.sager.historik', $sag),
         'bogholderi'        => route('medarbejder.sager.bogholderi', $sag),
