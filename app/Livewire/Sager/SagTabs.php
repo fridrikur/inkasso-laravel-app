@@ -2,11 +2,10 @@
 
 namespace App\Livewire\Sager;
 
-use App\Models\Dialog;
-use App\Models\DialogMessage;
-use App\Models\Sager;
-use Livewire\Attributes\On;
 use Livewire\Component;
+use App\Models\Sager;
+use App\Models\Dialog;
+use Livewire\Attributes\On;
 
 class SagTabs extends Component
 {
@@ -22,12 +21,12 @@ class SagTabs extends Component
     {
         $this->refreshBadges();
     }
-
+    
     public function mount(?Sager $sag = null, ?string $activeTab = null)
     {
         $this->sag = $sag;
-
-        // Behold den nuværende fane, hvis $activeTab ikke sendes med ved re-render
+        
+        // 🟢 Behold den nuværende fane, hvis $activeTab ikke sendes med ved re-render
         if ($activeTab !== null) {
             $this->activeTab = $activeTab;
         } elseif (empty($this->activeTab)) {
@@ -59,7 +58,7 @@ class SagTabs extends Component
                 ->update(['read_at' => now()]);
         }
 
-        $this->refreshBadges();
+        $this->refreshBadge();
     }
 
     public function refreshBadges(): void
@@ -72,9 +71,7 @@ class SagTabs extends Component
         }
 
         $user = auth()->user();
-        if (! $user) {
-            return;
-        }
+        if (! $user) return;
 
         $dialogs = Dialog::where('sag_id', $this->sag->id)->get();
 
