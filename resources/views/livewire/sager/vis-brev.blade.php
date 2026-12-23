@@ -1,7 +1,7 @@
 <div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
      style="background-color: var(--theme-sag-editor-wrapper-bg);">
 
-    @include('livewire.sager.sag-header', [
+    @include('livewire.sager.partials.sag-header', [
         'sag' => $sag,
         'activeTab' => 'breve',
         'title' => 'Sag #' . $sag->sagsnr . ' – Breve',
