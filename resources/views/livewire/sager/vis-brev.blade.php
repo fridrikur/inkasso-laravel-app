@@ -1,10 +1,10 @@
-<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start pb-12">
+
 
     <div class="space-y-6">
         @if(isset($sag) && $sag)
             <livewire:sager.sag-tabs :sag="$sag" active-tab="breve" :key="'sag-tabs-breve-' . $sag->id" />
         @endif
-    </div>
+<div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start pb-12">
 
     {{-- KOLONNE 1: SKABELON-LISTE (Fast venstremenu) --}}
     <div class="lg:col-span-1 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
@@ -270,4 +270,4 @@
         @endif
 
     </div>
-</div>
+</div></div>
