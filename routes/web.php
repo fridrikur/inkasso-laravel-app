@@ -121,6 +121,7 @@ use App\Livewire\Sager\SelectKreditorForImport;
 use App\Models\SagLock;
 use App\Models\SagActivity;
 use App\Livewire\Admin\IpAccessManager;
+use App\Livewire\Sager\VisBrev;
 
 Route::get('/internal/force-logout', function (Illuminate\Http\Request $request) {
     $roleTarget = session('active_role_target', 'Medarbejder');
