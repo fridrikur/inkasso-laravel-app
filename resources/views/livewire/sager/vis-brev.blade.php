@@ -31,7 +31,7 @@
                 </button>
             @endforeach
         </div>
-    </div>
+    
 
     {{-- KOLONNE 2: A4-ARK OG UDSKRIV-KNAP (Højre side) --}}
     <div class="lg:col-span-3 space-y-4">
@@ -276,4 +276,4 @@
         @endif
 
     </div>
-</div></div>
+</div></div></div>
