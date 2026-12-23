@@ -59,17 +59,17 @@
         </div>
 
         {{-- Ulæste beskeder --}}
-        <div class="rounded-2xl border p-5 shadow-sm transition {{ count($sagerWithNewMessages) > 0 ? 'border-indigo-200 bg-indigo-50/50' : 'border-slate-200 bg-white' }}">
+        <div class="rounded-2xl border p-5 shadow-sm transition {{ $sagerWithNewMessagesCount > 0 ? 'border-indigo-200 bg-indigo-50/50' : 'border-slate-200 bg-white' }}">
             <div class="flex items-center justify-between">
-                <p class="text-xs font-bold uppercase tracking-wider {{ count($sagerWithNewMessages) > 0 ? 'text-indigo-700' : 'text-slate-400' }}">
+                <p class="text-xs font-bold uppercase tracking-wider {{ $sagerWithNewMessagesCount > 0 ? 'text-indigo-700' : 'text-slate-400' }}">
                     Nye Klientbeskeder
                 </p>
-                <div class="p-2 rounded-xl {{ count($sagerWithNewMessages) > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500' }}">
+                <div class="p-2 rounded-xl {{ $sagerWithNewMessagesCount > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500' }}">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                 </div>
             </div>
-            <p class="mt-3 text-3xl font-extrabold {{ count($sagerWithNewMessages) > 0 ? 'text-indigo-900' : 'text-slate-900' }}">
-                {{ count($sagerWithNewMessages) }}
+            <p class="mt-3 text-3xl font-extrabold {{ $sagerWithNewMessagesCount > 0 ? 'text-indigo-900' : 'text-slate-900' }}">
+                {{ $sagerWithNewMessagesCount }}
             </p>
             <p class="mt-1 text-xs text-slate-500">Sager med ulæste henvendelser</p>
         </div>
@@ -162,8 +162,8 @@
     {{-- HOVEDINDHOLD GRID --}}
     <div class="grid grid-cols-1 @if(auth()->user()->receivesNotifications()) lg:grid-cols-3 @else lg:grid-cols-2 @endif gap-6">
 
-        {{-- VENSTRE KOLONNE: NYE BESKEDER & UBEHANDLEDE SAGER (Udvider sig automatisk hvis højre kolonne mangler) --}}
-        <div class="@if(auth()->user()->receivesNotifications()) lg:col-span-2 @else lg:col-span-2 @endif space-y-6">
+        {{-- VENSTRE KOLONNE: UBEHANDLEDE SAGER & NYE BESKEDER --}}
+        <div class="lg:col-span-2 space-y-6">
 
             {{-- 🔴 UBEHANDLEDE SAGER SEKTION --}}
             <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -222,28 +222,47 @@
                 </div>
             </div>
 
-            {{-- ✉️ NYE BESKEDER SEKTION --}}
+            {{-- ✉️ NYE KLIENTBESKEDER SEKTION --}}
             <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50 gap-3">
                     <div>
                         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Nye Klientbeskeder</h2>
-                        <p class="text-xs text-slate-500">Sager med ulæste beskeder fra klienten</p>
+                        <p class="text-xs text-slate-500">
+                            @if($sagerWithNewMessagesCount > 6 && ! $showAllMessages)
+                                Viser 6 af {{ $sagerWithNewMessagesCount }} sager med ulæste beskeder
+                            @else
+                                Sager med ulæste beskeder fra klienten
+                            @endif
+                        </p>
                     </div>
-                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs">
-                        {{ count($sagerWithNewMessages) }} sager
-                    </span>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs">
+                            {{ $sagerWithNewMessagesCount }} sager
+                        </span>
+
+                        @if($sagerWithNewMessagesCount > 6)
+                            <button
+                                type="button"
+                                wire:click="toggleAllMessages"
+                                class="px-3 py-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-xs font-bold transition cursor-pointer"
+                            >
+                                {{ $showAllMessages ? 'Vis færre (6)' : "Vis alle ({$sagerWithNewMessagesCount})" }}
+                            </button>
+                        @endif
+                    </div>
                 </div>
 
-                <div class="divide-y divide-slate-100">
+                <div class="divide-y divide-slate-100 {{ $showAllMessages ? 'max-h-[32rem] overflow-y-auto' : '' }}">
                     @forelse($sagerWithNewMessages as $sag)
                         @php
                             $debitor = $sag->debitor->first();
                             $kreditor = $sag->kreditor->first();
-                            $sagsbehandler = $sag->sagsbehandler->first(); // 🟢 Hent sagsbehandleren her
+                            $sagsbehandler = $sag->sagsbehandler->first();
                         @endphp
 
                         <a href="{{ route('medarbejder.sager.klientinformation', $sag->id) }}" 
-                        class="flex items-center justify-between p-4 sm:px-6 hover:bg-slate-50/80 transition duration-150 group">
+                           class="flex items-center justify-between p-4 sm:px-6 hover:bg-slate-50/80 transition duration-150 group">
                             
                             <div class="space-y-1">
                                 <div class="flex items-center gap-2">
@@ -254,7 +273,6 @@
                                         {{ $sag->unread_messages_count }} {{ $sag->unread_messages_count === 1 ? 'ny besked' : 'nye beskeder' }}
                                     </span>
                                     
-                                    {{-- 🟢 Vis sagsbehandler som et lille mærke/badge her, hvis den har en --}}
                                     @if($sagsbehandler)
                                         <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                                             Sagsbehandler: {{ $sagsbehandler->navn }}
@@ -286,6 +304,7 @@
                     @endforelse
                 </div>
             </div>
+
         </div>
 
         {{-- HØJRE KOLONNE: SENESTE OPRETTEDE SAGER (KUN SYNLIG HVIS BRUGEREN MODTAGER NOTIFIKATIONER) --}}
