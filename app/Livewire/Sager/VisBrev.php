@@ -21,10 +21,16 @@ class VisBrev extends Component
 
     public function mount(Sager $sag)
     {
+        $user = auth()->user();
+
+        if (! $user || ! method_exists($user, 'hasAnyRole') || ! $user->hasAnyRole(['Admin', 'Medarbejder'])) {
+            abort(403);
+        }
+
         $this->sag = $sag->load('debitor.postnummer');
         $this->breveList = Brev::orderBy('brevpos')->get()->toArray();
 
-        if (!empty($this->breveList)) {
+        if (! empty($this->breveList)) {
             $this->loadBrev($this->breveList[0]['id']);
         }
     }
