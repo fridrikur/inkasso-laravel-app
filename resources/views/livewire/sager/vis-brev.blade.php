@@ -1,10 +1,17 @@
-
-
-    <div class="space-y-6">
-        @if(isset($sag) && $sag)
-            <livewire:sager.sag-tabs :sag="$sag" active-tab="breve" :key="'sag-tabs-breve-' . $sag->id" />
-        @endif
 <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start pb-12">
+
+    <div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+     style="background-color: var(--theme-sag-editor-wrapper-bg);">
+
+    @include('livewire.sager.partials.sag-header', [
+        'sag' => $sag,
+        'activeTab' => 'breve', // 'klientinformation' | 'historik' | 'bogholderi' | 'dokumenter'
+        'title' => 'Sag #' . $sag->sagsnr . ' – Breve',
+    ])
+
+    <div style="background-color: var(--theme-sag-editor-bg);"
+         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200">
+      
 
     {{-- KOLONNE 1: SKABELON-LISTE (Fast venstremenu) --}}
     <div class="lg:col-span-1 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
@@ -270,4 +277,4 @@
         @endif
 
     </div>
-</div></div>
+</div></div></div>
