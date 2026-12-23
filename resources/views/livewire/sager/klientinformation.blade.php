@@ -1,42 +1,15 @@
-<div class="space-y-4">
-    {{-- TOP NAVIGATION / TILBAGE KNAPPER --}}
-    <div class="flex items-center justify-between gap-4 pb-2 border-b border-slate-100">
-        <div class="flex items-center gap-2">
-            {{-- Tilbage til selve sagen --}}
-            @role('Kreditor')
-                <a 
-                    href="{{ route('kreditor.sag.view', $sag->id) }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                >
-                    <span>&larr; Tilbage til sag</span>
-                </a>
-            @else
-                <a 
-                    href="{{ route('medarbejder.sager.edit', $sag->id) }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                >
-                    <span>&larr; Tilbage til sag</span>
-                </a>
-            @endrole
+<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+     style="background-color: var(--theme-sag-editor-wrapper-bg);">
 
-            {{-- Tilbage til sagsoversigten --}}
-            @role('Kreditor')
-                <a 
-                    href="{{ route('kreditor.sager.index') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                >
-                    <span>📂 Sagsoversigt</span>
-                </a>
-            @else
-                <a 
-                    href="{{ route('medarbejder.sager.index') }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                >
-                    <span>📂 Sagsoversigt</span>
-                </a>
-            @endrole
-        </div>
-    </div>
+    @include('livewire.sager.partials.sag-header', [
+        'sag' => $sag,
+        'activeTab' => 'breve',
+        'title' => 'Sag #' . $sag->sagsnr . ' – Breve',
+    ])
+
+    <div style="background-color: var(--theme-sag-editor-bg);"
+         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200">
+
 
     <div class="flex items-center justify-between mb-2">
         <div>
@@ -340,4 +313,4 @@
             </div>
         @endif
     @endunlessrole
-</div>
+</div></div>
