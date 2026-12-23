@@ -298,7 +298,7 @@ Route::middleware(['auth', 'ip.access'])->group(function () {
 | ADMIN-ONLY ROUTES
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'verified', 'role:Admin'])
+Route::middleware(['auth', 'role:Admin|Medarbejder'])
     ->group(function () {
 
         /* SAGER */
