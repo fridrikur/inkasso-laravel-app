@@ -298,7 +298,7 @@ Route::middleware(['auth', 'ip.access'])->group(function () {
 | ADMIN-ONLY ROUTES
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'role:Admin|Medarbejder'])
+Route::middleware(['auth', 'verified', 'role:Admin'])
     ->group(function () {
 
         /* SAGER */
@@ -574,4 +574,4 @@ Route::middleware(['auth', 'role:Admin|Medarbejder'])
     });
     
 
-Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
+    Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
