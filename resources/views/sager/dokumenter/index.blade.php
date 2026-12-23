@@ -37,7 +37,7 @@
         </div>
 
         {{-- FÆLLES HEADER + SAG-TABS --}}
-        @include('livewire.sager.sag-header', [
+        @include('livewire.sager.partials.sag-header', [
             'sag' => $sag,
             'activeTab' => 'dokumenter',
             'title' => 'Sag #' . $sag->sagsnr . ' – Dokumenter',
