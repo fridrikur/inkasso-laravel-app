@@ -1,75 +1,44 @@
 <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap justify-between items-center gap-4">
     <nav class="flex flex-wrap gap-1 items-center" wire:loading.class="opacity-75 pointer-events-none">
         
-        {{-- 1. SAGSSTAMME --}}
+<div class="space-y-4" wire:key="sag-tabs-root-{{ $sag?->id }}">
+    {{-- Fane-bjælke --}}
+    <div class="flex flex-wrap gap-2 border-b pb-3">
         <button
             type="button"
             wire:click="selectTab('stamdata')"
-            wire:loading.attr="disabled"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'stamdata' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer {{ $activeTab === 'stamdata' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}"
         >
-            <span>📂 Sagsstamme</span>
+            Stamdata
         </button>
 
-        {{-- 2. BREVE --}}
-        <button
-            type="button"
-            wire:click="selectTab('breve')"
-            wire:loading.attr="disabled"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'breve' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-        >
-            <span>📨 Breve</span>
-        </button>
-
-        {{-- 3. KLIENTINFORMATION --}}
-        <button
-            type="button"
-            wire:click="selectTab('klientinformation')"
-            wire:loading.attr="disabled"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'klientinformation' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-        >
-            <span>👤 Klientinformation</span>
-            @if(isset($unreadKlientinfo) && $unreadKlientinfo > 0)
-                <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full animate-bounce">
-                    +{{ $unreadKlientinfo }}
-                </span>
-            @endif
-        </button>
-
-        {{-- 4. HISTORIK --}}
         <button
             type="button"
             wire:click="selectTab('historik')"
-            wire:loading.attr="disabled"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'historik' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-2 {{ $activeTab === 'historik' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}"
         >
             <span>📜 Historik</span>
-            @if(isset($unreadHistorik) && $unreadHistorik > 0)
+            @if($unreadHistorik > 0)
                 <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
                     +{{ $unreadHistorik }}
                 </span>
             @endif
         </button>
+    </div>
 
-        {{-- 5. BOGHOLDERI --}}
-        <button
-            type="button"
-            wire:click="selectTab('bogholderi')"
-            wire:loading.attr="disabled"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'bogholderi' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-        >
-            <span>💳 Bogholderi</span>
-            @if(isset($unreadBogholderi) && $unreadBogholderi > 0)
-                <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                    +{{ $unreadBogholderi }}
-                </span>
-            @endif
-        </button>
+    {{-- Cachede faner: mountes først når de klikkes, men bliver liggende i DOM'en --}}
+    @if(!empty($loadedTabs['stamdata']))
+        <div wire:key="sag-panel-{{ $sag->id }}-stamdata" class="{{ $activeTab === 'stamdata' ? '' : 'hidden' }}">
+            <livewire:sager.sag-stamme :sag="$sag" :key="'stamme-' . $sag->id" />
+        </div>
+    @endif
+
+    @if(!empty($loadedTabs['historik']))
+        <div wire:key="sag-panel-{{ $sag->id }}-historik" class="{{ $activeTab === 'historik' ? '' : 'hidden' }}">
+            <livewire:sager.historik :sag="$sag" :key="'historik-' . $sag->id" />
+        </div>
+    @endif
+</div>
 
         {{-- 6. DOKUMENTER --}}
         @php
