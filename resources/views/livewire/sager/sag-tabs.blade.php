@@ -19,13 +19,21 @@
         return '#';
     };
 
+   $user = auth()->user();
+    $isAdmin = $user?->hasRole('Admin') ?? false;
+    $isKreditor = $user?->hasRole('Kreditor') ?? false;
+
+    $prefer = function (array $adminOrShared, array $medarbejder) use ($isAdmin, $resolveRoute) {
+        return $resolveRoute($isAdmin ? array_merge($adminOrShared, $medarbejder) : array_merge($medarbejder, $adminOrShared));
+    };
+
     $tabRoutes = [
-        'stamdata'          => $resolveRoute(['medarbejder.sager.edit', 'sager.edit', 'admin.sager.edit']),
-        'breve'             => $resolveRoute(['medarbejder.sager.breve', 'sager.breve', 'admin.sager.breve']),
-        'klientinformation' => $resolveRoute(['medarbejder.sager.klientinformation', 'sager.klientinformation']),
-        'historik'          => $resolveRoute(['medarbejder.sager.historik', 'sager.historik']),
-        'bogholderi'        => $resolveRoute(['medarbejder.sager.bogholderi', 'sager.bogholderi']),
-        'dokumenter'        => $resolveRoute(['medarbejder.sager.dokumenter', 'sager.dokumenter.index']),
+        'stamdata'          => $prefer(['admin.sager.edit', 'sager.edit'], ['medarbejder.sager.edit']),
+        'breve'             => $prefer(['admin.sager.breve', 'sager.breve'], ['medarbejder.sager.breve']),
+        'klientinformation' => $prefer(['admin.sager.klientinformation', 'sager.klientinformation'], ['medarbejder.sager.klientinformation']),
+        'historik'          => $prefer(['admin.sager.historik', 'sager.historik'], ['medarbejder.sager.historik']),
+        'bogholderi'        => $prefer(['admin.sager.bogholderi', 'sager.bogholderi'], ['medarbejder.sager.bogholderi']),
+        'dokumenter'        => $prefer(['admin.sager.dokumenter', 'sager.dokumenter.index'], ['medarbejder.sager.dokumenter']),
     ];
 
     $downloadAllUrl = $sag && $sag->exists && Route::has('sager.dokumenter.downloadAll')
