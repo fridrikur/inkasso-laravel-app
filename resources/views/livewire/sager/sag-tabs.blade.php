@@ -25,7 +25,7 @@
         'klientinformation' => $resolveRoute(['medarbejder.sager.klientinformation', 'sager.klientinformation']),
         'historik'          => $resolveRoute(['medarbejder.sager.historik', 'sager.historik']),
         'bogholderi'        => $resolveRoute(['medarbejder.sager.bogholderi', 'sager.bogholderi']),
-        'dokumenter'        => $resolveRoute(['medarbejder.sager.dokumenter', 'sager.dokumenter']),
+        'dokumenter'        => $resolveRoute(['medarbejder.sager.dokumenter', 'sager.dokumenter.index']),
     ];
 
     $downloadAllUrl = $sag && $sag->exists && Route::has('sager.dokumenter.downloadAll')

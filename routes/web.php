@@ -574,4 +574,4 @@ Route::middleware(['auth', 'role:Admin|Medarbejder'])
     });
     
 
-    Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
+Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
