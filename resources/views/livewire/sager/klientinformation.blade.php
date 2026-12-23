@@ -4,7 +4,7 @@
     @include('livewire.sager.partials.sag-header', [
         'sag' => $sag,
         'activeTab' => 'breve',
-        'title' => 'Sag #' . $sag->sagsnr . ' – Breve',
+        'title' => 'Sag #' . $sag->sagsnr . ' – Klient-information',
     ])
 
     <div style="background-color: var(--theme-sag-editor-bg);"
