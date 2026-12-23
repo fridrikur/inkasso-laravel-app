@@ -1,3 +1,14 @@
+<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
+     style="background-color: var(--theme-sag-editor-wrapper-bg);">
+
+    @include('livewire.sager.sag-header', [
+        'sag' => $sag,
+        'activeTab' => 'dokumenter',
+        'title' => 'Sag #' . $sag->sagsnr . ' – Dokumenter',
+    ])
+
+    <div style="background-color: var(--theme-sag-editor-bg);"
+         class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200 space-y-6">
 <div>
     @if($sag && $sag->exists)
         <div class="space-y-6">
@@ -64,4 +75,4 @@
             Du skal gemme sagen som kladde, før du kan uploade dokumenter.
         </div>
     @endif
-</div>
+</div></div>
