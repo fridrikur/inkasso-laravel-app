@@ -2,15 +2,20 @@
 
 namespace App\Livewire\Sager;
 
-use Livewire\Component;
-use App\Models\Sager;
 use App\Models\Dialog;
+use App\Models\DialogMessage;
+use App\Models\Sager;
 use Livewire\Attributes\On;
+use Livewire\Component;
 
 class SagTabs extends Component
 {
     public ?Sager $sag = null;
+
     public string $activeTab = 'stamdata';
+
+    /** @var array<string, bool> Faner der er blevet loadet i denne side-session */
+    public array $loadedTabs = [];
 
     public int $unreadKlientinfo = 0;
     public int $unreadHistorik = 0;
@@ -21,32 +26,39 @@ class SagTabs extends Component
     {
         $this->refreshBadges();
     }
-    
-    public function mount(?Sager $sag = null, ?string $activeTab = null)
+
+    #[On('dokumentChanged')]
+    public function refreshDokumenterCount(): void
+    {
+        // Re-render badge/tæller ved dokumentændringer
+    }
+
+    public function mount(?Sager $sag = null, ?string $activeTab = null): void
     {
         $this->sag = $sag;
-        
-        // 🟢 Behold den nuværende fane, hvis $activeTab ikke sendes med ved re-render
-        if ($activeTab !== null) {
+
+        if ($activeTab !== null && $activeTab !== '') {
             $this->activeTab = $activeTab;
         } elseif (empty($this->activeTab)) {
             $this->activeTab = 'stamdata';
         }
 
-        $this->refreshBadges();
-    }
+        // Load kun den aktive fane ved første side-load
+        $this->loadedTabs = [
+            $this->activeTab => true,
+        ];
 
-    #[On('dokumentChanged')]
-    public function refreshDokumenterCount(): void
-    {
-        // Livewire renderer automatisk komponenten igen, når denne metode kører
+        $this->refreshBadges();
     }
 
     public function selectTab(string $tab): void
     {
         $this->activeTab = $tab;
 
-        if (in_array($tab, ['klientinformation', 'bogholderi', 'historik'], true) && auth()->check() && $this->sag) {
+        // Cache fanen i hukommelsen (Livewire-state) indtil næste fulde side-reload
+        $this->loadedTabs[$tab] = true;
+
+        if (in_array($tab, ['klientinformation', 'bogholderi', 'historik'], true) && auth()->check() && $this->sag?->exists) {
             $userId = auth()->id();
 
             DialogMessage::whereHas('dialog', function ($q) use ($tab) {
@@ -58,7 +70,7 @@ class SagTabs extends Component
                 ->update(['read_at' => now()]);
         }
 
-        $this->refreshBadge();
+        $this->refreshBadges();
     }
 
     public function refreshBadges(): void
@@ -66,17 +78,21 @@ class SagTabs extends Component
         if (! $this->sag || ! $this->sag->exists) {
             $this->unreadKlientinfo = 0;
             $this->unreadBogholderi = 0;
-            $this->unreadHistorik   = 0;
+            $this->unreadHistorik = 0;
             return;
         }
 
         $user = auth()->user();
-        if (! $user) return;
+        if (! $user) {
+            return;
+        }
 
-        $dialogs = Dialog::where('sag_id', $this->sag->id)->get();
+        $dialogs = Dialog::where('sag_id', $this->sag->id)
+            ->whereIn('type', ['klientinformation', 'bogholderi', 'historik'])
+            ->get();
 
         $this->unreadKlientinfo = $dialogs->firstWhere('type', 'klientinformation')?->unreadForUser($user) ?? 0;
-        $this->unreadHistorik   = $dialogs->firstWhere('type', 'historik')?->unreadForUser($user) ?? 0;
+        $this->unreadHistorik = $dialogs->firstWhere('type', 'historik')?->unreadForUser($user) ?? 0;
         $this->unreadBogholderi = $dialogs->firstWhere('type', 'bogholderi')?->unreadForUser($user) ?? 0;
     }
 
