@@ -161,8 +161,8 @@
                                onclick="return window.triggerSagLeave(event)">
                                 <span>📂</span> Sager
                             </a>
-                            <a href="{{ route('medarbejder.sager.search') }}"
-                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('medarbejder.sager.search') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            <a href="{{ route('sager.search') }}"
+                               class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition {{ request()->routeIs('sager.search') ? 'bg-[var(--theme-primary)] text-white font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>🔍</span> Søg Sager
                             </a>
                         </div>
