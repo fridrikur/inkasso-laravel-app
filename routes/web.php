@@ -429,10 +429,6 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::get('/tekster', ShowTekster::class)->name('tekster.index');
         Route::get('/gdpr/sager-retention', SagerRetentionDashboard::class)->name('gdpr.sager.retention');
         
-        Route::get('/admin/sager/search', function () {
-            return view('livewire.admin.sager.search');
-        })->name('lukkede.sager.search');
-
         Route::get('/saved-search/{saved}/results', SavedSearchResults::class)->name('saved-search.results');
     
         Route::prefix('admin/import')
@@ -571,8 +567,13 @@ Route::middleware(['auth', 'role:Admin|Medarbejder'])
     });
 
 Route::middleware(['auth', 'verified', 'role:Admin|Medarbejder'])
-    ->get('/sager/search', SagSearch::class)
-    ->name('sager.search');
-    
+    ->group(function () {
+        Route::get('/sager/search', SagSearch::class)
+            ->name('sager.search');
 
-    Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
+        Route::get('/admin/sager/search', function () {
+            return view('livewire.admin.sager.search');
+        })->name('lukkede.sager.search');
+    });
+
+Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
