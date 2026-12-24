@@ -20,6 +20,9 @@ class Klientinformation extends Component
     public bool $showDeleteMessageModal = false;
     public ?int $messageToDeleteId = null;
 
+    public bool $hideHeader = false;
+    public bool $inDrawer = false;
+
     protected $listeners = [
         'klientinformationUpdated' => '$refresh',
         'dialogUpdated' => '$refresh',

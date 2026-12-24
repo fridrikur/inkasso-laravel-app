@@ -1,11 +1,13 @@
 <div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
      style="background-color: var(--theme-sag-editor-wrapper-bg);">
 
-    @include('livewire.sager.partials.sag-header', [
-        'sag' => $sag,
-        'activeTab' => 'klientinformation',
-        'title' => 'Sag #' . $sag->sagsnr . ' – Klient-information',
-    ])
+    @unless($hideHeader ?? ($inDrawer ?? false))
+        @include('livewire.sager.partials.sag-header', [
+            'sag' => $sag,
+            'activeTab' => 'klientinformation',
+            'title' => 'Sag #' . $sag->sagsnr . ' – Klient-information',
+        ])
+    @endunless
 
     <div style="background-color: var(--theme-sag-editor-bg);"
          class="rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200">
