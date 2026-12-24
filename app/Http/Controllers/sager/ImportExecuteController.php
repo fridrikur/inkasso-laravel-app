@@ -20,6 +20,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ImportExecuteController extends Controller
 {
+    private const IMPORT_BUBBLE_MARKER = 'EKSTRA IMPORT-OPLYSNINGER FRA CSV:';
+
     public function __construct(
         private readonly BelobService $belobService
     ) {}
@@ -518,7 +520,7 @@ class ImportExecuteController extends Controller
         $remainingData = array_diff_key($extraCsvData, array_flip($handledKeys));
 
         $sessionMarker = "[import_session:{$session->id}]";
-        $bubbleText = "📊 EKSTRA IMPORT-OPLYSNINGER FRA CSV:\n";
+        $bubbleText = '📊 ' . self::IMPORT_BUBBLE_MARKER . "\n";
         $bubbleText .= "----------------------------------------\n";
 
         if (! empty($monthlyLines)) {
@@ -543,21 +545,7 @@ class ImportExecuteController extends Controller
                 'type' => 'klientinformation',
             ]);
 
-            $alreadyExists = $dialog->messages()
-                ->where(function ($query) use ($sessionMarker, $trimmedText) {
-                    $query->where('tekst', 'like', "%{$sessionMarker}%")
-                        ->orWhere('tekst', $trimmedText);
-                })
-                ->exists();
-
-            if (! $alreadyExists) {
-                $dialog->messages()->create([
-                    'sender_id' => auth()->id() ?? 1,
-                    'tekst'     => $trimmedText,
-                    'dato'      => now(),
-                    'read_at'   => now(),
-                ]);
-            }
+            $this->upsertImportBubble($dialog, $trimmedText);
 
             return $trimmedText;
         } catch (\Exception $e) {
@@ -585,24 +573,43 @@ class ImportExecuteController extends Controller
                 'type' => 'historik',
             ]);
 
-            $alreadyExists = $dialog->messages()
-                ->where(function ($query) use ($sessionMarker, $historyText) {
-                    $query->where('tekst', 'like', "%{$sessionMarker}%")
-                        ->orWhere('tekst', $historyText);
-                })
-                ->exists();
-
-            if (! $alreadyExists) {
-                $dialog->messages()->create([
-                    'sender_id' => auth()->id() ?? 1,
-                    'tekst'     => $historyText,
-                    'dato'      => now(),
-                    'read_at'   => now(),
-                ]);
-            }
+            $this->upsertImportBubble($dialog, $historyText);
         } catch (\Exception $e) {
             Log::error("Kunne ikke oprette identisk historik-boble for sag #{$sag->sagsnr}: " . $e->getMessage());
         }
+    }
+
+    private function upsertImportBubble($dialog, string $text): void
+    {
+        $markerPattern = '%' . self::IMPORT_BUBBLE_MARKER . '%';
+
+        $existing = $dialog->messages()
+            ->where('tekst', 'like', $markerPattern)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'tekst'   => $text,
+                'dato'    => now(),
+                'read_at' => now(),
+            ]);
+
+            // Fjern eventuelle ældre dubletter fra tidligere importer på samme dialog
+            $dialog->messages()
+                ->where('tekst', 'like', $markerPattern)
+                ->where('id', '!=', $existing->id)
+                ->delete();
+
+            return;
+        }
+
+        $dialog->messages()->create([
+            'sender_id' => auth()->id() ?? 1,
+            'tekst'     => $text,
+            'dato'      => now(),
+            'read_at'   => now(),
+        ]);
     }
 
     private function handleDebitorImport(Sager $sag, array $mappedData, string $prefix, string $rolle): void
