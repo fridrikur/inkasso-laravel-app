@@ -31,48 +31,52 @@ class Dialog extends Model
         return $this->hasMany(DialogParticipant::class);
     }
 
-    public function unreadForUser($user)
+    public function unreadForUser($user): int
     {
         if (! $user) {
             return 0;
         }
 
-        // Kreditorer ser aldrig interne bogholderi- eller historik-tråde
-        if (in_array($this->type, ['bogholderi', 'historik'], true) && $user->hasRole('Kreditor')) {
+        if ($this->type === 'historik' && $user->hasRole('Kreditor') && ! $user->hasAnyRole(['Admin', 'Medarbejder'])) {
             return 0;
         }
 
-        if ($this->type === 'bogholderi') {
-            return $this->messages()
-                ->whereNull('read_at')
-                ->whereNotNull('sender_id')
-                ->where('sender_id', '!=', $user->id)
-                ->count();
+        $messages = $this->relationLoaded('messages')
+            ? $this->messages
+            : $this->messages()->with('sender.roles')->get();
+
+        // Regel 1: Hvis der samlet kun findes én besked (eller ingen) i dialogen
+        if ($messages->count() <= 1) {
+            return 0;
         }
 
-        if ($this->type === 'historik') {
-            // Samme regler som øvrige dialoger: ignorér system-/import-beskeder uden afsender
-            return $this->messages()
-                ->whereNull('read_at')
-                ->whereNotNull('sender_id')
-                ->where('sender_id', '!=', $user->id)
-                ->count();
+        // Regel 2: Hvis dialogen kun har Admin som afsender (typisk import)
+        $senders = $messages->map(fn ($m) => $m->sender)->filter();
+        $allMessagesHaveSender = $messages->every(fn ($m) => ! is_null($m->sender_id));
+        $onlyAdminSenders = $allMessagesHaveSender
+            && $senders->isNotEmpty()
+            && $senders->every(function ($sender) {
+                if (! method_exists($sender, 'hasRole')) {
+                    return false;
+                }
+
+                $isAdmin = $sender->hasRole('Admin');
+                $hasOtherRole = method_exists($sender, 'hasAnyRole')
+                    ? $sender->hasAnyRole(['Medarbejder', 'Kreditor'])
+                    : false;
+
+                return $isAdmin && ! $hasOtherRole;
+            });
+
+        if ($onlyAdminSenders) {
+            return 0;
         }
 
-        if ($this->type === 'klientinformation') {
-            $isKreditor = $user->hasRole('Kreditor');
-
-            return $this->messages()
-                ->whereNull('read_at')
-                ->where('sender_id', '!=', $user->id)
-                ->whereHas('sender.roles', function ($q) use ($isKreditor) {
-                    $isKreditor
-                        ? $q->where('name', '!=', 'Kreditor')
-                        : $q->where('name', 'Kreditor');
-                })
-                ->count();
-        }
-
-        return 0;
+        return $messages
+            ->whereNull('read_at')
+            ->filter(function ($message) use ($user) {
+                return is_null($message->sender_id) || (int) $message->sender_id !== (int) $user->id;
+            })
+            ->count();
     }
 }
