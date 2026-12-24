@@ -571,9 +571,9 @@ Route::middleware(['auth', 'verified', 'role:Admin|Medarbejder'])
         Route::get('/sager/search', SagSearch::class)
             ->name('sager.search');
 
-        Route::get('/admin/sager/search', function () {
-            return view('livewire.admin.sager.search');
-        })->name('lukkede.sager.search');
+        Route::get('/sager/gemte/search', function () {
+            return view('livewire.gemte.sager.search');
+        })->name('gemte.sager.search');
     });
 
 Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
