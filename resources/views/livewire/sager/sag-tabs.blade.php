@@ -5,13 +5,20 @@
     $user = auth()->user();
     $canSeeBreve = $user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['Admin', 'Medarbejder']);
 
-    $resolveRoute = function (array $candidates) use ($sag): string {
+    $isKreditorOnly = $user
+        && method_exists($user, 'hasRole')
+        && $user->hasRole('Kreditor')
+        && (! method_exists($user, 'hasAnyRole') || ! $user->hasAnyRole(['Admin', 'admin', 'Medarbejder', 'medarbejder']));
+
+    $canSeeInternalTabs = ! $isKreditorOnly;
+
+    $resolveUrl = function (array $candidates) use ($sag): string {
         if (! $sag || ! $sag->exists) {
             return '#';
         }
 
         foreach ($candidates as $name) {
-            if (Route::has($name)) {
+            if ($name && Route::has($name)) {
                 return route($name, $sag);
             }
         }
@@ -19,56 +26,39 @@
         return '#';
     };
 
-   @php
-    $prefer = function (array $primary, array $fallback = []): ?string {
-        foreach (array_merge($primary, $fallback) as $routeName) {
-            if (\Illuminate\Support\Facades\Route::has($routeName)) {
-                return $routeName;
-            }
-        }
+    $tabUrls = [
+        'stamdata' => $isKreditorOnly
+            ? $resolveUrl(['kreditor.sag.view', 'kreditor.sager.index'])
+            : $resolveUrl(['admin.sager.edit', 'sager.edit', 'medarbejder.sager.edit']),
 
-            return null;
-        };
+        'breve' => $isKreditorOnly
+            ? '#'
+            : $resolveUrl(['admin.sager.breve', 'sager.breve', 'medarbejder.sager.breve']),
 
-        $user = auth()->user();
-        $isKreditorOnly = $user
-            && $user->hasRole('Kreditor')
-            && ! $user->hasAnyRole(['Admin', 'admin', 'Medarbejder', 'medarbejder']);
+        'klientinformation' => $isKreditorOnly
+            ? $resolveUrl(['kreditor.sager.klientinformation'])
+            : $resolveUrl(['admin.sager.klientinformation', 'sager.klientinformation', 'medarbejder.sager.klientinformation']),
 
-        $tabRoutes = [
-            'stamdata' => $isKreditorOnly
-                ? $prefer(['kreditor.sag.view', 'kreditor.sager.index'])
-                : $prefer(['admin.sager.edit', 'sager.edit'], ['medarbejder.sager.edit']),
+        'historik' => $isKreditorOnly
+            ? '#'
+            : $resolveUrl(['admin.sager.historik', 'sager.historik', 'medarbejder.sager.historik']),
 
-            'breve' => $isKreditorOnly
-                ? null
-                : $prefer(['admin.sager.breve', 'sager.breve'], ['medarbejder.sager.breve']),
+        'bogholderi' => $isKreditorOnly
+            ? '#'
+            : $resolveUrl(['admin.sager.bogholderi', 'sager.bogholderi', 'medarbejder.sager.bogholderi']),
 
-            'klientinformation' => $isKreditorOnly
-                ? $prefer(['kreditor.sager.klientinformation'])
-                : $prefer(['admin.sager.klientinformation', 'sager.klientinformation'], ['medarbejder.sager.klientinformation']),
-
-            'historik' => $isKreditorOnly
-                ? null
-                : $prefer(['admin.sager.historik', 'sager.historik'], ['medarbejder.sager.historik']),
-
-            'bogholderi' => $isKreditorOnly
-                ? null
-                : $prefer(['admin.sager.bogholderi', 'sager.bogholderi'], ['medarbejder.sager.bogholderi']),
-
-            'dokumenter' => $isKreditorOnly
-                ? $prefer(['kreditor.sager.dokumenter', 'sager.dokumenter.index'])
-                : $prefer(['admin.sager.dokumenter', 'sager.dokumenter.index'], ['medarbejder.sager.dokumenter']),
-        ];
-    @endphp
+        'dokumenter' => $isKreditorOnly
+            ? $resolveUrl(['kreditor.sager.dokumenter', 'sager.dokumenter.index'])
+            : $resolveUrl(['admin.sager.dokumenter', 'sager.dokumenter.index', 'medarbejder.sager.dokumenter']),
+    ];
 
     $downloadAllUrl = $sag && $sag->exists && Route::has('sager.dokumenter.downloadAll')
         ? route('sager.dokumenter.downloadAll', $sag)
-        : (Route::has('medarbejder.sager.dokumenter.downloadAll') ? route('medarbejder.sager.dokumenter.downloadAll', $sag) : null);
+        : ($sag && $sag->exists && Route::has('medarbejder.sager.dokumenter.downloadAll') ? route('medarbejder.sager.dokumenter.downloadAll', $sag) : null);
 
     $printUrl = $sag && $sag->exists && Route::has('sager.print')
         ? route('sager.print', $sag)
-        : (Route::has('medarbejder.sager.print') ? route('medarbejder.sager.print', $sag) : null);
+        : ($sag && $sag->exists && Route::has('medarbejder.sager.print') ? route('medarbejder.sager.print', $sag) : null);
 @endphp
 
 <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap justify-between items-center gap-4">
@@ -76,7 +66,7 @@
 
         {{-- 1. SAGSSTAMME --}}
         <a
-            href="{{ $tabRoutes['stamdata'] }}"
+            href="{{ $tabUrls['stamdata'] }}"
             wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'stamdata' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
@@ -87,7 +77,7 @@
         {{-- 2. BREVE (Kun Admin & Medarbejder) --}}
         @if($canSeeBreve)
             <a
-                href="{{ $tabRoutes['breve'] }}"
+                href="{{ $tabUrls['breve'] }}"
                 class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                     {{ $activeTab === 'breve' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
             >
@@ -97,7 +87,7 @@
 
         {{-- 3. KLIENTINFORMATION --}}
         <a
-            href="{{ $tabRoutes['klientinformation'] }}"
+            href="{{ $tabUrls['klientinformation'] }}"
             wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'klientinformation' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
@@ -110,39 +100,41 @@
             @endif
         </a>
 
-        {{-- 4. HISTORIK --}}
-        <a
-            href="{{ $tabRoutes['historik'] }}"
-            wire:navigate
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'historik' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-        >
-            <span>📜 Historik</span>
-            @if(($unreadHistorik ?? 0) > 0)
-                <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                    +{{ $unreadHistorik }}
-                </span>
-            @endif
-        </a>
+        @if($canSeeInternalTabs)
+            {{-- 4. HISTORIK --}}
+            <a
+                href="{{ $tabUrls['historik'] }}"
+                wire:navigate
+                class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
+                    {{ $activeTab === 'historik' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+            >
+                <span>📜 Historik</span>
+                @if(($unreadHistorik ?? 0) > 0)
+                    <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                        +{{ $unreadHistorik }}
+                    </span>
+                @endif
+            </a>
 
-        {{-- 5. BOGHOLDERI --}}
-        <a
-            href="{{ $tabRoutes['bogholderi'] }}"
-            wire:navigate
-            class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
-                {{ $activeTab === 'bogholderi' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-        >
-            <span>💳 Bogholderi</span>
-            @if(($unreadBogholderi ?? 0) > 0)
-                <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
-                    +{{ $unreadBogholderi }}
-                </span>
-            @endif
-        </a>
+            {{-- 5. BOGHOLDERI --}}
+            <a
+                href="{{ $tabUrls['bogholderi'] }}"
+                wire:navigate
+                class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
+                    {{ $activeTab === 'bogholderi' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
+            >
+                <span>💳 Bogholderi</span>
+                @if(($unreadBogholderi ?? 0) > 0)
+                    <span class="bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
+                        +{{ $unreadBogholderi }}
+                    </span>
+                @endif
+            </a>
+        @endif
 
         {{-- 6. DOKUMENTER --}}
         <a
-            href="{{ $tabRoutes['dokumenter'] }}"
+            href="{{ $tabUrls['dokumenter'] }}"
             wire:navigate
             class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer select-none
                 {{ $activeTab === 'dokumenter' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
