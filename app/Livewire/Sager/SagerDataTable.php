@@ -10,9 +10,10 @@ use App\Models\Sager;
 use App\Models\Kreditorer;
 use App\Services\Search\SagerSearchService;
 use App\Traits\BuildsSagerQuery;
-use App\Traits\HasCrudModal; // 🟢 1. Tilføj trait
+use App\Traits\HasCrudModal;
 use Livewire\Attributes\Url; 
 use Illuminate\Support\Facades\Log;
+use App\Livewire\Concerns\SearchesSager;
 
 class SagerDataTable extends Component
 {
@@ -358,16 +359,11 @@ class SagerDataTable extends Component
 
     protected function applyFilters($query)
     {
-        if (!empty($this->search)) {
-            $search = trim($this->search);
-            $query->where(function ($sub) use ($search) {
-                $sub->where('sagers.sagsnr', 'like', "%{$search}%")
-                    ->orWhereHas('debitor', fn($d) => $d->where('debitors.navn', 'like', "%{$search}%"))
-                    ->orWhereHas('kreditor', fn($k) => $k->where('kreditors.navn', 'like', "%{$search}%"));
-            });
+        if (! empty($this->search)) {
+            $query = $this->applySagerQuickSearch($query, (string) $this->search);
         }
 
-        if (!empty($this->selectedKreditor)) {
+        if (! empty($this->selectedKreditor)) {
             $query->whereHas('kreditor', function ($k) {
                 $k->where('kreditors.navn', $this->selectedKreditor);
             });
