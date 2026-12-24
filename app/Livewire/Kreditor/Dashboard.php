@@ -3,15 +3,24 @@
 namespace App\Livewire\Kreditor;
 
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use App\Models\Sager;
+use App\Models\SagDokument;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use App\Models\afslutning;
 
 class Dashboard extends Component
 {
+    use WithFileUploads;
+
     public $kreditor;
     public $afslutninger;
     public string $search = '';
+
+    public bool $showDrawer = false;
+    public ?Sager $activeSag = null;
+    public $newDokument = null;
 
     public function performSearch()
     {
@@ -31,6 +40,69 @@ class Dashboard extends Component
     public function createSag()
     {
         return $this->redirectRoute('kreditor.sag.create', navigate: true);
+    }
+
+    public function openSag(int $sagId): void
+    {
+        $sag = $this->baseQuery()
+            ->with(['debitor', 'ktr', 'dokumenter'])
+            ->findOrFail($sagId);
+
+        $this->activeSag = $sag;
+        $this->newDokument = null;
+        $this->showDrawer = true;
+    }
+
+    public function closeSag(): void
+    {
+        $this->showDrawer = false;
+        $this->activeSag = null;
+        $this->newDokument = null;
+    }
+
+    public function uploadDokument(): void
+    {
+        if (! $this->activeSag || ! $this->newDokument) {
+            return;
+        }
+
+        $this->validate([
+            'newDokument' => ['file', 'max:20480'],
+        ]);
+
+        $path = $this->newDokument->store("sager/{$this->activeSag->id}/dokumenter");
+
+        SagDokument::create([
+            'sag_id'    => $this->activeSag->id,
+            'file_name' => $this->newDokument->getClientOriginalName(),
+            'file_path' => $path,
+            'file_size' => $this->newDokument->getSize(),
+            'user_id'   => Auth::id(),
+        ]);
+
+        $this->newDokument = null;
+        $this->activeSag->load('dokumenter');
+        $this->dispatch('dokumentChanged');
+    }
+
+    public function deleteDokument(int $dokumentId): void
+    {
+        if (! $this->activeSag) {
+            return;
+        }
+
+        $dok = $this->activeSag->dokumenter()->whereKey($dokumentId)->first();
+        if (! $dok) {
+            return;
+        }
+
+        if (! empty($dok->file_path) && Storage::exists($dok->file_path)) {
+            Storage::delete($dok->file_path);
+        }
+
+        $dok->delete();
+        $this->activeSag->load('dokumenter');
+        $this->dispatch('dokumentChanged');
     }
 
     private function baseQuery()
