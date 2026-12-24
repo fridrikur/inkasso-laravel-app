@@ -2,40 +2,7 @@
 
     <div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs"
          style="background-color: var(--theme-sag-editor-wrapper-bg);">
-
-        {{-- TOP NAVIGATION / TILBAGE KNAPPER --}}
-        <div class="flex items-center justify-between gap-4 pb-2 border-b border-slate-100">
-            <div class="flex items-center gap-2">
-                @role('Kreditor')
-                    <a
-                        href="{{ route('kreditor.sag.view', $sag->id) }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                    >
-                        <span>&larr; Tilbage til sag</span>
-                    </a>
-                    <a
-                        href="{{ route('kreditor.sager.index') }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                    >
-                        <span>📂 Sagsoversigt</span>
-                    </a>
-                @else
-                    <a
-                        href="{{ route('medarbejder.sager.edit', $sag->id) }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                    >
-                        <span>&larr; Tilbage til sag</span>
-                    </a>
-                    <a
-                        href="{{ route('medarbejder.sager.index') }}"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-xs"
-                    >
-                        <span>📂 Sagsoversigt</span>
-                    </a>
-                @endrole
-            </div>
-        </div>
-
+        
         {{-- FÆLLES HEADER + SAG-TABS --}}
         @include('livewire.sager.partials.sag-header', [
             'sag' => $sag,
