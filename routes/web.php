@@ -321,7 +321,6 @@ Route::middleware(['auth', 'verified', 'role:Admin'])
         Route::get('/sager/{sag}/historik', \App\Livewire\Sager\Historik::class)->name('sager.historik');
         Route::get('/sager/{sag}/klientinformation', Klientinformation::class)->name('sager.klientinformation');
         
-        Route::get('/sager/search', SagSearch::class)->name('admin.sager.search');
         Route::get('/admin/sager/import-log', ImportLogIndex::class)->name('sager.import.log');
         
         Route::post('/sager/import/{kreditor}/mapping', [ImportExecuteController::class, 'previewMapping'])
@@ -477,7 +476,6 @@ Route::middleware(['auth', 'role:Medarbejder'])
         Route::get('/dashboard', MedarbejderDashboard::class)->name('dashboard');
         Route::get('/sager', SagerIndex::class)->name('sager.index');
         Route::get('/sager/create', SagEditor::class)->name('sager.create');
-        Route::get('/sager/search', SagSearch::class)->name('medarbejder.sager.search');
         Route::get('/sager/{sag}/edit', SagEditor::class)->whereNumber('sag')->name('sager.edit');
 
         Route::get('/sager/{sag}/bogholderi', \App\Livewire\Sager\Bogholderi::class)->name('sager.bogholderi');
@@ -571,6 +569,10 @@ Route::middleware(['auth', 'role:Admin|Medarbejder'])
     ->group(function () {
         Route::get('/sager/{sag}/breve', VisBrev::class)->name('sager.breve');
     });
+
+Route::middleware(['auth', 'verified', 'role:Admin|Medarbejder'])
+    ->get('/sager/search', SagSearch::class)
+    ->name('sager.search');
     
 
     Route::get('/sager/{sag}/print', [SagerPrintController::class, 'show'])->name('sager.print');
