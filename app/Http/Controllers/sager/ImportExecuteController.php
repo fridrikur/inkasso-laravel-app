@@ -597,6 +597,7 @@ class ImportExecuteController extends Controller
                     'sender_id' => auth()->id() ?? 1,
                     'tekst'     => $historyText,
                     'dato'      => now(),
+                    'read_at'   => now(),
                 ]);
             }
         } catch (\Exception $e) {
