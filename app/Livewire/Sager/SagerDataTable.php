@@ -2,18 +2,16 @@
 
 namespace App\Livewire\Sager;
 
-use Livewire\Component;
-use Livewire\WithPagination;
-use Livewire\Attributes\On; 
-use Livewire\Attributes\Computed;
-use App\Models\Sager;
+use App\Livewire\Concerns\SearchesSager;
 use App\Models\Kreditorer;
-use App\Services\Search\SagerSearchService;
+use App\Models\Sager;
 use App\Traits\BuildsSagerQuery;
 use App\Traits\HasCrudModal;
-use Livewire\Attributes\Url; 
 use Illuminate\Support\Facades\Log;
-use App\Livewire\Concerns\SearchesSager;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 class SagerDataTable extends Component
 {
@@ -33,7 +31,7 @@ class SagerDataTable extends Component
 
     public ?int $statusId = null;
 
-    public int $perPage = 10; // 🟢 Tilføj denne for at undgå fejl med paginatoren
+    public int $perPage = 10;
 
     protected $paginationTheme = 'tailwind';
     public array $filters = [];
@@ -43,7 +41,7 @@ class SagerDataTable extends Component
     public string $confirmTitle = '';
     public string $confirmMessage = '';
     public string $confirmButtonText = 'Bekræft';
-    public string $confirmVariant = 'danger'; // 'danger' eller 'primary'
+    public string $confirmVariant = 'danger';
 
     #[Computed]
     public function modeCount(): int
@@ -54,29 +52,23 @@ class SagerDataTable extends Component
         return $query->count();
     }
 
-    /**
-     * 🟢 Dynamisk computed property til papirkurv-tælleren
-     */
     #[Computed]
     public function trashCount(): int
     {
         $query = $this->baseQuery()->onlyTrashed();
 
         if ($this->selectedKreditor) {
-            $query->whereHas('kreditor', fn($k) => $k->where('kreditors.navn', $this->selectedKreditor));
+            $query->whereHas('kreditor', fn ($k) => $k->where('kreditors.navn', $this->selectedKreditor));
         }
 
         return $query->count();
     }
 
-    /**
-     * 🟢 Dynamisk computed property til ulæste beskeder KUN fra Kreditorer
-     */
     #[Computed]
     public function unreadCount(): int
     {
         $kreditorRoleId = \Spatie\Permission\Models\Role::where('name', 'Kreditor')->value('id');
-        if (!$kreditorRoleId) {
+        if (! $kreditorRoleId) {
             return 0;
         }
 
@@ -109,15 +101,12 @@ class SagerDataTable extends Component
     #[Url(as: 'slettet')]
     public bool $sag_permanent_slettet = false;
 
-    
-
     public function mount()
     {
         if (request()->query('papirkurv') == 1) {
             $this->sag_smidt_i_papirkurven = true;
         }
 
-        // 🟢 Læs direkte fra URL'en i stedet for sessionen
         if (request()->query('slettet') == 1 || request()->query('deleted') == 1) {
             $this->sag_permanent_slettet = true;
         }
@@ -127,11 +116,6 @@ class SagerDataTable extends Component
         }
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | HasCrudModal påkrævede metoder (selvom Sager ikke har form-modal her)
-    |--------------------------------------------------------------------------
-    */
     public function resetForm(): void
     {
         $this->editingId = null;
@@ -142,11 +126,6 @@ class SagerDataTable extends Component
         // Ikke relevant for sager her, da redigering sker via sags-redigeringssiden
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Sletning tilpasset HasCrudModal ($deletingId / $showDeleteModal)
-    |--------------------------------------------------------------------------
-    */
     public function confirmDeleteModal($id = null): void
     {
         $this->resetValidation();
@@ -174,7 +153,9 @@ class SagerDataTable extends Component
 
     public function deleteSag()
     {
-        if (!$this->deletingId) return;
+        if (! $this->deletingId) {
+            return;
+        }
 
         $sag = Sager::withTrashed()->findOrFail($this->deletingId);
 
@@ -190,33 +171,8 @@ class SagerDataTable extends Component
         $this->showDeleteModal = false;
 
         if ($sag->trashed()) {
-            // 🟢 Ryd relaterede tabeller op før permanent sletning (undgår foreign key fejl)
             \DB::transaction(function () use ($sag) {
-                $sagId = $sag->id;
-
-                \App\Models\SagLock::where('sag_id', $sagId)->delete();
-                
-                if (class_exists(\App\Models\SagEditRequest::class)) {
-                    \App\Models\SagEditRequest::where('sag_id', $sagId)->delete();
-                }
-
-                $sag->debitor()->detach();
-                $sag->kreditor()->detach();
-                $sag->sagsbehandler()->detach();
-                $sag->konsulent()?->detach();
-                $sag->tokens()->detach();
-
-                $sag->status()->detach();
-                $sag->ktr()->detach();
-                $sag->bemaerkning()->detach();
-                $sag->afslutning()->detach();
-                $sag->udlaeg()->detach();
-
-                $sag->dialogs()->delete();
-                $sag->dokumenter()->delete();
-                $sag->activities()->delete();
-
-                $sag->forceDelete();
+                $this->performPermanentDelete($sag);
             });
 
             $toastMsg = 'Sagen er slettet permanent.';
@@ -238,59 +194,11 @@ class SagerDataTable extends Component
         }
     }
 
-    // (Resten af dine eksisterende metoder som mount, baseQuery, render, restoreSag osv. bevares uændret herunder...)
-    protected function query()
-    {
-        return Sager::query()
-            ->with([
-                'debitor',
-                'kreditor',
-                'ktr',
-            ])
-            ->when(
-                trim($this->search) !== '',
-                function ($query) {
-                    $search = trim($this->search);
-
-                    $query->where(function ($q) use ($search) {
-                        $q->where('sagsnr', 'like', "%{$search}%")
-
-                            ->orWhereHas(
-                                'debitor',
-                                function ($q) use ($search) {
-                                    $q->where(
-                                        'navn',
-                                        'like',
-                                        "%{$search}%"
-                                    );
-                                }
-                            )
-
-                            ->orWhereHas(
-                                'kreditor',
-                                function ($q) use ($search) {
-                                    $q->where(
-                                        'navn',
-                                        'like',
-                                        "%{$search}%"
-                                    );
-                                }
-                            );
-                    });
-                }
-            )
-            ->orderBy(
-                $this->sortField,
-                $this->sortDirection
-            )
-            ->orderByDesc('id');
-    }
-
     protected function baseQuery()
     {
         return $this->baseSagerQuery();
     }
-    
+
     protected function applyMode($query)
     {
         switch ($this->mode) {
@@ -306,19 +214,19 @@ class SagerDataTable extends Component
             case 'active':
                 $query->whereNull('sagers.afsluttet');
                 break;
-            
+
             case 'unhandled':
                 $query->where(function ($q) {
                     $q->whereDoesntHave('activities')
-                      ->orWhereHas('activities', function ($sub) {
-                          $sub->whereNull('last_viewed_at')
-                              ->whereNull('last_edited_at')
-                              ->whereNull('heartbeat_at')
-                              ->where(function ($x) {
-                                  $x->whereNull('is_editing')
-                                    ->orWhere('is_editing', false);
-                              });
-                      });
+                        ->orWhereHas('activities', function ($sub) {
+                            $sub->whereNull('last_viewed_at')
+                                ->whereNull('last_edited_at')
+                                ->whereNull('heartbeat_at')
+                                ->where(function ($x) {
+                                    $x->whereNull('is_editing')
+                                        ->orWhere('is_editing', false);
+                                });
+                        });
                 });
                 break;
 
@@ -330,14 +238,14 @@ class SagerDataTable extends Component
             case 'live_editing':
                 $query->whereHas('activities', function ($q) {
                     $q->where('is_editing', true)
-                      ->where('heartbeat_at', '>=', now()->subMinutes(2));
+                        ->where('heartbeat_at', '>=', now()->subMinutes(2));
                 });
                 break;
 
             case 'unread_messages':
                 $query->whereHas('dialogs.messages', function ($q) {
                     $q->whereNull('read_at')
-                      ->whereHas('sender.roles', fn($r) => $r->where('name', 'Kreditor'));
+                        ->whereHas('sender.roles', fn ($r) => $r->where('name', 'Kreditor'));
                 });
                 break;
 
@@ -349,7 +257,7 @@ class SagerDataTable extends Component
 
             case 'status':
                 if ($this->statusId) {
-                    $query->whereHas('status', fn($s) => $s->where('status.id', $this->statusId));
+                    $query->whereHas('status', fn ($s) => $s->where('status.id', $this->statusId));
                 }
                 break;
         }
@@ -376,32 +284,17 @@ class SagerDataTable extends Component
     {
         $start = microtime(true);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Base query + mode
-        |--------------------------------------------------------------------------
-        */
-
-        $baseModeQuery = $this->applyMode(
-            $this->baseQuery()
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Filters & search
-        |--------------------------------------------------------------------------
-        */
-
+        $baseModeQuery = $this->applyMode($this->baseQuery());
         $query = $this->applyFilters($baseModeQuery);
 
-        $query = app(SagerSearchService::class)
-            ->apply($query, $this->filters);
+        $nonEmptyFilters = array_filter(
+            $this->filters,
+            fn ($v) => $v !== null && $v !== '' && $v !== []
+        );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Relations, unread messages & sorting
-        |--------------------------------------------------------------------------
-        */
+        if (! empty($nonEmptyFilters)) {
+            $query = $this->applySagerFilters($query, $nonEmptyFilters);
+        }
 
         $kreditorRoleId = cache()->remember('role_id_kreditor', 3600, fn () =>
             \Spatie\Permission\Models\Role::where('name', 'Kreditor')->value('id')
@@ -423,13 +316,12 @@ class SagerDataTable extends Component
             ? strtolower($this->sortDirection)
             : 'desc';
 
-        // 🟢 Håndter sortering sikkert (hvis der klikkes på kreditor, falder den tilbage på sagers.id eller ignorerer SQL-fejlen)
         if ($this->sortField === 'kreditors.navn') {
             $query->orderBy('sagers.id', $this->sortDirection);
         } else {
             $query->orderBy($sortField, $sortDirection);
         }
-        
+
         $query = $query
             ->with([
                 'debitor',
@@ -459,12 +351,6 @@ class SagerDataTable extends Component
 
         $sagers = $query->paginate($this->perPage);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Debug timing
-        |--------------------------------------------------------------------------
-        */
-
         $time = round((microtime(true) - $start) * 1000, 2);
 
         logger()->info('SagerDataTable render time', [
@@ -482,45 +368,17 @@ class SagerDataTable extends Component
                 'modeCount' => $sagers->total(),
             ]
         );
-    }   
+    }
 
     public function placeholder()
     {
         return <<<'HTML'
         <div class="space-y-6 relative min-h-[60vh] animate-pulse">
-            {{-- Loader Besked Banner --}}
             <div class="flex items-center gap-3 rounded-2xl bg-indigo-50/80 border border-indigo-100 p-4 text-indigo-900 shadow-sm">
                 <div class="h-5 w-5 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent shrink-0"></div>
                 <div>
                     <p class="text-sm font-bold">Henter sagsarkiv og portefølje...</p>
                     <p class="text-xs text-indigo-700/80">Analyserer relationer, kreditorer og igangværende sager.</p>
-                </div>
-            </div>
-
-            {{-- Header Skeleton --}}
-            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div class="space-y-2">
-                    <div class="h-8 w-64 bg-slate-200 rounded-xl"></div>
-                    <div class="h-4 w-96 bg-slate-100 rounded-lg"></div>
-                </div>
-                <div class="h-11 w-32 bg-slate-200 rounded-xl"></div>
-            </div>
-
-            {{-- Tabs Skeleton --}}
-            <div class="flex gap-2 border-b border-slate-200 pb-3">
-                <div class="h-9 w-24 bg-slate-200 rounded-xl"></div>
-                <div class="h-9 w-28 bg-slate-200 rounded-xl"></div>
-                <div class="h-9 w-28 bg-slate-200 rounded-xl"></div>
-            </div>
-
-            {{-- Table Skeleton --}}
-            <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden p-6 space-y-4">
-                <div class="h-10 w-full bg-slate-100 rounded-xl"></div>
-                <div class="space-y-3">
-                    <div class="h-12 w-full bg-slate-100 rounded-lg"></div>
-                    <div class="h-12 w-full bg-slate-100 rounded-lg"></div>
-                    <div class="h-12 w-full bg-slate-100 rounded-lg"></div>
-                    <div class="h-12 w-full bg-slate-100 rounded-lg"></div>
                 </div>
             </div>
         </div>
@@ -652,7 +510,7 @@ class SagerDataTable extends Component
             $this->sortDirection = 'asc';
         }
 
-        $this->resetPage(); // Nulstil paginering ved sortering
+        $this->resetPage();
     }
 
     public function loadKreditorStats(): void
@@ -682,7 +540,6 @@ class SagerDataTable extends Component
             ])
             ->toArray();
 
-        // 🟢 Inkluder også applyFilters her, så tælleren reagerer på søgning og kreditor-filter
         $fullyFilteredQuery = $this->applyFilters($filteredQuery);
         $this->modeCount = (clone $fullyFilteredQuery)->count();
     }
@@ -691,13 +548,13 @@ class SagerDataTable extends Component
     {
         $this->selectedKreditor = $kreditorNavn;
         $this->resetPage();
-        $this->loadKreditorStats(); // 🟢 Opdater tællere ved kreditor-filter
+        $this->loadKreditorStats();
     }
-    
+
     public function setMode(string $mode): void
     {
         $this->mode = $mode;
         $this->resetPage();
-        $this->loadKreditorStats(); // 🟢 Opdater tællere ved fane-skift
+        $this->loadKreditorStats();
     }
- }
+}
