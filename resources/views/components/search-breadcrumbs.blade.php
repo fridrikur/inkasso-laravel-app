@@ -7,8 +7,8 @@
         ],
         [
             'label' => 'Fri søgning',
-            'route' => 'admin.sager.search',
-            'active' => request()->routeIs('admin.sager.search'),
+            'route' => 'sager.search',
+            'active' => request()->routeIs(['sager.search', 'admin.sager.search', 'medarbejder.sager.search']),
         ],
     ];
 @endphp

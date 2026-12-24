@@ -280,8 +280,14 @@
                                         </div>
                                     </div>
 
-                                    <a href="{{ route('sager.search') }}"
-                                       class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs('sager.search') ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                                    @php
+                                        $searchRoute = request()->routeIs('medarbejder.*') && Route::has('medarbejder.sager.search')
+                                            ? 'medarbejder.sager.search'
+                                            : (Route::has('admin.sager.search') ? 'admin.sager.search' : 'sager.search');
+                                    @endphp
+
+                                    <a href="{{ route($searchRoute) }}"
+                                    class="flex items-center gap-2.5 px-4 py-2 font-semibold transition {{ request()->routeIs(['sager.search', 'admin.sager.search', 'medarbejder.sager.search']) ? 'text-white bg-slate-800' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                         <span>🔍</span> Søg Sager
                                     </a>
 
