@@ -19,36 +19,48 @@
         return '#';
     };
 
-   $user = auth()->user();
-    $isKreditorOnly = $user
-        && $user->hasRole('Kreditor')
-        && ! $user->hasAnyRole(['Admin', 'admin', 'Medarbejder', 'medarbejder']);
+   @php
+    $prefer = function (array $primary, array $fallback = []): ?string {
+        foreach (array_merge($primary, $fallback) as $routeName) {
+            if (\Illuminate\Support\Facades\Route::has($routeName)) {
+                return $routeName;
+            }
+        }
 
-    $tabRoutes = [
-        'stamdata' => $isKreditorOnly
-            ? $prefer(['kreditor.sager.view', 'kreditor.sager.index'])
-            : $prefer(['admin.sager.edit', 'sager.edit'], ['medarbejder.sager.edit']),
+            return null;
+        };
 
-        'breve' => $isKreditorOnly
-            ? null
-            : $prefer(['admin.sager.breve', 'sager.breve'], ['medarbejder.sager.breve']),
+        $user = auth()->user();
+        $isKreditorOnly = $user
+            && $user->hasRole('Kreditor')
+            && ! $user->hasAnyRole(['Admin', 'admin', 'Medarbejder', 'medarbejder']);
 
-        'klientinformation' => $isKreditorOnly
-            ? $prefer(['kreditor.sager.klientinformation'])
-            : $prefer(['admin.sager.klientinformation', 'sager.klientinformation'], ['medarbejder.sager.klientinformation']),
+        $tabRoutes = [
+            'stamdata' => $isKreditorOnly
+                ? $prefer(['kreditor.sag.view', 'kreditor.sager.index'])
+                : $prefer(['admin.sager.edit', 'sager.edit'], ['medarbejder.sager.edit']),
 
-        'historik' => $isKreditorOnly
-            ? null
-            : $prefer(['admin.sager.historik', 'sager.historik'], ['medarbejder.sager.historik']),
+            'breve' => $isKreditorOnly
+                ? null
+                : $prefer(['admin.sager.breve', 'sager.breve'], ['medarbejder.sager.breve']),
 
-        'bogholderi' => $isKreditorOnly
-            ? null
-            : $prefer(['admin.sager.bogholderi', 'sager.bogholderi'], ['medarbejder.sager.bogholderi']),
+            'klientinformation' => $isKreditorOnly
+                ? $prefer(['kreditor.sager.klientinformation'])
+                : $prefer(['admin.sager.klientinformation', 'sager.klientinformation'], ['medarbejder.sager.klientinformation']),
 
-        'dokumenter' => $isKreditorOnly
-            ? $prefer(['kreditor.sager.dokumenter', 'sager.dokumenter.index'])
-            : $prefer(['admin.sager.dokumenter', 'sager.dokumenter.index'], ['medarbejder.sager.dokumenter']),
-    ];
+            'historik' => $isKreditorOnly
+                ? null
+                : $prefer(['admin.sager.historik', 'sager.historik'], ['medarbejder.sager.historik']),
+
+            'bogholderi' => $isKreditorOnly
+                ? null
+                : $prefer(['admin.sager.bogholderi', 'sager.bogholderi'], ['medarbejder.sager.bogholderi']),
+
+            'dokumenter' => $isKreditorOnly
+                ? $prefer(['kreditor.sager.dokumenter', 'sager.dokumenter.index'])
+                : $prefer(['admin.sager.dokumenter', 'sager.dokumenter.index'], ['medarbejder.sager.dokumenter']),
+        ];
+    @endphp
 
     $downloadAllUrl = $sag && $sag->exists && Route::has('sager.dokumenter.downloadAll')
         ? route('sager.dokumenter.downloadAll', $sag)
