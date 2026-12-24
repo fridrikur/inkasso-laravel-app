@@ -1,9 +1,9 @@
 @php
     $items = [
         [
-            'label' => 'Gemte søgninger',
-            'route' => 'gemte.sager.search',
-            'active' => request()->routeIs('gemte.sager.search'),
+            'label' => 'Låste søgninger',
+            'route' => 'lukkede.sager.search',
+            'active' => request()->routeIs('lukkede.sager.search'),
         ],
         [
             'label' => 'Fri søgning',
