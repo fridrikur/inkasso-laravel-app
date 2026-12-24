@@ -144,12 +144,13 @@
 
                                     {{-- HANDLING --}}
                                     <td class="py-3.5 px-5 sm:px-6 text-right">
-                                        <a 
-                                            href="{{ route('kreditor.sag.view', $sag->id) }}" 
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 text-indigo-600 font-bold text-[11px] transition"
+                                        <button
+                                            type="button"
+                                            wire:click="openSag({{ $sag->id }})"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 text-indigo-600 font-bold text-[11px] transition cursor-pointer"
                                         >
                                             <span>Åbn</span>
-                                        </a>
+                                        </button>
                                     </td>
                                 </tr>
                             @empty
@@ -273,5 +274,5 @@
             </div>
         </div>
     @endif
-
+@include('livewire.sager.partials.drawer')
 </div>
