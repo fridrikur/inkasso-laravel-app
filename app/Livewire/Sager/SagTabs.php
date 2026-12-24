@@ -59,7 +59,10 @@ class SagTabs extends Component
                 ->where('type', $tab);
         })
             ->whereNull('read_at')
-            ->where('sender_id', '!=', auth()->id())
+            ->where(function ($q) {
+                $q->whereNull('sender_id')
+                    ->orWhere('sender_id', '!=', auth()->id());
+            })
             ->update(['read_at' => now()]);
     }
 

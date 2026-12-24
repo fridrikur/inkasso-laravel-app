@@ -37,41 +37,38 @@ class Dialog extends Model
             return 0;
         }
 
-        // 1️⃣ BOGHOLDERI & HISTORIK: Kun for konsulenter (interne brugere)
-        if (in_array($this->type, ['bogholderi', 'historik'])) {
-            
-            // Kreditorer/eksterne ser aldrig ulæste beskeder her
-            if ($user->hasRole('Kreditor')) {
-                return 0;
-            }
+        // Kreditorer ser aldrig interne bogholderi- eller historik-tråde
+        if (in_array($this->type, ['bogholderi', 'historik'], true) && $user->hasRole('Kreditor')) {
+            return 0;
+        }
 
-            // Konsulenter ser alle ulæste beskeder i tråden, som de IKKE selv har skrevet
+        if ($this->type === 'bogholderi') {
             return $this->messages()
                 ->whereNull('read_at')
+                ->whereNotNull('sender_id')
                 ->where('sender_id', '!=', $user->id)
                 ->count();
         }
 
-        // 2️⃣ KLIENTINFORMATION: Konsulent <-> Sagsbehandler (Kreditor)
+        if ($this->type === 'historik') {
+            // Samme regler som øvrige dialoger: ignorér system-/import-beskeder uden afsender
+            return $this->messages()
+                ->whereNull('read_at')
+                ->whereNotNull('sender_id')
+                ->where('sender_id', '!=', $user->id)
+                ->count();
+        }
+
         if ($this->type === 'klientinformation') {
+            $isKreditor = $user->hasRole('Kreditor');
 
-            if ($user->hasRole('Kreditor')) {
-                // Sagsbehandler hos Kreditor ser ulæste beskeder fra interne konsulenter/admin
-                return $this->messages()
-                    ->whereNull('read_at')
-                    ->where('sender_id', '!=', $user->id)
-                    ->whereHas('sender.roles', function ($q) {
-                        $q->where('name', '!=', 'Kreditor');
-                    })
-                    ->count();
-            }
-
-            // Interne konsulenter ser ulæste beskeder fra Kreditor
             return $this->messages()
                 ->whereNull('read_at')
                 ->where('sender_id', '!=', $user->id)
-                ->whereHas('sender.roles', function ($q) {
-                    $q->where('name', 'Kreditor');
+                ->whereHas('sender.roles', function ($q) use ($isKreditor) {
+                    $isKreditor
+                        ? $q->where('name', '!=', 'Kreditor')
+                        : $q->where('name', 'Kreditor');
                 })
                 ->count();
         }
