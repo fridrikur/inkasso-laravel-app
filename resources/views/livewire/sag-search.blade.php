@@ -106,8 +106,19 @@
                                 @if($activeSag->stelnr) · Stelnr/plade: {{ $activeSag->stelnr }} @endif
                             </span>
                         </div>
+                        @php
+                            $user = auth()->user();
+                            $isAdmin = $user?->hasAnyRole(['Admin', 'admin']) ?? false;
+
+                            $editUrl = (! $isAdmin && request()->routeIs('medarbejder.*') && \Illuminate\Support\Facades\Route::has('medarbejder.sager.edit'))
+                                ? route('medarbejder.sager.edit', $activeSag->id)
+                                : ((! $isAdmin && $user?->hasRole('Medarbejder') && \Illuminate\Support\Facades\Route::has('medarbejder.sager.edit'))
+                                    ? route('medarbejder.sager.edit', $activeSag->id)
+                                    : route('sager.edit', $activeSag->id));
+                        @endphp
+
                         <a
-                            href="{{ url('/sager/' . $activeSag->id . '/edit') }}"
+                            href="{{ $editUrl }}"
                             class="px-3.5 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
                         >
                             Åbn / Redigér sag
