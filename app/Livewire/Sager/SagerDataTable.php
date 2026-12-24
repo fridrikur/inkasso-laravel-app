@@ -17,7 +17,7 @@ use App\Livewire\Concerns\SearchesSager;
 
 class SagerDataTable extends Component
 {
-    use WithPagination, BuildsSagerQuery, HasCrudModal; // 🟢 2. Indsæt trait
+    use WithPagination, BuildsSagerQuery, HasCrudModal, SearchesSager;
 
     public string $sortField = 'sagers.id';
     public string $sortDirection = 'desc';
