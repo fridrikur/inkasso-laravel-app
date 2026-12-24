@@ -7,7 +7,7 @@
         : 'bg-indigo-600 hover:bg-indigo-700 text-white';
 @endphp
 
-<div class="relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/80 shadow-xs {{ $isKreditorUser ? 'bg-slate-50/70' : '' }}"
+<div class="{{ $isKreditorUser ? 'space-y-4' : 'relative rounded-3xl p-6 sm:p-8 space-y-6 transition-colors duration-200 border border-slate-200/60 shadow-xs' }}"
      style="{{ $wrapperStyle }}">
 
     @unless($hideHeader ?? ($inDrawer ?? false))
@@ -18,7 +18,7 @@
         ])
     @endunless
 
-    <div class="{{ $isKreditorUser ? 'bg-white' : '' }} rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200 space-y-5"
+    <div class="{{ $isKreditorUser ? 'space-y-5' : 'rounded-2xl border border-slate-200/80 p-6 shadow-sm transition-colors duration-200 space-y-5' }}"
          style="{{ $cardStyle }}">
 
         <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
