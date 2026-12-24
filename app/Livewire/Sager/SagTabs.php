@@ -40,13 +40,32 @@ class SagTabs extends Component
             $this->activeTab = 'stamdata';
         }
 
+        if ($this->isKreditorOnly() && in_array($this->activeTab, ['bogholderi', 'historik'], true)) {
+            abort(403, 'Adgang nægtet.');
+        }
+
         $this->markTabAsRead($this->activeTab);
         $this->refreshBadges();
     }
 
+    protected function isKreditorOnly(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        return $user->hasRole('Kreditor')
+            && ! $user->hasAnyRole(['Admin', 'admin', 'Medarbejder', 'medarbejder']);
+    }
+
     protected function markTabAsRead(string $tab): void
     {
-        if (! in_array($tab, ['klientinformation', 'bogholderi', 'historik'], true)) {
+        $allowedTabs = $this->isKreditorOnly()
+            ? ['klientinformation']
+            : ['klientinformation', 'bogholderi', 'historik'];
+
+        if (! in_array($tab, $allowedTabs, true)) {
             return;
         }
 
@@ -80,17 +99,29 @@ class SagTabs extends Component
             return;
         }
 
+        $isKreditorOnly = $this->isKreditorOnly();
+
+        $types = $isKreditorOnly
+            ? ['klientinformation']
+            : ['klientinformation', 'bogholderi', 'historik'];
+
         $dialogs = Dialog::where('sag_id', $this->sag->id)
-            ->whereIn('type', ['klientinformation', 'bogholderi', 'historik'])
+            ->whereIn('type', $types)
             ->get();
 
         $this->unreadKlientinfo = $dialogs->firstWhere('type', 'klientinformation')?->unreadForUser($user) ?? 0;
-        $this->unreadHistorik = $dialogs->firstWhere('type', 'historik')?->unreadForUser($user) ?? 0;
-        $this->unreadBogholderi = $dialogs->firstWhere('type', 'bogholderi')?->unreadForUser($user) ?? 0;
+        $this->unreadHistorik = $isKreditorOnly
+            ? 0
+            : ($dialogs->firstWhere('type', 'historik')?->unreadForUser($user) ?? 0);
+        $this->unreadBogholderi = $isKreditorOnly
+            ? 0
+            : ($dialogs->firstWhere('type', 'bogholderi')?->unreadForUser($user) ?? 0);
     }
 
     public function render()
     {
-        return view('livewire.sager.sag-tabs');
+        return view('livewire.sager.sag-tabs', [
+            'canSeeInternalTabs' => ! $this->isKreditorOnly(),
+        ]);
     }
 }
