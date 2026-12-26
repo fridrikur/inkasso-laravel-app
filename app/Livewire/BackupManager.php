@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
-use Livewire\Component;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Livewire\Component;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class BackupManager extends Component
@@ -22,14 +24,15 @@ class BackupManager extends Component
         try {
             Artisan::call('db:backup');
             $this->dispatch('toast', message: 'Ny database-backup blev oprettet!', type: 'success', icon: 'check');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::error('BackupManager::runBackup fejl: ' . $e->getMessage());
             $this->dispatch('toast', message: 'Fejl under backup: ' . $e->getMessage(), type: 'error', icon: 'error');
         }
     }
 
     public function confirmRestore(string $filename): void
     {
-        $this->selectedBackupForRestore = $filename;
+        $this->selectedBackupForRestore = basename($filename);
         $this->showRestoreModal = true;
     }
 
@@ -41,13 +44,14 @@ class BackupManager extends Component
 
     public function restoreBackup(): void
     {
-        if (!$this->selectedBackupForRestore) {
+        if (! $this->selectedBackupForRestore) {
             return;
         }
 
-        $filePath = storage_path('app/backups/' . basename($this->selectedBackupForRestore));
+        $safeFilename = basename($this->selectedBackupForRestore);
+        $filePath = storage_path('app/backups/' . $safeFilename);
 
-        if (!File::exists($filePath)) {
+        if (! File::exists($filePath)) {
             $this->dispatch('toast', message: 'Backupfilen blev ikke fundet.', type: 'error', icon: 'error');
             $this->cancelRestore();
             return;
@@ -57,15 +61,17 @@ class BackupManager extends Component
 
         try {
             $config = config('database.connections.mysql');
-            $password = $config['password'] ? "-p'" . addslashes($config['password']) . "'" : '';
+            $env = ! empty($config['password'])
+                ? 'MYSQL_PWD=' . escapeshellarg((string) $config['password']) . ' '
+                : '';
 
             $command = sprintf(
-                'mysql -u%s %s -h%s -P%s %s < %s',
-                escapeshellarg($config['username']),
-                $password,
-                escapeshellarg($config['host']),
-                escapeshellarg($config['port']),
-                escapeshellarg($config['database']),
+                '%smysql -u%s -h%s -P%s %s < %s 2>&1',
+                $env,
+                escapeshellarg((string) $config['username']),
+                escapeshellarg((string) $config['host']),
+                escapeshellarg((string) ($config['port'] ?? 3306)),
+                escapeshellarg((string) $config['database']),
                 escapeshellarg($filePath)
             );
 
@@ -75,51 +81,62 @@ class BackupManager extends Component
 
             $executionTime = round(microtime(true) - $startTime, 2);
 
-            if ($returnVar === 0) {
-                // Beregn statistik ud fra den nyligt importerede database
-                $tables = DB::select('SHOW TABLES');
-                $dbName = $config['database'];
-                $tableColumnName = "Tables_in_{$dbName}";
-                
-                $totalRows = 0;
-                $tableDetails = [];
+            if ($returnVar !== 0) {
+                Log::error('BackupManager::restoreBackup fejl via mysql CLI', [
+                    'file' => $safeFilename,
+                    'exit_code' => $returnVar,
+                    'output' => implode("\n", $output),
+                ]);
 
-                foreach ($tables as $tableObj) {
-                    $tableName = $tableObj->$tableColumnName ?? current((array)$tableObj);
-                    $rowCount = DB::table($tableName)->count();
-                    $totalRows += $rowCount;
-                    $tableDetails[] = [
-                        'name' => $tableName,
-                        'rows' => $rowCount,
-                    ];
-                }
-
-                $fileSize = File::size($filePath);
-
-                // Gem statistik til visning i modal
-                $this->restoreStats = [
-                    'filename' => $this->selectedBackupForRestore,
-                    'file_size' => $this->formatSize($fileSize),
-                    'execution_time' => $executionTime . ' sek.',
-                    'table_count' => count($tables),
-                    'total_rows' => number_format($totalRows, 0, ',', '.'),
-                    'tables' => $tableDetails,
-                ];
-
-                $this->showRestoreModal = false;
-                $this->showStatsModal = true;
-
-                // Udsend Toast notification
-                $this->dispatch('toast', 
-                    message: "Databasen blev gendannet! ({$totalRows} rækker importeret over " . count($tables) . " tabeller)", 
-                    type: 'success', 
-                    icon: 'check'
-                );
-            } else {
-                $this->dispatch('toast', message: 'Fejl under importen via mysql CLI.', type: 'error', icon: 'error');
+                $this->dispatch('toast', message: 'Fejl under importen via mysql CLI. Tjek loggen for detaljer.', type: 'error', icon: 'error');
                 $this->cancelRestore();
+                return;
             }
-        } catch (\Exception $e) {
+
+            // Ryd cache så dashboard-stats og field-settings passer med den gendannede database
+            Artisan::call('cache:clear');
+
+            // Beregn statistik ud fra den nyligt importerede database
+            $tables = DB::select('SHOW TABLES');
+            $dbName = $config['database'];
+            $tableColumnName = "Tables_in_{$dbName}";
+
+            $totalRows = 0;
+            $tableDetails = [];
+
+            foreach ($tables as $tableObj) {
+                $tableName = $tableObj->$tableColumnName ?? current((array) $tableObj);
+                $rowCount = DB::table($tableName)->count();
+                $totalRows += $rowCount;
+                $tableDetails[] = [
+                    'name' => $tableName,
+                    'rows' => $rowCount,
+                ];
+            }
+
+            $fileSize = File::size($filePath);
+
+            // Gem statistik til visning i modal
+            $this->restoreStats = [
+                'filename' => $safeFilename,
+                'file_size' => $this->formatSize($fileSize),
+                'execution_time' => $executionTime . ' sek.',
+                'table_count' => count($tables),
+                'total_rows' => number_format($totalRows, 0, ',', '.'),
+                'tables' => $tableDetails,
+            ];
+
+            $this->showRestoreModal = false;
+            $this->showStatsModal = true;
+
+            $this->dispatch(
+                'toast',
+                message: "Databasen blev gendannet! ({$totalRows} rækker importeret over " . count($tables) . ' tabeller)',
+                type: 'success',
+                icon: 'check'
+            );
+        } catch (\Throwable $e) {
+            Log::error('BackupManager::restoreBackup exception: ' . $e->getMessage());
             $this->dispatch('toast', message: 'Fejl ved gendannelse: ' . $e->getMessage(), type: 'error', icon: 'error');
             $this->cancelRestore();
         }
@@ -159,7 +176,7 @@ class BackupManager extends Component
     {
         $directory = storage_path('app/backups');
 
-        if (!File::exists($directory)) {
+        if (! File::exists($directory)) {
             return [];
         }
 
@@ -172,12 +189,12 @@ class BackupManager extends Component
                     'name' => $file->getFilename(),
                     'size' => $this->formatSize($file->getSize()),
                     'raw_size' => $file->getSize(),
-                    'created_at' => \Carbon\Carbon::createFromTimestamp($file->getMTime()),
+                    'created_at' => Carbon::createFromTimestamp($file->getMTime()),
                 ];
             }
         }
 
-        usort($backups, fn($a, $b) => $b['created_at']->timestamp <=> $a['created_at']->timestamp);
+        usort($backups, fn ($a, $b) => $b['created_at']->timestamp <=> $a['created_at']->timestamp);
 
         return $backups;
     }
@@ -191,6 +208,7 @@ class BackupManager extends Component
         } elseif ($bytes >= 1024) {
             return number_format($bytes / 1024, 2, ',', '.') . ' KB';
         }
+
         return $bytes . ' bytes';
     }
 
