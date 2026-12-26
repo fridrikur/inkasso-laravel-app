@@ -14,6 +14,7 @@
 @endphp
 
 <div class="space-y-6">
+    <h2>Denne her</h2>
     @if($groupedAlerts->isNotEmpty())
         <div x-data="{ expanded: false }" class="bg-rose-50 border border-rose-200 rounded-3xl p-5 shadow-xs space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-rose-200/70 pb-3">
