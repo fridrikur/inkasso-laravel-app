@@ -15,18 +15,21 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Sæt trusted proxies hvis appen kører bag reverse proxy / Cloudflare
+        $middleware->trustProxies(at: '*');
+
         $middleware->web(append: [
             \App\Http\Middleware\CheckSessionTimeout::class,
             CheckIpAndCountryAccess::class,
         ]);
 
         $middleware->alias([
-            'is-admin'         => \App\Http\Middleware\IsAdmin::class,
-            'role'             => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'permission'       => \Spatie\Permission\Middleware\PermissionMiddleware::class,
-            'redirect.by.role' => RedirectByRole::class,
-            'ip.access'        => CheckIpAndCountryAccess::class,
-            'ip.whitelist'     => CheckIpAccessRules::class,
+            'is-admin'           => \App\Http\Middleware\IsAdmin::class,
+            'role'               => \Spatie\Permission\Middleware\RoleMiddleware::class,
+            'permission'         => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'redirect.by.role'   => RedirectByRole::class,
+            'ip.access'          => CheckIpAndCountryAccess::class,
+            'ip.whitelist'       => CheckIpAccessRules::class,
             'login.ip.whitelist' => CheckIpAccessRules::class,
         ]);
     })

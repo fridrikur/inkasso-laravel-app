@@ -3,164 +3,166 @@
 namespace App\Http\Middleware;
 
 use App\Models\IpAccessRule;
-use App\Models\User;
+use App\Models\IpLoginAlert;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckIpAccessRules
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $clientIp = (string) $request->ip();
-
-        $blacklistRules = Cache::remember(CheckLoginIpWhitelist::CACHE_KEY_BLACKLIST, 60, function () {
-            return IpAccessRule::where('is_active', true)
-                ->where('type', 'blacklist')
-                ->pluck('ip_or_cidr')
-                ->all();
-        });
-
-        if ($this->matchesAnyRule($clientIp, $blacklistRules)) {
-            Log::warning('Adgang blokeret — IP findes på aktiv blacklist', [
-                'ip'    => $clientIp,
-                'email' => $request->input('email'),
-                'path'  => $request->path(),
-            ]);
-
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.",
-                ], 403);
-            }
-
-            if ($request->isMethod('post') && $request->headers->has('referer')) {
-                return back()
-                    ->withInput($request->except('password'))
-                    ->withErrors([
-                        'email' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.",
-                    ]);
-            }
-
-            abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er blokeret.");
-        }
-
-        // Tjek Admin mod sin egen godkendte IP-liste (både ved aktiv session og ved login via email)
-        $user = $request->user();
-        if (! $user) {
-            $email = trim((string) $request->input('email', ''));
-            if ($email !== '') {
-                $user = User::where('email', $email)->first();
-            }
-        }
-
-        if ($user && ($user->isAdmin() || $user->hasRole('Admin'))) {
-            $adminAllowedRules = Cache::remember("ip_access_admin_{$user->id}", 60, function () use ($user) {
-                $rules = IpAccessRule::where('user_id', $user->id)
-                    ->where('is_active', true)
-                    ->where(function ($query) {
-                        $query->where('type', 'whitelist')
-                            ->orWhereNull('type');
-                    })
-                    ->pluck('ip_or_cidr')
-                    ->all();
-
-                if (filled($user->expected_ip)) {
-                    $rules[] = (string) $user->expected_ip;
-                }
-
-                return array_values(array_unique($rules));
-            });
-
-            // Hvis Admin endnu ingen godkendte IP'er har fået tilknyttet, tillad adgang under opsætning
-            if (empty($adminAllowedRules)) {
-                return $next($request);
-            }
-
-            if (! $this->matchesAnyRule($clientIp, $adminAllowedRules)) {
-                Log::warning('Adgang blokeret — Admin-IP ikke på brugerens godkendte liste', [
-                    'user_id'     => $user->id,
-                    'email'       => $user->email,
-                    'ip'          => $clientIp,
-                    'allowed_ips' => $adminAllowedRules,
-                    'path'        => $request->path(),
-                ]);
-
-                if ($request->expectsJson()) {
-                    return response()->json([
-                        'message' => "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser for denne Admin-konto.",
-                    ], 403);
-                }
-
-                abort(403, "Adgang nægtet: Din IP-adresse ({$clientIp}) er ikke på listen over godkendte IP-adresser.");
-            }
-
+        $ip = $this->normalizeIp($request->ip());
+        if ($ip === null) {
             return $next($request);
         }
 
-        // Ikke-admin brugere håndteres via 1-IP-låsning (expected_ip) ved login i AppServiceProvider
+        $user = $request->user();
+        $userId = $user?->id;
+
+        $rules = IpAccessRule::query()
+            ->where('is_active', true)
+            ->where(function ($q) use ($userId) {
+                $q->whereNull('user_id');
+                if ($userId !== null) {
+                    $q->orWhere('user_id', $userId);
+                }
+            })
+            ->get();
+
+        $denyRules = $rules
+            ->filter(fn (IpAccessRule $r) => strtolower(trim((string) $r->type)) === 'deny')
+            ->sortByDesc(fn (IpAccessRule $r) => $r->user_id !== null ? 1 : 0);
+
+        foreach ($denyRules as $rule) {
+            if ($this->matchesPattern($ip, (string) $rule->ip_or_cidr)) {
+                return $this->deny($request, $user, $ip, 'Din IP-adresse er blokeret.');
+            }
+        }
+
+        $allowRules = $rules
+            ->filter(fn (IpAccessRule $r) => strtolower(trim((string) $r->type)) === 'allow')
+            ->sortByDesc(fn (IpAccessRule $r) => $r->user_id !== null ? 1 : 0);
+
+        foreach ($allowRules as $rule) {
+            if ($this->matchesPattern($ip, (string) $rule->ip_or_cidr)) {
+                return $next($request);
+            }
+        }
+
+        // Tjek forventet IP for indloggede brugere (hvis feltet findes)
+        if ($user) {
+            $expectedIp = $user->expected_ip ?? $user->allowed_ip ?? null;
+
+            if (filled($expectedIp) && ! $this->matchesPattern($ip, (string) $expectedIp)) {
+                $this->recordAlertDeduped(
+                    userId: (int) $user->id,
+                    expectedIp: $this->normalizeIp((string) $expectedIp) ?? (string) $expectedIp,
+                    attemptedIp: $ip,
+                    userAgent: (string) $request->userAgent()
+                );
+
+                return $this->deny(
+                    $request,
+                    $user,
+                    $ip,
+                    'Adgang blokeret: IP-adressen matcher ikke din tilknyttede IP.'
+                );
+            }
+        }
+
         return $next($request);
     }
 
-    private function matchesAnyRule(string $ip, array $rules): bool
+    private function normalizeIp(?string $ip): ?string
     {
-        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
-            return false;
+        if (! is_string($ip)) {
+            return null;
         }
 
-        foreach ($rules as $rule) {
-            $rule = trim($rule);
-            if ($rule === '') {
-                continue;
-            }
+        $ip = trim($ip);
+        if ($ip === '') {
+            return null;
+        }
 
-            if (str_contains($rule, '/')) {
-                if ($this->ipMatchesCidr($ip, $rule)) {
-                    return true;
-                }
-            } elseif (hash_equals($rule, $ip)) {
-                return true;
+        if (str_starts_with(strtolower($ip), '::ffff:')) {
+            $candidate = substr($ip, 7);
+            if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                return $candidate;
             }
         }
 
-        return false;
+        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
     }
 
-    private function ipMatchesCidr(string $ip, string $cidr): bool
+    private function matchesPattern(string $ip, string $pattern): bool
     {
-        [$subnet, $bits] = array_pad(explode('/', $cidr, 2), 2, null);
-        if ($bits === null || ! ctype_digit($bits)) {
+        $pattern = trim($pattern);
+        if ($pattern === '') {
             return false;
         }
 
-        $ipBin = @inet_pton($ip);
-        $subnetBin = @inet_pton(trim($subnet));
-        if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin)) {
-            return false;
-        }
-
-        $prefixLen = (int) $bits;
-        $maxBits = strlen($ipBin) * 8;
-        if ($prefixLen < 0 || $prefixLen > $maxBits) {
-            return false;
-        }
-
-        $fullBytes = intdiv($prefixLen, 8);
-        $remBits = $prefixLen % 8;
-
-        if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) {
-            return false;
-        }
-
-        if ($remBits > 0) {
-            $mask = (~0 << (8 - $remBits)) & 0xFF;
-            if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subnetBin[$fullBytes]) & $mask)) {
+        if (str_contains($pattern, '/')) {
+            [$subnet, $prefix] = array_pad(explode('/', $pattern, 2), 2, null);
+            $subnet = $this->normalizeIp($subnet);
+            if ($subnet === null || ! ctype_digit((string) $prefix)) {
                 return false;
             }
+
+            return IpUtils::checkIp($ip, $subnet . '/' . (int) $prefix);
         }
 
-        return true;
+        $normalizedPattern = $this->normalizeIp($pattern);
+
+        return $normalizedPattern !== null && $ip === $normalizedPattern;
+    }
+
+    private function recordAlertDeduped(int $userId, string $expectedIp, string $attemptedIp, string $userAgent): void
+    {
+        $lockKey = "ip-alert-lock:{$userId}:{$attemptedIp}";
+
+        Cache::lock($lockKey, 10)->block(2, function () use ($userId, $expectedIp, $attemptedIp, $userAgent) {
+            $exists = IpLoginAlert::query()
+                ->where('user_id', $userId)
+                ->where('attempted_ip', $attemptedIp)
+                ->whereNull('seen_at')
+                ->where('created_at', '>=', now()->subMinutes(30))
+                ->exists();
+
+            if ($exists) {
+                return;
+            }
+
+            IpLoginAlert::create([
+                'user_id'      => $userId,
+                'expected_ip'  => $expectedIp,
+                'attempted_ip' => $attemptedIp,
+                'user_agent'   => mb_substr($userAgent, 0, 500),
+            ]);
+        });
+    }
+
+    private function deny(Request $request, $user, string $ip, string $message): Response
+    {
+        if ($request->expectsJson() || $request->header('X-Livewire')) {
+            return response()->json(['message' => $message, 'ip' => $ip], 403);
+        }
+
+        if ($user && Auth::guard()->check() && ! $request->routeIs('login')) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        if ($request->routeIs('login') || $request->is('login')) {
+            return redirect()->route('login')
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => $message]);
+        }
+
+        abort(403, $message);
     }
 }

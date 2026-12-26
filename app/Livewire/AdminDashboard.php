@@ -11,12 +11,16 @@ use App\Models\Kreditorer;
 use App\Models\User;
 use App\Models\Konsulenter;
 use App\Models\Sagsbehandler;
+use App\Models\IpAccessRule;
+use App\Models\IpLoginAlert;
 use Spatie\Permission\Models\Role;
 use App\Services\Gdpr\SagerGdprService;
 use App\Services\Dashboard\SagerChartService;
 use Spatie\Activitylog\Models\Activity;
 use App\Models\SagLock;
-use App\Models\SagEditRequest; // 🟢 Tilføj denne linje
+use App\Models\SagEditRequest;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class AdminDashboard extends Component
 {
@@ -37,6 +41,9 @@ class AdminDashboard extends Component
     public array $konsulentStats = [];
     public array $sagsbehandlerStats = [];
     public array $systemWarnings = [];
+
+    public int|float $maxKonsulentSager = 1;
+    public int|float $maxSagsbehandlerSager = 1;
 
     public $gdprExpired = 0;
     public $gdprExpiring = 0;
@@ -60,9 +67,9 @@ class AdminDashboard extends Component
     public int $totalSections = 4;
 
     public int $previousPendingCount = 0;
-    
+
     /**
-     * 🔥 Livewire 3 Event Listeners
+     * Livewire 3 Event Listeners
      */
     #[On('kreditor-filter-changed')]
     public function handleKreditorFilterChanged($kreditor = null)
@@ -103,6 +110,35 @@ class AdminDashboard extends Component
             });
     }
 
+    #[Computed]
+    public function ipLoginAlerts()
+    {
+        return IpLoginAlert::query()
+            ->with('user')
+            ->whereNull('seen_at')
+            ->latest()
+            ->take(25)
+            ->get();
+    }
+
+    #[Computed]
+    public function groupedIpLoginAlerts()
+    {
+        return $this->ipLoginAlerts
+            ->groupBy(fn (IpLoginAlert $alert) => ($alert->user_id ?? '0') . '|' . $alert->attempted_ip)
+            ->map(function ($group) {
+                /** @var IpLoginAlert $latest */
+                $latest = $group->first();
+
+                return [
+                    'latest' => $latest,
+                    'count'  => $group->count(),
+                    'ids'    => $group->pluck('id')->all(),
+                ];
+            })
+            ->values();
+    }
+
     public function mount()
     {
         $this->loginAt = auth()->user()->last_login_at ?? now();
@@ -116,7 +152,7 @@ class AdminDashboard extends Component
 
     public function toggleQuickMenu()
     {
-        $this->showQuickMenu = !$this->showQuickMenu;
+        $this->showQuickMenu = ! $this->showQuickMenu;
 
         if ($this->showQuickMenu) {
             $this->quickMenuScreen = 'main';
@@ -136,7 +172,7 @@ class AdminDashboard extends Component
     public function goToImportSager($lotusID)
     {
         return redirect()->route('sager.import.form', [
-            'kreditor' => $lotusID
+            'kreditor' => $lotusID,
         ]);
     }
 
@@ -168,11 +204,11 @@ class AdminDashboard extends Component
 
     private function loadStats(SagerGdprService $gdpr)
     {
-        $stats = \Cache::remember('admin.dashboard.stats', 60, function () {
+        $stats = Cache::remember('admin.dashboard.stats', 60, function () {
             return [
-                'recordsByKreditor' => \DB::table('kreditors')
+                'recordsByKreditor' => DB::table('kreditors')
                     ->leftJoin('sager_kreditor', 'kreditors.id', '=', 'sager_kreditor.kreditor_id')
-                    ->select('kreditors.navn', \DB::raw('COUNT(sager_kreditor.sag_id) as count'))
+                    ->select('kreditors.navn', DB::raw('COUNT(sager_kreditor.sag_id) as count'))
                     ->groupBy('kreditors.id', 'kreditors.navn')
                     ->orderByDesc('count')
                     ->limit(10)
@@ -213,7 +249,7 @@ class AdminDashboard extends Component
             ]);
         }
 
-        $totals = \Cache::remember('admin.dashboard.totals', 60, fn () => [
+        $totals = Cache::remember('admin.dashboard.totals', 60, fn () => [
             'sager' => Sager::count(),
             'kreditorer' => Kreditorer::count(),
         ]);
@@ -263,8 +299,7 @@ class AdminDashboard extends Component
             ->take(5)
             ->pluck('sager_count', 'navn')
             ->toArray();
-        
-        // 🟢 Udregn max-værdierne så progress-bars bliver relative
+
         $this->maxKonsulentSager = max(array_values($this->konsulentStats ?: [1]));
         $this->maxSagsbehandlerSager = max(array_values($this->sagsbehandlerStats ?: [1]));
     }
@@ -274,19 +309,19 @@ class AdminDashboard extends Component
         $warnings = [];
 
         if (Sager::count() === 0) {
-            $warnings[] = "Ingen sager fundet";
+            $warnings[] = 'Ingen sager fundet';
         }
 
         if (Kreditorer::count() === 0) {
-            $warnings[] = "Ingen kreditorer fundet";
+            $warnings[] = 'Ingen kreditorer fundet';
         }
 
         if (User::count() === 0) {
-            $warnings[] = "Ingen brugere fundet";
+            $warnings[] = 'Ingen brugere fundet';
         }
 
         if (Sager::whereNull('sagsnr')->count() > 0) {
-            $warnings[] = "Sager uden sagsnummer fundet";
+            $warnings[] = 'Sager uden sagsnummer fundet';
         }
 
         $this->systemWarnings = $warnings;
@@ -359,7 +394,7 @@ class AdminDashboard extends Component
             ? $this->chartService->getSagerUdvikling()
             : [
                 'labels' => [],
-                'datasets' => []
+                'datasets' => [],
             ];
     }
 
@@ -371,42 +406,40 @@ class AdminDashboard extends Component
     #[Computed]
     public function urgentRequests()
     {
-        return \App\Models\SagEditRequest::where('status', 'pending')
+        return SagEditRequest::where('status', 'pending')
             ->with(['sag', 'requester'])
             ->latest()
             ->get();
     }
+
     public function adminApproveTakeover(int $requestId): void
-{
-    if (!auth()->user()->hasRole('Admin')) {
-        $this->dispatch('toast', message: 'Kun administratorer kan godkende overtagelser.', type: 'error');
-        return;
+    {
+        if (! auth()->user()?->hasRole('Admin')) {
+            $this->dispatch('toast', message: 'Kun administratorer kan godkende overtagelser.', type: 'error');
+            return;
+        }
+
+        $request = SagEditRequest::findOrFail($requestId);
+
+        SagLock::where('sag_id', $request->sag_id)->delete();
+
+        SagLock::create([
+            'sag_id' => $request->sag_id,
+            'user_id' => $request->requested_by,
+            'locked_at' => now(),
+        ]);
+
+        $request->update([
+            'status' => 'accepted',
+            'responded_at' => now(),
+        ]);
+
+        $this->dispatch('toast', message: 'Overtagelsen er godkendt, og sagen er overdraget.', type: 'success');
     }
-
-    $request = SagEditRequest::findOrFail($requestId);
-
-    // 1. Slet enhver eksisterende lås på sagen
-    \App\Models\SagLock::where('sag_id', $request->sag_id)->delete();
-
-    // 2. Opret ny lås til den medarbejder der anmodede
-    \App\Models\SagLock::create([
-        'sag_id' => $request->sag_id,
-        'user_id' => $request->requested_by,
-        'locked_at' => now(),
-    ]);
-
-    // 3. Markér anmodningen som accepteret
-    $request->update([
-        'status' => 'accepted',
-        'responded_at' => now(),
-    ]);
-
-    $this->dispatch('toast', message: 'Overtagelsen er godkendt, og sagen er overdraget.', type: 'success');
-}
 
     public function adminRejectTakeover(int $requestId): void
     {
-        if (!auth()->user()->hasRole('Admin')) {
+        if (! auth()->user()?->hasRole('Admin')) {
             $this->dispatch('toast', message: 'Kun administratorer kan afvise overtagelser.', type: 'error');
             return;
         }
@@ -421,23 +454,111 @@ class AdminDashboard extends Component
 
     public function adminReleaseLock(int $sagId): void
     {
-        if (!auth()->user()->hasRole('Admin')) {
+        if (! auth()->user()?->hasRole('Admin')) {
             $this->dispatch('toast', message: 'Kun administratorer kan frigive låste sager.', type: 'error');
             return;
         }
 
         SagLock::where('sag_id', $sagId)->delete();
-        
+
         $this->dispatch('toast', message: 'Sagens lås er blevet frigivet af administrator.', type: 'success');
+    }
+
+    public function approveIpAlert(int $alertId, bool $perUser = true): void
+    {
+        if (! auth()->user()?->hasRole('Admin')) {
+            $this->dispatch('toast', message: 'Kun administratorer kan godkende IP-adresser.', type: 'error');
+            return;
+        }
+
+        $alert = IpLoginAlert::findOrFail($alertId);
+
+        IpAccessRule::firstOrCreate(
+            [
+                'ip_or_cidr' => $alert->attempted_ip,
+                'type'       => 'allow',
+                'user_id'    => $perUser ? $alert->user_id : null,
+            ],
+            [
+                'label'     => 'Godkendt fra dashboard alert #' . $alert->id,
+                'is_active' => true,
+            ]
+        );
+
+        IpLoginAlert::where('attempted_ip', $alert->attempted_ip)
+            ->when($perUser, fn ($q) => $q->where('user_id', $alert->user_id))
+            ->whereNull('seen_at')
+            ->update(['seen_at' => now()]);
+
+        unset($this->ipLoginAlerts, $this->groupedIpLoginAlerts);
+        $this->dispatch('toast', message: "IP {$alert->attempted_ip} er godkendt.", type: 'success');
+    }
+
+    public function blockIpAlert(int $alertId): void
+    {
+        if (! auth()->user()?->hasRole('Admin')) {
+            $this->dispatch('toast', message: 'Kun administratorer kan blokere IP-adresser.', type: 'error');
+            return;
+        }
+
+        $alert = IpLoginAlert::findOrFail($alertId);
+
+        IpAccessRule::updateOrCreate(
+            [
+                'ip_or_cidr' => $alert->attempted_ip,
+                'type'       => 'deny',
+                'user_id'    => null,
+            ],
+            [
+                'label'     => 'Blokeret fra dashboard alert #' . $alert->id,
+                'is_active' => true,
+            ]
+        );
+
+        IpLoginAlert::where('attempted_ip', $alert->attempted_ip)
+            ->whereNull('seen_at')
+            ->update(['seen_at' => now()]);
+
+        unset($this->ipLoginAlerts, $this->groupedIpLoginAlerts);
+        $this->dispatch('toast', message: "IP {$alert->attempted_ip} er blokeret.", type: 'warning');
+    }
+
+    public function markIpAlertAsSeen(int $alertId): void
+    {
+        if (! auth()->user()?->hasRole('Admin')) {
+            $this->dispatch('toast', message: 'Kun administratorer kan markere IP-alarmer som set.', type: 'error');
+            return;
+        }
+
+        $alert = IpLoginAlert::find($alertId);
+        if ($alert) {
+            IpLoginAlert::where('user_id', $alert->user_id)
+                ->where('attempted_ip', $alert->attempted_ip)
+                ->whereNull('seen_at')
+                ->update(['seen_at' => now()]);
+        }
+
+        unset($this->ipLoginAlerts, $this->groupedIpLoginAlerts);
+    }
+
+    public function markAllIpAlertsAsSeen(): void
+    {
+        if (! auth()->user()?->hasRole('Admin')) {
+            $this->dispatch('toast', message: 'Kun administratorer kan markere IP-alarmer som set.', type: 'error');
+            return;
+        }
+
+        IpLoginAlert::whereNull('seen_at')->update(['seen_at' => now()]);
+
+        unset($this->ipLoginAlerts, $this->groupedIpLoginAlerts);
     }
 
     public function checkPendingRequests()
     {
-        $currentCount = \App\Models\SagEditRequest::where('status', 'pending')->count();
+        $currentCount = SagEditRequest::where('status', 'pending')->count();
 
-        // Hvis der er kommet FLERE anmodninger siden sidst
         if ($currentCount > $this->previousPendingCount && $this->previousPendingCount !== 0) {
-            $this->dispatch('play-knock-sound'); // Spil en lille notifikationslyd (hvis du har det setup)
+            $this->dispatch('play-knock-sound');
             $this->dispatch('toast', message: 'Ny anmodning om overtagelse af sag modtaget!', type: 'warning');
         }
 
