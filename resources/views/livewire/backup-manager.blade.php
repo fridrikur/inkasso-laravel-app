@@ -61,7 +61,7 @@
                             </td>
 
                             <td class="px-6 py-4 text-slate-600 text-xs">
-                                {{ $backup['created_at']->format('d/m-Y H:i:s') }} 
+                                {{ $backup['created_at']->format('d/m-Y H:i:s') }}
                                 <span class="text-slate-400 text-[11px]">({{ $backup['created_at']->diffForHumans() }})</span>
                             </td>
 
@@ -135,10 +135,17 @@
                 <p class="text-sm text-slate-600">
                     Er du sikker på, at du vil gendanne databasen fra <span class="font-mono font-semibold text-slate-900">{{ $selectedBackupForRestore }}</span>?
                 </p>
-                
+
                 <div class="p-3 bg-amber-50 rounded-2xl text-xs text-amber-800 font-medium">
                     ⚠️ Bemærk: Dette vil overskrive dine nuværende data i databasen!
                 </div>
+
+                @if($restoreError)
+                    <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+                        <div class="font-bold">Gendannelsen fejlede</div>
+                        <pre class="font-mono text-[11px] whitespace-pre-wrap break-all text-rose-900">{{ $restoreError }}</pre>
+                    </div>
+                @endif
 
                 <div class="flex items-center justify-end gap-3 pt-2">
                     <button
@@ -167,7 +174,7 @@
     @if($showStatsModal && $restoreStats)
         <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-5">
-                
+
                 <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                     <div class="flex items-center gap-3">
                         <div class="p-3 bg-emerald-50 rounded-2xl text-emerald-600">
