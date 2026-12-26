@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 class BackupDatabase extends Command
 {
@@ -17,22 +18,24 @@ class BackupDatabase extends Command
         $config = config('database.connections.mysql');
         $backupDir = storage_path('app/backups');
 
-        if (!File::exists($backupDir)) {
+        if (! File::exists($backupDir)) {
             File::makeDirectory($backupDir, 0755, true);
         }
 
         $filename = 'db_backup_' . date('Y-m-d_H-i-s') . '.sql';
-        $filePath = $backupDir . '/' . $filename;
+        $filePath = $backupDir . DIRECTORY_SEPARATOR . $filename;
 
-        // Byg mysqldump kommando ud fra .env konfigurationen
-        $password = $config['password'] ? "-p'" . addslashes($config['password']) . "'" : '';
+        $env = ! empty($config['password'])
+            ? 'MYSQL_PWD=' . escapeshellarg((string) $config['password']) . ' '
+            : '';
+
         $command = sprintf(
-            'mysqldump -u%s %s -h%s -P%s %s > %s',
-            escapeshellarg($config['username']),
-            $password,
-            escapeshellarg($config['host']),
-            escapeshellarg($config['port']),
-            escapeshellarg($config['database']),
+            '%smysqldump --single-transaction --quick --add-drop-table --routines --triggers --events --default-character-set=utf8mb4 -u%s -h%s -P%s %s > %s 2>&1',
+            $env,
+            escapeshellarg((string) $config['username']),
+            escapeshellarg((string) $config['host']),
+            escapeshellarg((string) ($config['port'] ?? 3306)),
+            escapeshellarg((string) $config['database']),
             escapeshellarg($filePath)
         );
 
@@ -40,13 +43,23 @@ class BackupDatabase extends Command
         $output = [];
         exec($command, $output, $returnVar);
 
-        if ($returnVar === 0) {
-            $this->info("✅ Backup gennemført!");
+        if ($returnVar === 0 && File::exists($filePath) && File::size($filePath) > 0) {
+            $this->info('✅ Backup gennemført!');
             $this->line("📍 Fil gemt i: <fg=yellow>storage/app/backups/{$filename}</>");
             return self::SUCCESS;
         }
 
-        $this->error('❌ Der opstod en fejl ved udførelse af mysqldump. Tjek om mysqldump er installeret på dit system.');
+        if (File::exists($filePath) && File::size($filePath) === 0) {
+            File::delete($filePath);
+        }
+
+        Log::error('db:backup fejlede', [
+            'exit_code' => $returnVar,
+            'output' => implode("\n", $output),
+            'file' => $filename,
+        ]);
+
+        $this->error('❌ Der opstod en fejl ved udførelse af mysqldump. Tjek om mysqldump er installeret og se storage/logs/laravel.log.');
         return self::FAILURE;
     }
 }

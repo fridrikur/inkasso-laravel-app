@@ -14,6 +14,7 @@ class BackupManager extends Component
 {
     public bool $showRestoreModal = false;
     public ?string $selectedBackupForRestore = null;
+    public ?string $restoreError = null;
 
     // Statistik-state efter fuldført restore
     public bool $showStatsModal = false;
@@ -33,6 +34,7 @@ class BackupManager extends Component
     public function confirmRestore(string $filename): void
     {
         $this->selectedBackupForRestore = basename($filename);
+        $this->restoreError = null;
         $this->showRestoreModal = true;
     }
 
@@ -40,6 +42,7 @@ class BackupManager extends Component
     {
         $this->showRestoreModal = false;
         $this->selectedBackupForRestore = null;
+        $this->restoreError = null;
     }
 
     public function restoreBackup(): void
@@ -48,12 +51,13 @@ class BackupManager extends Component
             return;
         }
 
+        $this->restoreError = null;
         $safeFilename = basename($this->selectedBackupForRestore);
         $filePath = storage_path('app/backups/' . $safeFilename);
 
         if (! File::exists($filePath)) {
-            $this->dispatch('toast', message: 'Backupfilen blev ikke fundet.', type: 'error', icon: 'error');
-            $this->cancelRestore();
+            $this->restoreError = 'Backupfilen blev ikke fundet: ' . $safeFilename;
+            $this->dispatch('toast', message: $this->restoreError, type: 'error', icon: 'error');
             return;
         }
 
@@ -82,14 +86,18 @@ class BackupManager extends Component
             $executionTime = round(microtime(true) - $startTime, 2);
 
             if ($returnVar !== 0) {
+                $details = trim(implode("\n", $output));
+
                 Log::error('BackupManager::restoreBackup fejl via mysql CLI', [
                     'file' => $safeFilename,
                     'exit_code' => $returnVar,
-                    'output' => implode("\n", $output),
+                    'output' => $details,
                 ]);
 
-                $this->dispatch('toast', message: 'Fejl under importen via mysql CLI. Tjek loggen for detaljer.', type: 'error', icon: 'error');
-                $this->cancelRestore();
+                $this->restoreError = "Fejl under importen via mysql CLI (exit {$returnVar})"
+                    . ($details !== '' ? ": {$details}" : '. Tjek storage/logs/laravel.log.');
+
+                $this->dispatch('toast', message: 'Fejl under importen via mysql CLI.', type: 'error', icon: 'error');
                 return;
             }
 
@@ -127,6 +135,8 @@ class BackupManager extends Component
             ];
 
             $this->showRestoreModal = false;
+            $this->selectedBackupForRestore = null;
+            $this->restoreError = null;
             $this->showStatsModal = true;
 
             $this->dispatch(
@@ -137,8 +147,8 @@ class BackupManager extends Component
             );
         } catch (\Throwable $e) {
             Log::error('BackupManager::restoreBackup exception: ' . $e->getMessage());
-            $this->dispatch('toast', message: 'Fejl ved gendannelse: ' . $e->getMessage(), type: 'error', icon: 'error');
-            $this->cancelRestore();
+            $this->restoreError = 'Fejl ved gendannelse: ' . $e->getMessage();
+            $this->dispatch('toast', message: $this->restoreError, type: 'error', icon: 'error');
         }
     }
 
