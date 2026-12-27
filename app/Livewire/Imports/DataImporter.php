@@ -2,19 +2,18 @@
 
 namespace App\Livewire\Imports;
 
-use Livewire\Component;
-use Livewire\WithFileUploads;
 use App\Models\ImportTemplate;
-use App\Models\Sager;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File; 
-use Throwable;
-use Illuminate\Support\Facades\Artisan;
-use Database\Seeders\DropdownDataSeeder;
-use Illuminate\Database\Schema\Blueprint;
 use App\Models\Kreditorer;
 use App\Models\KreditorSagsImportSetting;
+use App\Models\Sager;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+use Throwable;
 
 class DataImporter extends Component
 {
@@ -25,11 +24,10 @@ class DataImporter extends Component
     public string $sagerFile = 'dkgsager.sql';
     public string $kreditorFile = 'kreditorer.sql';
     public string $konsulentFile = 'konsulenter.sql';
-    public string $sagsbehandlerFile = 'sagsbehandlere.sql';    
+    public string $sagsbehandlerFile = 'sagsbehandlere.sql';
     public string $dialogFile = 'dialoger.sql';
     public string $dokumenterFile = 'file_records.sql';
-    public string $brevFile = 'breve.sql';
-    
+
     public string $importType = 'sager';
     public $file;
     public array $sourceColumns = [];
@@ -68,7 +66,7 @@ class DataImporter extends Component
         'udlaeg_id'          => 'finanseringstypeID',
         'bemaerkning_id'     => 'bemaerkning',
     ];
-    
+
     public ?int $selectedTemplateId = null;
     public string $templateName = '';
     public int $step = 1;
@@ -89,10 +87,6 @@ class DataImporter extends Component
     public string $systemFlashType = 'success';
 
     public bool $showConfirmModal = false;
-
-    public string $brevExportScope = 'all'; // 'all' eller 'protected'
-    public $brevBackupFile;
-    public bool $overwriteExistingBreveOnImport = false;
 
     public function mount()
     {
@@ -126,11 +120,11 @@ class DataImporter extends Component
             }
 
             $targetArray = collect($fields)
-                ->reject(fn($field) => in_array($field, $exclude))
-                ->mapWithKeys(fn($field) => [
-                    $field => method_exists(Sager::class, 'alias') 
-                        ? Sager::alias($field) 
-                        : ucfirst(str_replace('_', ' ', $field))
+                ->reject(fn ($field) => in_array($field, $exclude))
+                ->mapWithKeys(fn ($field) => [
+                    $field => method_exists(Sager::class, 'alias')
+                        ? Sager::alias($field)
+                        : ucfirst(str_replace('_', ' ', $field)),
                 ])
                 ->toArray();
 
@@ -146,31 +140,30 @@ class DataImporter extends Component
             $targetArray['bemaerkning_id']   = 'Bemærkning (Forkortelse, f.eks. I, M, D)';
 
             $this->targetFields = $targetArray;
-
         } else {
-            $table = match($this->importType) {
+            $table = match ($this->importType) {
                 'kreditorer' => 'kreditors',
-                'debitorer' => 'debitors',
-                default => 'kreditors',
+                'debitorer'  => 'debitors',
+                default      => 'kreditors',
             };
 
             $columns = Schema::hasTable($table) ? Schema::getColumnListing($table) : [];
 
             $this->targetFields = collect($columns)
-                ->reject(fn($field) => in_array($field, $exclude))
-                ->mapWithKeys(fn($field) => [$field => ucfirst(str_replace('_', ' ', $field))])
+                ->reject(fn ($field) => in_array($field, $exclude))
+                ->mapWithKeys(fn ($field) => [$field => ucfirst(str_replace('_', ' ', $field))])
                 ->toArray();
         }
 
         $this->sourceColumns = [
-            'id', 'sagsnr', 'kreditorID', 'debitorid', 'afsluttet', 'faktureret', 
-            'betalt', 'sagsbehandler', 'hovedstol', 'renter', 'gebyr', 'ialt', 
-            'fakturadato', 'fakturanr', 'modtaget', 'startgebyr', 'restgaeld', 
-            'afdragsordning', 'boligkode', 'lejemaal', 'kode', 'konsulentid', 
-            'statistik', 'senesterapport', 'indbetalt', 'finanseringstypeID', 
-            'aktiv', 'afleveret', 'pnummer', 'mdlydelse', 'ktr', 'stelnr', 
-            'bogholderi', 'historik', 'klient_info', 'restance_info', 'opgivet', 
-            'n_mdlydelse', 'fuldmagt', 'aktivt', 'lukket', 'status', 'bemaerkning'
+            'id', 'sagsnr', 'kreditorID', 'debitorid', 'afsluttet', 'faktureret',
+            'betalt', 'sagsbehandler', 'hovedstol', 'renter', 'gebyr', 'ialt',
+            'fakturadato', 'fakturanr', 'modtaget', 'startgebyr', 'restgaeld',
+            'afdragsordning', 'boligkode', 'lejemaal', 'kode', 'konsulentid',
+            'statistik', 'senesterapport', 'indbetalt', 'finanseringstypeID',
+            'aktiv', 'afleveret', 'pnummer', 'mdlydelse', 'ktr', 'stelnr',
+            'bogholderi', 'historik', 'klient_info', 'restance_info', 'opgivet',
+            'n_mdlydelse', 'fuldmagt', 'aktivt', 'lukket', 'status', 'bemaerkning',
         ];
 
         if (empty($this->mapping)) {
@@ -189,7 +182,7 @@ class DataImporter extends Component
                 }
             }
         }
-        
+
         $this->mappingApproved = false;
     }
 
@@ -201,22 +194,22 @@ class DataImporter extends Component
 
         $path = $this->file->getRealPath();
         $stream = fopen($path, 'r');
-        
-        if (!$stream) {
+
+        if (! $stream) {
             session()->flash('error', 'Kunne ikke åbne filen.');
             return;
         }
 
         $firstLine = fgets($stream);
         rewind($stream);
-        
+
         $delimiter = (str_contains($firstLine, ';')) ? ';' : ',';
         $header = fgetcsv($stream, 0, $delimiter);
 
         $preview = [];
         $count = 0;
         while (($row = fgetcsv($stream, 0, $delimiter)) !== false && $count < 3) {
-            if (!empty(array_filter($row))) {
+            if (! empty(array_filter($row))) {
                 $preview[] = $row;
                 $count++;
             }
@@ -225,8 +218,8 @@ class DataImporter extends Component
 
         $this->sourceColumns = $header ? array_filter(array_map('trim', $header)) : [];
         $this->previewRows = $preview;
-        
-        if (!empty($this->sourceColumns)) {
+
+        if (! empty($this->sourceColumns)) {
             if (empty($this->mapping)) {
                 foreach ($this->targetFields as $fieldKey => $fieldLabel) {
                     foreach ($this->sourceColumns as $sourceCol) {
@@ -244,7 +237,9 @@ class DataImporter extends Component
 
     public function loadTemplate()
     {
-        if (!$this->selectedTemplateId) return;
+        if (! $this->selectedTemplateId) {
+            return;
+        }
 
         $template = ImportTemplate::find($this->selectedTemplateId);
         if ($template) {
@@ -252,7 +247,7 @@ class DataImporter extends Component
             $this->importType = $template->import_type;
             $this->loadTargetFields();
             $this->mappingApproved = true;
-            
+
             session()->flash('success', "Skabelon '{$template->name}' blev indlæst og godkendt.");
         }
     }
@@ -264,10 +259,10 @@ class DataImporter extends Component
         ]);
 
         ImportTemplate::create([
-            'user_id' => auth()->id(),
-            'name' => $this->templateName,
+            'user_id'     => auth()->id(),
+            'name'        => $this->templateName,
             'import_type' => $this->importType,
-            'mapping' => $this->mapping,
+            'mapping'     => $this->mapping,
         ]);
 
         session()->flash('success', 'Import-skabelon blev gemt!');
@@ -307,12 +302,14 @@ class DataImporter extends Component
     public function exportTemplate($id)
     {
         $template = ImportTemplate::where('id', $id)->where('user_id', auth()->id())->first();
-        if (!$template) return;
+        if (! $template) {
+            return;
+        }
 
         $data = ['name' => $template->name, 'import_type' => $template->import_type, 'mapping' => $template->mapping];
         $filename = \Illuminate\Support\Str::slug($template->name) . '-template.json';
 
-        return response()->streamDownload(fn() => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)), $filename);
+        return response()->streamDownload(fn () => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)), $filename);
     }
 
     public function importTemplate()
@@ -323,16 +320,16 @@ class DataImporter extends Component
             $content = file_get_contents($this->importTemplateFile->getRealPath());
             $data = json_decode($content, true);
 
-            if (!isset($data['name'], $data['import_type'], $data['mapping'])) {
+            if (! isset($data['name'], $data['import_type'], $data['mapping'])) {
                 session()->flash('error', 'Ugyldig skabelon-fil format.');
                 return;
             }
 
             ImportTemplate::create([
-                'user_id' => auth()->id(),
-                'name' => $data['name'] . ' (Importeret)',
+                'user_id'     => auth()->id(),
+                'name'        => $data['name'] . ' (Importeret)',
                 'import_type' => $data['import_type'],
-                'mapping' => $data['mapping'],
+                'mapping'     => $data['mapping'],
             ]);
 
             $this->importTemplateFile = null;
@@ -347,26 +344,26 @@ class DataImporter extends Component
         $activeMapping = array_filter($this->mapping);
         $this->importNotes = "Import-konfiguration for '{$this->importType}':\nParrede kolonner: " . count($activeMapping);
     }
-    
+
     public function runSystemImport()
     {
         $statusFile = storage_path('app/system_import_status.json');
-        
+
         File::put($statusFile, json_encode([
-            'status' => 'running', 
-            'progress' => 50, 
-            'message' => 'Importerer sager...'
+            'status'   => 'running',
+            'progress' => 50,
+            'message'  => 'Importerer sager...',
         ]));
 
         $this->isImportingSystem = true;
         $this->systemImportMessage = 'Importerer sager...';
-        $this->systemImportProgress = 50; // Sæt til 50 så det matcher JSON
+        $this->systemImportProgress = 50;
 
         $artisanPath = base_path('artisan');
-        $phpPath = PHP_BINARY; 
-        
+        $phpPath = PHP_BINARY;
+
         $cmd = sprintf(
-            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s --breve=%s > /dev/null 2>&1 &',
+            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s > /dev/null 2>&1 &',
             escapeshellarg($phpPath),
             escapeshellarg($artisanPath),
             escapeshellarg($this->userFile),
@@ -374,8 +371,7 @@ class DataImporter extends Component
             escapeshellarg($this->konsulentFile),
             escapeshellarg($this->sagsbehandlerFile),
             escapeshellarg($this->debitorFile),
-            escapeshellarg($this->sagerFile),
-            escapeshellarg($this->brevFile)
+            escapeshellarg($this->sagerFile)
         );
 
         exec($cmd);
@@ -384,20 +380,20 @@ class DataImporter extends Component
     public function startBackgroundDialogImport()
     {
         $filePath = storage_path('app/' . $this->dialogFile);
-        if (!file_exists($filePath)) {
+        if (! file_exists($filePath)) {
             $filePath = storage_path($this->dialogFile);
         }
 
         $statusFile = storage_path('app/import_status.json');
 
-        if (!file_exists(dirname($statusFile))) {
+        if (! file_exists(dirname($statusFile))) {
             mkdir(dirname($statusFile), 0755, true);
         }
 
         file_put_contents($statusFile, json_encode([
-            'status' => 'running', 
-            'progress' => 5, 
-            'message' => 'Starter baggrundsimport...'
+            'status'   => 'running',
+            'progress' => 5,
+            'message'  => 'Starter baggrundsimport...',
         ]));
 
         $this->isImportingDialogs = true;
@@ -406,21 +402,23 @@ class DataImporter extends Component
 
         $artisanPath = base_path('artisan');
         $phpPath = PHP_BINARY;
-        
+
         $cmd = sprintf(
-            '%s %s import:dialoger --file=%s > /dev/null 2>&1 &', 
+            '%s %s import:dialoger --file=%s > /dev/null 2>&1 &',
             escapeshellarg($phpPath),
-            escapeshellarg($artisanPath), 
+            escapeshellarg($artisanPath),
             escapeshellarg($filePath)
         );
-        
+
         exec($cmd);
     }
 
     public function checkDialogImportStatus()
     {
         $statusFile = storage_path('app/import_status.json');
-        if (!file_exists($statusFile)) return;
+        if (! file_exists($statusFile)) {
+            return;
+        }
 
         $data = json_decode(file_get_contents($statusFile), true);
         $this->dialogImportMessage = $data['message'] ?? '';
@@ -458,7 +456,9 @@ class DataImporter extends Component
     public function checkSystemImportStatus()
     {
         $statusFile = storage_path('app/system_import_status.json');
-        if (!file_exists($statusFile)) return;
+        if (! file_exists($statusFile)) {
+            return;
+        }
 
         $data = json_decode(file_get_contents($statusFile), true);
         $this->systemImportMessage = $data['message'] ?? '';
@@ -476,14 +476,14 @@ class DataImporter extends Component
             $this->dispatch('$refresh');
         }
     }
-    
+
     public function runDialogImportDirectly()
     {
         $this->showConfirmModal = false;
         set_time_limit(120);
 
         $filePath = storage_path('app/' . $this->dialogFile);
-        if (!file_exists($filePath)) {
+        if (! file_exists($filePath)) {
             $filePath = storage_path($this->dialogFile);
         }
 
@@ -509,9 +509,9 @@ class DataImporter extends Component
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
 
-            $affectedRows = DB::statement("
+            DB::statement("
                 INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
-                SELECT 
+                SELECT
                     sagers.id AS sag_id,
                     file_records.file_name,
                     CONCAT('/storage/', file_records.file_name) AS file_path,
@@ -526,7 +526,7 @@ class DataImporter extends Component
 
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
 
-            session()->flash('success', "🎉 Dokumenter importeret succesfuldt! Rækker tilføjet.");
+            session()->flash('success', '🎉 Dokumenter importeret succesfuldt! Rækker tilføjet.');
         } catch (\Throwable $e) {
             DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             session()->flash('error', 'Fejl ved import af dokumenter: ' . $e->getMessage());
@@ -540,14 +540,12 @@ class DataImporter extends Component
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
 
-            // 0. Ryd eventuelle eksisterende dubletter i pivot-tabellerne først
-            DB::statement("DELETE t1 FROM sager_ktr t1 JOIN sager_ktr t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.ktr_id = t2.ktr_id");
-            DB::statement("DELETE t1 FROM sager_status t1 JOIN sager_status t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.status_id = t2.status_id");
-            DB::statement("DELETE t1 FROM sager_bemaerkning t1 JOIN sager_bemaerkning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.bemaerkning_id = t2.bemaerkning_id");
-            DB::statement("DELETE t1 FROM sager_afslutning t1 JOIN sager_afslutning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.afslutning_id = t2.afslutning_id");
-            DB::statement("DELETE t1 FROM sager_udlaeg t1 JOIN sager_udlaeg t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.udlaeg_id = t2.udlaeg_id");
+            DB::statement('DELETE t1 FROM sager_ktr t1 JOIN sager_ktr t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.ktr_id = t2.ktr_id');
+            DB::statement('DELETE t1 FROM sager_status t1 JOIN sager_status t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.status_id = t2.status_id');
+            DB::statement('DELETE t1 FROM sager_bemaerkning t1 JOIN sager_bemaerkning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.bemaerkning_id = t2.bemaerkning_id');
+            DB::statement('DELETE t1 FROM sager_afslutning t1 JOIN sager_afslutning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.afslutning_id = t2.afslutning_id');
+            DB::statement('DELETE t1 FROM sager_udlaeg t1 JOIN sager_udlaeg t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.udlaeg_id = t2.udlaeg_id');
 
-            // 1. KTR (med DISTINCT for at undgå dubletter i selve insert-steppet)
             DB::statement("
                 INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
                 SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
@@ -558,7 +556,6 @@ class DataImporter extends Component
                 AND NOT EXISTS (SELECT 1 FROM sager_ktr WHERE sager_ktr.sag_id = sagers.id AND sager_ktr.ktr_id = ktr.id)
             ");
 
-            // 2. Status
             DB::statement("
                 INSERT INTO sager_status (sag_id, status_id, created_at)
                 SELECT DISTINCT sagers.id, status.id, NOW()
@@ -569,7 +566,6 @@ class DataImporter extends Component
                 AND NOT EXISTS (SELECT 1 FROM sager_status WHERE sager_status.sag_id = sagers.id AND sager_status.status_id = status.id)
             ");
 
-            // 3. Bemærkning
             DB::statement("
                 INSERT INTO sager_bemaerkning (sag_id, bemaerkning_id, created_at)
                 SELECT DISTINCT sagers.id, bemaerkning.id, NOW()
@@ -580,7 +576,6 @@ class DataImporter extends Component
                 AND NOT EXISTS (SELECT 1 FROM sager_bemaerkning WHERE sager_bemaerkning.sag_id = sagers.id AND sager_bemaerkning.bemaerkning_id = bemaerkning.id)
             ");
 
-            // 4. Afslutning
             DB::statement("
                 INSERT INTO sager_afslutning (sag_id, afslutning_id, created_at)
                 SELECT DISTINCT sagers.id, afslutning.id, NOW()
@@ -591,7 +586,6 @@ class DataImporter extends Component
                 AND NOT EXISTS (SELECT 1 FROM sager_afslutning WHERE sager_afslutning.sag_id = sagers.id AND sager_afslutning.afslutning_id = afslutning.id)
             ");
 
-            // 5. Udlæg (finanseringstypeID)
             DB::statement("
                 INSERT INTO sager_udlaeg (sag_id, udlaeg_id, created_at)
                 SELECT DISTINCT sagers.id, udlaeg.id, NOW()
@@ -611,492 +605,6 @@ class DataImporter extends Component
         }
     }
 
-    public function runBrevImport()
-    {
-        set_time_limit(120);
-
-        $relativeFile = ltrim((string) ($this->brevFile ?? ''), '/\\');
-        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
-
-        if ($relativeFile === '' || !file_exists($filePath)) {
-            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
-            if ($appFallback !== '' && file_exists($appFallback)) {
-                $filePath = $appFallback;
-            } else {
-                $msg = "Kunne ikke finde filen '{$this->brevFile}' i storage-mappen.";
-                \Illuminate\Support\Facades\Log::warning('runBrevImport: Fil ikke fundet', [
-                    'brevFile' => $this->brevFile,
-                    'checked'  => $filePath,
-                    'fallback' => $appFallback,
-                ]);
-
-                if (property_exists($this, 'systemFlashType')) {
-                    $this->systemFlashType = 'error';
-                }
-                if (property_exists($this, 'systemFlashMessage')) {
-                    $this->systemFlashMessage = $msg;
-                }
-                session()->flash('error', $msg);
-                app(\App\Services\ToastService::class)->error($msg);
-                return;
-            }
-        }
-
-        try {
-            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            \Illuminate\Support\Facades\DB::statement('SET NAMES utf8mb4;');
-
-            // 1. Kør SQL-filen fra storage/ (den sletter/opretter tabellen på gammel manér)
-            $sql = file_get_contents($filePath);
-            \Illuminate\Support\Facades\DB::unprepared($sql);
-
-            // Relation til brev_typer
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'brevtype_id')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->unsignedBigInteger('brevtype_id')->nullable()->index();
-                });
-            }
-
-            // Nye margin-kolonner med korrekte navne og standardværdier
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'navn_top_margin')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('navn_top_margin', 8, 2)->default(5.45);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'dato_margin_top')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('dato_margin_top', 8, 2)->default(7.57);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'emne_top_margin')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('emne_top_margin', 8, 2)->default(8.91);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'sub_emne')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('sub_emne')->nullable();
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'sub_emne_top_margin')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('sub_emne_top_margin', 8, 2)->default(0.05);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'body_margin_top')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('body_margin_top', 8, 2)->default(2.00);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'linjeafstand')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->float('linjeafstand')->default(1.5);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'beskyttet')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->tinyInteger('beskyttet')->default(0);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'navn_font_size')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('navn_font_size', 5, 2)->default(9.5);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'emne_font_size')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('emne_font_size', 5, 2)->default(10.5);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'body_font_size')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('body_font_size', 5, 2)->default(9.5);
-                });
-            }
-
-            // 2. Brevhoved-synlighed og redigerbare firmaoplysninger med standardværdier
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'visfirmabrevhoved')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->boolean('visfirmabrevhoved')->default(false);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_navn')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_navn')->default('DANSK KONSULENT GRUPPE A/S');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_adresse')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_adresse')->default('SCT. HANSGADE 9, 1 SAL, 4100 RINGSTED');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_telefon')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_telefon')->default('+45 22 22 68 94');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_mail')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_mail')->default('DKG@DKG-APS.DK');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_web')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_web')->default('WWW.DKG-APS.DK');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_cvr')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('firma_cvr')->default('21 24 72 86');
-                });
-            }
-
-            // 3. "Heal" tabellen med timestamps, hvis de mangler
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'created_at')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->timestamp('created_at')->nullable();
-                    $table->timestamp('updated_at')->nullable();
-                });
-
-                \Illuminate\Support\Facades\DB::table('breve')->whereNull('created_at')->update([
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'font_family')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('font_family')->default('Century Schoolbook, Georgia, serif');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'font_color')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->string('font_color', 20)->default('#000000');
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'brevhoved_top_margin')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('brevhoved_top_margin', 8, 2)->default(1.50);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_font_size')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('firma_font_size', 5, 2)->default(8.5);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'firma_left_margin')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->decimal('firma_left_margin', 8, 2)->default(11.80);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'margin_left')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->integer('margin_left')->default(0);
-                });
-            }
-
-            if (!\Illuminate\Support\Facades\Schema::hasColumn('breve', 'margin_right')) {
-                \Illuminate\Support\Facades\Schema::table('breve', function (\Illuminate\Database\Schema\Blueprint $table) {
-                    $table->integer('margin_right')->default(0);
-                });
-            }
-
-            // 4. Udskift forældede flettefelter i importerede brevskabeloner
-            $feltMapping = [
-                '{Statistik}' => '{restgaeld_dkg}',
-                '{statistik}' => '{restgaeld_dkg}',
-                '{restgaeld}'  => '{ialt}',
-                '{email}'     => '{debitor_email}',
-                '{Email}'     => '{debitor_email}',
-            ];
-
-            $tekstKolonner = array_values(array_filter(
-                ['tekst', 'emne', 'sub_emne'],
-                fn ($col) => \Illuminate\Support\Facades\Schema::hasColumn('breve', $col)
-            ));
-
-            if (!empty($tekstKolonner)) {
-                $alleBreve = \Illuminate\Support\Facades\DB::table('breve')->select(array_merge(['id'], $tekstKolonner))->get();
-
-                foreach ($alleBreve as $brevRow) {
-                    $updates = [];
-
-                    foreach ($tekstKolonner as $col) {
-                        $original = $brevRow->{$col};
-                        if (is_string($original) && $original !== '') {
-                            $opdateret = str_replace(
-                                array_keys($feltMapping),
-                                array_values($feltMapping),
-                                $original
-                            );
-
-                            if ($opdateret !== $original) {
-                                $updates[$col] = $opdateret;
-                            }
-                        }
-                    }
-
-                    if (!empty($updates)) {
-                        \Illuminate\Support\Facades\DB::table('breve')
-                            ->where('id', $brevRow->id)
-                            ->update($updates);
-                    }
-                }
-            }
-
-            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
-            $successMsg = '🎉 Brev-skabeloner blev importeret, felter opdateret og tidsstempler tilføjet succesfuldt!';
-            if (property_exists($this, 'systemFlashType')) {
-                $this->systemFlashType = 'success';
-            }
-            if (property_exists($this, 'systemFlashMessage')) {
-                $this->systemFlashMessage = $successMsg;
-            }
-            session()->flash('success', $successMsg);
-            app(\App\Services\ToastService::class)->success($successMsg);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            \Illuminate\Support\Facades\Log::error('runBrevImport fejlede: ' . $e->getMessage(), [
-                'file' => $filePath,
-            ]);
-
-            $errorMsg = 'Fejl ved import af breve: ' . $e->getMessage();
-            if (property_exists($this, 'systemFlashType')) {
-                $this->systemFlashType = 'error';
-            }
-            if (property_exists($this, 'systemFlashMessage')) {
-                $this->systemFlashMessage = $errorMsg;
-            }
-            session()->flash('error', $errorMsg);
-            app(\App\Services\ToastService::class)->error($errorMsg);
-        }
-    }
-    
-    public function exportBreve()
-    {
-        if (!Schema::hasTable('breve')) {
-            session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
-            return;
-        }
-
-        $query = DB::table('breve');
-
-        if ($this->brevExportScope === 'protected') {
-            $query->where('beskyttet', 1);
-        }
-
-        $breveRows = $query->orderBy('id')->get();
-
-        if ($breveRows->isEmpty()) {
-            $msg = $this->brevExportScope === 'protected'
-                ? 'Der blev ikke fundet nogen beskyttede breve at eksportere.'
-                : 'Der blev ikke fundet nogen breve at eksportere.';
-            session()->flash('error', $msg);
-            return;
-        }
-
-        $hasBrevFilter = Schema::hasTable('brev_filter');
-        $filtersByBrevId = [];
-
-        if ($hasBrevFilter) {
-            $brevIds = $breveRows->pluck('id')->all();
-            $filtersByBrevId = DB::table('brev_filter')
-                ->whereIn('brev_id', $brevIds)
-                ->get()
-                ->groupBy('brev_id')
-                ->map(fn ($items) => $items->map(fn ($item) => (array) $item)->all())
-                ->all();
-        }
-
-        $payload = [
-            'exported_at' => now()->toIso8601String(),
-            'scope' => $this->brevExportScope,
-            'count' => $breveRows->count(),
-            'breve' => $breveRows->map(function ($row) use ($filtersByBrevId) {
-                $arr = (array) $row;
-                $arr['_filters'] = $filtersByBrevId[$row->id] ?? [];
-                return $arr;
-            })->all(),
-        ];
-
-        $suffix = $this->brevExportScope === 'protected' ? 'beskyttede-breve' : 'alle-breve';
-        $filename = $suffix . '-' . now()->format('Y-m-d-His') . '.json';
-
-        return response()->streamDownload(
-            function () use ($payload) {
-                echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-            },
-            $filename,
-            ['Content-Type' => 'application/json; charset=UTF-8']
-        );
-    }
-
-    public function importBreveBackup()
-    {
-        $this->validate([
-            'brevBackupFile' => 'required|file|mimes:json,txt|max:10240',
-        ]);
-
-        if (!Schema::hasTable('breve')) {
-            session()->flash('error', 'Tabellen "breve" findes ikke i databasen.');
-            return;
-        }
-
-        try {
-            $raw = file_get_contents($this->brevBackupFile->getRealPath());
-            $decoded = json_decode($raw, true);
-
-            $breveList = is_array($decoded) && isset($decoded['breve']) && is_array($decoded['breve'])
-                ? $decoded['breve']
-                : (is_array($decoded) ? $decoded : null);
-
-            if (!$breveList) {
-                session()->flash('error', 'Ugyldig JSON-fil: Kunne ikke finde nogen breve i filen.');
-                return;
-            }
-
-            $feltMapping = [
-                '{Statistik}' => '{restgaeld_dkg}',
-                '{statistik}' => '{restgaeld_dkg}',
-                '{restgaeld}'  => '{ialt}',
-                '{email}'     => '{debitor_email}',
-                '{Email}'     => '{debitor_email}',
-            ];
-
-            $existingColumns = Schema::getColumnListing('breve');
-            $hasBrevFilter = Schema::hasTable('brev_filter');
-            $filterColumns = $hasBrevFilter ? Schema::getColumnListing('brev_filter') : [];
-
-            $imported = 0;
-            $updated = 0;
-            $skipped = 0;
-
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-
-            DB::transaction(function () use (
-                $breveList,
-                $existingColumns,
-                $hasBrevFilter,
-                $filterColumns,
-                $feltMapping,
-                &$imported,
-                &$updated,
-                &$skipped
-            ) {
-                foreach ($breveList as $item) {
-                    if (!is_array($item)) {
-                        continue;
-                    }
-
-                    $filters = $item['_filters'] ?? [];
-                    unset($item['_filters']);
-
-                    foreach (['tekst', 'emne', 'sub_emne'] as $textCol) {
-                        if (isset($item[$textCol]) && is_string($item[$textCol])) {
-                            $item[$textCol] = str_replace(
-                                array_keys($feltMapping),
-                                array_values($feltMapping),
-                                $item[$textCol]
-                            );
-                        }
-                    }
-
-                    $filteredData = array_intersect_key($item, array_flip($existingColumns));
-                    $filteredData['updated_at'] = now();
-
-                    $targetBrevId = null;
-                    $existing = null;
-
-                    if (!empty($filteredData['id'])) {
-                        $existing = DB::table('breve')->where('id', $filteredData['id'])->first();
-                    }
-
-                    if (!$existing && !empty($filteredData['titel'])) {
-                        $existing = DB::table('breve')->where('titel', $filteredData['titel'])->first();
-                    }
-
-                    if ($existing) {
-                        if ($this->overwriteExistingBreveOnImport) {
-                            $updateData = $filteredData;
-                            unset($updateData['id']);
-                            DB::table('breve')->where('id', $existing->id)->update($updateData);
-                            $targetBrevId = $existing->id;
-                            $updated++;
-                        } else {
-                            $skipped++;
-                            continue;
-                        }
-                    } else {
-                        if (!isset($filteredData['created_at'])) {
-                            $filteredData['created_at'] = now();
-                        }
-                        $targetBrevId = DB::table('breve')->insertGetId($filteredData);
-                        $imported++;
-                    }
-
-                    if ($hasBrevFilter && $targetBrevId && !empty($filters) && is_array($filters)) {
-                        foreach ($filters as $filterRow) {
-                            if (!is_array($filterRow)) {
-                                continue;
-                            }
-                            $cleanFilter = array_intersect_key($filterRow, array_flip($filterColumns));
-                            unset($cleanFilter['id']);
-                            $cleanFilter['brev_id'] = $targetBrevId;
-                            $cleanFilter['updated_at'] = now();
-
-                            if (isset($cleanFilter['felt_navn'])) {
-                                $existsFilter = DB::table('brev_filter')
-                                    ->where('brev_id', $targetBrevId)
-                                    ->where('felt_navn', $cleanFilter['felt_navn'])
-                                    ->first();
-
-                                if ($existsFilter) {
-                                    DB::table('brev_filter')->where('id', $existsFilter->id)->update($cleanFilter);
-                                } else {
-                                    $cleanFilter['created_at'] = now();
-                                    DB::table('brev_filter')->insert($cleanFilter);
-                                }
-                            }
-                        }
-                    }
-                }
-            });
-
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
-            $this->brevBackupFile = null;
-            session()->flash(
-                'success',
-                "🎉 Brev-backup indlæst: {$imported} nye oprettet, {$updated} opdateret, {$skipped} sprunget over."
-            );
-        } catch (\Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            session()->flash('error', 'Fejl ved import af brev-backup: ' . $e->getMessage());
-        }
-    }
-    
     public function runKreditorerImport()
     {
         set_time_limit(120);
@@ -1129,13 +637,11 @@ class DataImporter extends Component
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             DB::statement('SET NAMES utf8mb4;');
 
-            // Undgå 1050 Table 'kreditor' already exists ved genkørsel af phpMyAdmin-dump
             DB::statement('DROP TABLE IF EXISTS `kreditor`;');
 
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
 
-            // Opret 'kreditors', hvis den ikke allerede findes
             if (! Schema::hasTable('kreditors')) {
                 Schema::create('kreditors', function (Blueprint $table) {
                     $table->id();
@@ -1145,8 +651,7 @@ class DataImporter extends Component
                     $table->timestamps();
                 });
             }
-            
-            // Synkronisér data fra gammel 'kreditor'-tabel (firmanavn, kreditorID) over i 'kreditors' (navn, lotusID)
+
             if (Schema::hasTable('kreditor') && Schema::hasTable('kreditors')) {
                 if (! Schema::hasColumn('kreditors', 'created_at')) {
                     Schema::table('kreditors', function (Blueprint $table) {
@@ -1188,7 +693,7 @@ class DataImporter extends Component
                             'updated_at' => now(),
                         ]);
 
-                        \App\Models\KreditorSagsImportSetting::setEnabled((int) $newId, false);
+                        KreditorSagsImportSetting::setEnabled((int) $newId, false);
                     }
                 }
             }
@@ -1248,13 +753,11 @@ class DataImporter extends Component
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             DB::statement('SET NAMES utf8mb4;');
 
-            // Undgå 1050 Table already exists ved genkørsel af dump
             DB::statement('DROP TABLE IF EXISTS `debitor`;');
 
             $sql = file_get_contents($filePath);
             DB::unprepared($sql);
 
-            // Hvis SQL-dumpen indlæser en gammel 'debitor'-tabel, overføres rækker til 'debitors'
             if (Schema::hasTable('debitor') && Schema::hasTable('debitors')) {
                 $targetCols = Schema::getColumnListing('debitors');
                 $rows = DB::table('debitor')->get();
@@ -1310,7 +813,7 @@ class DataImporter extends Component
             app(\App\Services\ToastService::class)->error($errorMsg);
         }
     }
-    
+
     public function toggleKreditorSagsImport(int $kreditorId): void
     {
         $kreditor = ($this->kreditor && (int) $this->kreditor->id === $kreditorId)
@@ -1486,23 +989,21 @@ class DataImporter extends Component
             session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
         }
     }
-    
+
     public function runSystemImportSync()
     {
-        // Kør kommandoen direkte i forgrunden (synkront), så fejl vises i konsollen / terminalen
         try {
-            $exitCode = \Illuminate\Support\Facades\Artisan::call('import:system', [
-                '--user' => $this->userFile,
-                '--kreditor' => $this->kreditorFile,
-                '--konsulent' => $this->konsulentFile,
+            $exitCode = Artisan::call('import:system', [
+                '--user'          => $this->userFile,
+                '--kreditor'      => $this->kreditorFile,
+                '--konsulent'     => $this->konsulentFile,
                 '--sagsbehandler' => $this->sagsbehandlerFile,
-                '--debitor' => $this->debitorFile,
-                '--sager' => $this->sagerFile,
+                '--debitor'       => $this->debitorFile,
+                '--sager'         => $this->sagerFile,
             ]);
 
             session()->flash('success', "Kommando færdig med exit code: {$exitCode}");
         } catch (\Throwable $e) {
-            // Hvis der opstår en fatal fejl, fanger vi den og viser den på skærmen/konsollen
             dd($e->getMessage(), $e->getTraceAsString());
         }
     }
@@ -1510,7 +1011,7 @@ class DataImporter extends Component
     public function render()
     {
         return view('imports.data-importer', [
-            'templates' => ImportTemplate::where('import_type', $this->importType)->get()
+            'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
         ]);
     }
 }
