@@ -723,4 +723,14 @@ UBRUGTE / UDGÅEDE FELTER:
         </div>
     </div>
 
+    @if($importError)
+        <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="font-bold">Import fejlede</span>
+                <button type="button" wire:click="$set('importError', null)" class="underline cursor-pointer">Luk</button>
+            </div>
+            <pre class="font-mono text-[11px] whitespace-pre-wrap break-all text-rose-900">{{ $importError }}</pre>
+        </div>
+    @endif
+
 </div>

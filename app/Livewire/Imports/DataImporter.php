@@ -88,6 +88,9 @@ class DataImporter extends Component
 
     public bool $showConfirmModal = false;
 
+    public ?string $importError = null;
+    public array $systemImportLog = [];
+
     public function mount()
     {
         $this->loadTargetFields();
