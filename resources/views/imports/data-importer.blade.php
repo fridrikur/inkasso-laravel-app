@@ -45,13 +45,6 @@
         </button>
 
         <button type="button"
-            @click="activeTab = 'brev-import'"
-            :class="activeTab === 'brev-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
-            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
-            ✉️ Brev import
-        </button>
-
-        <button type="button"
             @click="activeTab = 'csv-import'"
             :class="activeTab === 'csv-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
             class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
@@ -197,89 +190,6 @@
                     <span wire:loading.remove wire:target="runDebitorerImport">Start debitor-import 👤</span>
                     <span wire:loading wire:target="runDebitorerImport">Importerer debitorer... ⏳</span>
                 </button>
-            </div>
-        </div>
-    </div>
-
-    {{-- ========================================== --}}
-    {{-- FANE 3: BREV IMPORT                        --}}
-    {{-- ========================================== --}}
-    <div x-show="activeTab === 'brev-import'" class="space-y-6">
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
-            <div>
-                <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Brev-skabeloner</h3>
-                <p class="text-[11px] text-slate-500">Importer gamle brev-skabeloner fra <code>storage/</code> mappen (titel, brevpos, emne og tekst).</p>
-            </div>
-
-            <div class="max-w-xs">
-                <label class="block text-[10px] font-bold text-slate-600 mb-1">Brev SQL Fil</label>
-                <input type="text" wire:model="brevFile" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none">
-            </div>
-
-            <div class="pt-2 flex justify-end">
-                <button type="button" wire:click="runBrevImport" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">
-                    Start brev-import ✉️
-                </button>
-            </div>
-        </div>
-
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900">🛡️ Sikkerhedskopi: Eksport &amp; Import af breve (JSON)</h3>
-                    <p class="text-xs text-slate-500">Eksporter alle breve eller kun de beskyttede breve, og genskab dem sikkert ved behov.</p>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {{-- Eksport --}}
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                    <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">Eksporter breve</div>
-
-                    <div class="space-y-2 text-xs text-slate-700">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" wire:model.live="brevExportScope" value="all" class="text-indigo-600 focus:ring-indigo-500">
-                            <span>Eksporter <strong>alle breve</strong></span>
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="radio" wire:model.live="brevExportScope" value="protected" class="text-indigo-600 focus:ring-indigo-500">
-                            <span>Eksporter <strong>kun beskyttede breve</strong></span>
-                        </label>
-                    </div>
-
-                    <button
-                        type="button"
-                        wire:click="exportBreve"
-                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs"
-                    >
-                        ⬇️ Download JSON-eksport
-                    </button>
-                </div>
-
-                {{-- Import af JSON-backup --}}
-                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-                    <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">Importer / genskab fra JSON</div>
-
-                    <input
-                        type="file"
-                        wire:model="brevBackupFile"
-                        accept=".json,application/json,text/plain"
-                        class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
-                    >
-
-                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input type="checkbox" wire:model.live="overwriteExistingBreveOnImport" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                        <span>Overskriv eksisterende breve med samme ID eller titel</span>
-                    </label>
-
-                    <button
-                        type="button"
-                        wire:click="importBreveBackup"
-                        class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs"
-                    >
-                        ⬆️ Importer JSON-backup
-                    </button>
-                </div>
             </div>
         </div>
     </div>
