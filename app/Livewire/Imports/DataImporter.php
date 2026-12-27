@@ -348,38 +348,6 @@ class DataImporter extends Component
         $this->importNotes = "Import-konfiguration for '{$this->importType}':\nParrede kolonner: " . count($activeMapping);
     }
 
-    public function runSystemImport()
-    {
-        $statusFile = storage_path('app/system_import_status.json');
-
-        File::put($statusFile, json_encode([
-            'status'   => 'running',
-            'progress' => 50,
-            'message'  => 'Importerer sager...',
-        ]));
-
-        $this->isImportingSystem = true;
-        $this->systemImportMessage = 'Importerer sager...';
-        $this->systemImportProgress = 50;
-
-        $artisanPath = base_path('artisan');
-        $phpPath = PHP_BINARY;
-
-        $cmd = sprintf(
-            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s > /dev/null 2>&1 &',
-            escapeshellarg($phpPath),
-            escapeshellarg($artisanPath),
-            escapeshellarg($this->userFile),
-            escapeshellarg($this->kreditorFile),
-            escapeshellarg($this->konsulentFile),
-            escapeshellarg($this->sagsbehandlerFile),
-            escapeshellarg($this->debitorFile),
-            escapeshellarg($this->sagerFile)
-        );
-
-        exec($cmd);
-    }
-
     public function startBackgroundDialogImport()
     {
         $filePath = storage_path('app/' . $this->dialogFile);
@@ -456,6 +424,44 @@ class DataImporter extends Component
         $this->mappingApproved = false;
     }
 
+    public function runSystemImport()
+    {
+        $this->importError = null;
+        $this->systemImportLog = [];
+
+        $statusFile = storage_path('app/system_import_status.json');
+        $bgLogFile = storage_path('logs/system_import_bg.log');
+
+        File::put($statusFile, json_encode([
+            'status'     => 'running',
+            'progress'   => 50,
+            'message'    => 'Starter import:system...',
+            'updated_at' => now()->toIso8601String(),
+        ]));
+
+        $this->isImportingSystem = true;
+        $this->systemImportMessage = 'Starter import:system...';
+        $this->systemImportProgress = 50;
+
+        $artisanPath = base_path('artisan');
+        $phpPath = PHP_BINARY;
+
+        $cmd = sprintf(
+            '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s >> %s 2>&1 &',
+            escapeshellarg($phpPath),
+            escapeshellarg($artisanPath),
+            escapeshellarg($this->userFile),
+            escapeshellarg($this->kreditorFile),
+            escapeshellarg($this->konsulentFile),
+            escapeshellarg($this->sagsbehandlerFile),
+            escapeshellarg($this->debitorFile),
+            escapeshellarg($this->sagerFile),
+            escapeshellarg($bgLogFile)
+        );
+
+        exec($cmd);
+    }
+
     public function checkSystemImportStatus()
     {
         $statusFile = storage_path('app/system_import_status.json');
@@ -463,19 +469,58 @@ class DataImporter extends Component
             return;
         }
 
-        $data = json_decode(file_get_contents($statusFile), true);
-        $this->systemImportMessage = $data['message'] ?? '';
-        $this->systemImportProgress = $data['progress'] ?? 0;
+        $raw = file_get_contents($statusFile);
+        $data = json_decode($raw, true);
 
-        if (($data['status'] ?? '') === 'completed') {
+        if (! is_array($data)) {
             $this->isImportingSystem = false;
-            $this->systemFlashMessage = '🎉 Komplet system-import fuldført!';
-            $this->systemFlashType = 'success';
-            $this->dispatch('$refresh');
-        } elseif (($data['status'] ?? '') === 'error') {
+            $this->importError = 'Kunne ikke læse system_import_status.json.';
+            return;
+        }
+
+        $status = $data['status'] ?? 'running';
+        $this->systemImportMessage = $data['message'] ?? '';
+        $this->systemImportProgress = (int) ($data['progress'] ?? 0);
+        $this->systemImportLog = is_array($data['log'] ?? null) ? $data['log'] : [];
+
+        // Sikkerhedsnet: hvis filen ikke er opdateret i 5 minutter under "running", er processen sandsynligvis død
+        $ageSeconds = time() - (int) @filemtime($statusFile);
+        if ($status === 'running' && $ageSeconds > 300) {
+            $bgLogFile = storage_path('logs/system_import_bg.log');
+            $tail = file_exists($bgLogFile) ? trim(implode("\n", array_slice(file($bgLogFile), -15))) : '';
+
             $this->isImportingSystem = false;
-            $this->systemFlashMessage = 'Fejl ved system-import: ' . $this->systemImportMessage;
+            $this->importError = "Baggrundsimporten ser ud til at være stoppet ved {$this->systemImportProgress}% (ingen opdatering i {$ageSeconds} sek.)."
+                . ($tail !== '' ? "\n\n{$tail}" : '');
             $this->systemFlashType = 'error';
+            $this->systemFlashMessage = $this->importError;
+            return;
+        }
+
+        if ($status === 'completed') {
+            $this->isImportingSystem = false;
+
+            $hasErrors = collect($this->systemImportLog)->contains(
+                fn ($line) => is_string($line) && (str_contains($line, '❌') || str_contains($line, '⚠️'))
+            );
+
+            if ($hasErrors) {
+                $this->importError = "System-import afsluttede med advarsler/fejl:\n" . implode("\n", $this->systemImportLog);
+                $this->systemFlashType = 'error';
+                $this->systemFlashMessage = 'System-import afsluttede med fejl – se detaljerne.';
+            } else {
+                $this->importError = null;
+                $this->systemFlashType = 'success';
+                $this->systemFlashMessage = '🎉 Komplet system-import fuldført!';
+            }
+
+            $this->dispatch('$refresh');
+        } elseif ($status === 'error') {
+            $this->isImportingSystem = false;
+            $this->importError = 'Fejl ved system-import: ' . $this->systemImportMessage
+                . (! empty($this->systemImportLog) ? "\n\n" . implode("\n", $this->systemImportLog) : '');
+            $this->systemFlashType = 'error';
+            $this->systemFlashMessage = $this->importError;
             $this->dispatch('$refresh');
         }
     }
