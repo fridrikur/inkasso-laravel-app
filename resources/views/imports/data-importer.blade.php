@@ -123,9 +123,12 @@
             @endif
 
             @if(!empty($systemImportLog))
-                <div class="mt-4 bg-slate-900 text-slate-100 rounded-2xl p-4 font-mono text-[11px] space-y-1 max-h-60 overflow-y-auto">
+                <div
+                    class="mt-4 rounded-2xl p-4 font-mono text-[11px] space-y-1 max-h-60 overflow-y-auto border border-slate-700"
+                    style="background-color: #0f172a !important; color: #f1f5f9 !important;"
+                >
                     @foreach($systemImportLog as $line)
-                        <div>{{ $line }}</div>
+                        <div style="color: #f1f5f9 !important;">{{ $line }}</div>
                     @endforeach
                 </div>
             @endif
