@@ -1011,65 +1011,33 @@ class DataImporter extends Component
 
     public function runDropdownSync(): void
     {
-        set_time_limit(120);
-        $fkDisabled = false;
-
         try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            $fkDisabled = true;
+            $legacySager = $this->resolveLegacySagerTable();
+            if (! $legacySager) {
+                $this->importError = 'Kunne ikke finde legacy-tabellen `sager` til synkronisering.';
+                session()->flash('error', $this->importError);
+                return;
+            }
 
-            $pivotTablesWithId = [
-                'sager_ktr'           => 'ktr_id',
-                'sager_status'        => 'status_id',
-                'sager_bemaerkning'   => 'bemaerkning_id',
-                'sager_afslutning'    => 'afslutning_id',
-                'sager_udlaeg'        => 'udlaeg_id',
-                'sager_kreditor'      => 'kreditor_id',
-                'sager_konsulent'     => 'konsulent_id',
-                'sager_sagsbehandler' => 'sagsbehandler_id',
-            ];
+            $legacyName = trim($legacySager, '`');
+            $counts = [];
 
-            foreach ($pivotTablesWithId as $table => $fkCol) {
-                if (Schema::hasTable($table) && Schema::hasColumn($table, 'id')) {
-                    DB::statement("DELETE t1 FROM {$table} t1 JOIN {$table} t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.{$fkCol} = t2.{$fkCol}");
+            // Ryd evt. dubletter i pivot-tabeller med id-kolonne før indsættelse
+            foreach (['sager_debitor', 'sager_kreditor', 'sager_konsulent', 'sager_sagsbehandler'] as $pivot) {
+                if (Schema::hasTable($pivot) && Schema::hasColumn($pivot, 'id')) {
+                    DB::statement("
+                        DELETE t1 FROM `{$pivot}` t1
+                        JOIN `{$pivot}` t2
+                          ON t1.id > t2.id
+                         AND t1.sag_id = t2.sag_id
+                    ");
                 }
             }
 
-            if (Schema::hasTable('sager_debitor') && Schema::hasColumn('sager_debitor', 'id')) {
-                DB::statement('DELETE t1 FROM sager_debitor t1 JOIN sager_debitor t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.debitor_id = t2.debitor_id');
-            }
-
-            $legacySager = $this->resolveLegacySagerTable();
-            $legacyName = $legacySager ? trim($legacySager, '`') : null;
-
-            $inserted = [
-                'sager_debitor'       => 0,
-                'sager_kreditor'      => 0,
-                'sager_konsulent'     => 0,
-                'sager_sagsbehandler' => 0,
-            ];
-
-            $sagerDebitorCol = null;
-            if ($legacySager) {
-                $sagerDebitorCol = DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorID'")
-                    ? 'debitorID'
-                    : (DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorid'") ? 'debitorid' : null);
-            }
-
-            $debitorRefCol = Schema::hasTable('debitor')
-                ? (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null))
-                : null;
-
-            if (
-                $legacySager
-                && $sagerDebitorCol
-                && $debitorRefCol
-                && Schema::hasTable('sagers')
-                && Schema::hasTable('debitors')
-                && Schema::hasTable('sager_debitor')
-                && Schema::hasColumn('sagers', 'sagsnr')
-            ) {
-                $inserted['sager_debitor'] = DB::affectingStatement("
+            // 1. Debitorer (pivot-tabel: sager_debitor)
+            if (Schema::hasTable('sager_debitor') && Schema::hasTable('debitors') && Schema::hasColumn($legacyName, 'debitorID')) {
+                $before = DB::table('sager_debitor')->count();
+                DB::affectingStatement("
                     INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
                     SELECT DISTINCT
                         sagers.id,
@@ -1077,142 +1045,42 @@ class DataImporter extends Component
                         NOW(),
                         NOW()
                     FROM sagers
-                    JOIN {$legacySager} old_s
+                    INNER JOIN {$legacySager} old_s
                         ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN debitor
-                        ON debitor.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
-                    JOIN debitors
-                        ON debitors.id = debitor.`{$debitorRefCol}`
-                    WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
-                      AND old_s.`{$sagerDebitorCol}` != 0
+                    INNER JOIN debitors
+                        ON CAST(debitors.id AS CHAR) COLLATE utf8mb4_unicode_ci
+                         = CAST(old_s.debitorID AS CHAR) COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.debitorID IS NOT NULL
+                      AND TRIM(CAST(old_s.debitorID AS CHAR)) != ''
                       AND NOT EXISTS (
-                          SELECT 1
-                          FROM sager_debitor sd
+                          SELECT 1 FROM sager_debitor sd
                           WHERE sd.sag_id = sagers.id
                             AND sd.debitor_id = debitors.id
                       )
                 ");
+                $after = DB::table('sager_debitor')->count();
+                $counts['sager_debitor'] = ['new' => max(0, $after - $before), 'total' => $after];
             }
 
-            if ($legacySager && $legacyName) {
-                if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
-                    $kreditorCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
-                    $inserted['sager_kreditor'] = DB::affectingStatement("
-                        INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, kreditors.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN kreditors ON CAST(kreditors.`{$kreditorCol}` AS CHAR) COLLATE utf8mb4_unicode_ci = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
-                        WHERE old_s.kreditorID IS NOT NULL AND old_s.kreditorID != ''
-                          AND NOT EXISTS (SELECT 1 FROM sager_kreditor WHERE sager_kreditor.sag_id = sagers.id AND sager_kreditor.kreditor_id = kreditors.id)
-                    ");
-                }
-
-                if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
-                    $inserted['sager_konsulent'] = DB::affectingStatement("
-                        INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, konsulenters.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN konsulenters ON konsulenters.id = old_s.konsulentid
-                        WHERE old_s.konsulentid IS NOT NULL AND old_s.konsulentid != 0
-                          AND NOT EXISTS (SELECT 1 FROM sager_konsulent WHERE sager_konsulent.sag_id = sagers.id AND sager_konsulent.konsulent_id = konsulenters.id)
-                    ");
-                }
-
-                if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
-                    $inserted['sager_sagsbehandler'] = DB::affectingStatement("
-                        INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, sagsbehandlers.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN sagsbehandlers ON sagsbehandlers.id = old_s.sagsbehandler
-                        WHERE old_s.sagsbehandler IS NOT NULL AND old_s.sagsbehandler != 0
-                          AND NOT EXISTS (SELECT 1 FROM sager_sagsbehandler WHERE sager_sagsbehandler.sag_id = sagers.id AND sager_sagsbehandler.sagsbehandler_id = sagsbehandlers.id)
-                    ");
-                }
-
-                DB::statement("
-                    INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
-                    SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
-                    FROM sagers
-                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN ktr ON ktr.forkortelse COLLATE utf8mb4_unicode_ci = old_s.ktr COLLATE utf8mb4_unicode_ci
-                    WHERE old_s.ktr IS NOT NULL AND old_s.ktr != ''
-                    AND NOT EXISTS (SELECT 1 FROM sager_ktr WHERE sager_ktr.sag_id = sagers.id AND sager_ktr.ktr_id = ktr.id)
-                ");
-
-                DB::statement("
-                    INSERT INTO sager_status (sag_id, status_id, created_at)
-                    SELECT DISTINCT sagers.id, status.id, NOW()
-                    FROM sagers
-                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN status ON status.forkortelse COLLATE utf8mb4_unicode_ci = old_s.status COLLATE utf8mb4_unicode_ci
-                    WHERE old_s.status IS NOT NULL AND old_s.status != ''
-                    AND NOT EXISTS (SELECT 1 FROM sager_status WHERE sager_status.sag_id = sagers.id AND sager_status.status_id = status.id)
-                ");
-
-                DB::statement("
-                    INSERT INTO sager_bemaerkning (sag_id, bemaerkning_id, created_at)
-                    SELECT DISTINCT sagers.id, bemaerkning.id, NOW()
-                    FROM sagers
-                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN bemaerkning ON bemaerkning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.bemaerkning COLLATE utf8mb4_unicode_ci
-                    WHERE old_s.bemaerkning IS NOT NULL AND old_s.bemaerkning != ''
-                    AND NOT EXISTS (SELECT 1 FROM sager_bemaerkning WHERE sager_bemaerkning.sag_id = sagers.id AND sager_bemaerkning.bemaerkning_id = bemaerkning.id)
-                ");
-
-                DB::statement("
-                    INSERT INTO sager_afslutning (sag_id, afslutning_id, created_at)
-                    SELECT DISTINCT sagers.id, afslutning.id, NOW()
-                    FROM sagers
-                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN afslutning ON afslutning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.afleveret COLLATE utf8mb4_unicode_ci
-                    WHERE old_s.afleveret IS NOT NULL AND old_s.afleveret != ''
-                    AND NOT EXISTS (SELECT 1 FROM sager_afslutning WHERE sager_afslutning.sag_id = sagers.id AND sager_afslutning.afslutning_id = afslutning.id)
-                ");
-
-                DB::statement("
-                    INSERT INTO sager_udlaeg (sag_id, udlaeg_id, created_at)
-                    SELECT DISTINCT sagers.id, udlaeg.id, NOW()
-                    FROM sagers
-                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN udlaeg ON udlaeg.id = old_s.finanseringstypeID
-                    WHERE old_s.finanseringstypeID IS NOT NULL AND old_s.finanseringstypeID != ''
-                    AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
-                ");
+            // 2. Kreditorer, Konsulenter (via legacy_id) og Sagsbehandlere
+            $pivotCounts = $this->syncSagerRelationPivots($legacySager);
+            foreach ($pivotCounts as $table => $newCount) {
+                $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
+                $counts[$table] = ['new' => $newCount, 'total' => $total];
             }
 
-            $this->syncCounts = [
-                'sager_debitor' => [
-                    'new'   => $inserted['sager_debitor'],
-                    'total' => Schema::hasTable('sager_debitor') ? DB::table('sager_debitor')->count() : 0,
-                ],
-                'sager_kreditor' => [
-                    'new'   => $inserted['sager_kreditor'],
-                    'total' => Schema::hasTable('sager_kreditor') ? DB::table('sager_kreditor')->count() : 0,
-                ],
-                'sager_konsulent' => [
-                    'new'   => $inserted['sager_konsulent'],
-                    'total' => Schema::hasTable('sager_konsulent') ? DB::table('sager_konsulent')->count() : 0,
-                ],
-                'sager_sagsbehandler' => [
-                    'new'   => $inserted['sager_sagsbehandler'],
-                    'total' => Schema::hasTable('sager_sagsbehandler') ? DB::table('sager_sagsbehandler')->count() : 0,
-                ],
-            ];
+            $this->syncCounts = $counts;
+            $this->importError = null;
 
-            $note = $legacySager ? " (kilde: {$legacySager})" : ' (ingen Sager/sager-tabel fundet til pivot-sync)';
             session()->flash(
                 'success',
-                "🎉 Dubletter blev ryddet op, og relationer blev synkroniseret ({$inserted['sager_debitor']} nye debitor-koblinger){$note}."
+                'Synkronisering fuldført: ' . collect($counts)
+                    ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
+                    ->implode(' · ')
             );
-        } catch (Throwable $e) {
-            session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
-        } finally {
-            if ($fkDisabled) {
-                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            }
+        } catch (\Throwable $e) {
+            $this->importError = $e->getMessage();
+            session()->flash('error', 'Synkronisering fejlede: ' . $e->getMessage());
         }
     }
 
@@ -1229,7 +1097,7 @@ class DataImporter extends Component
             return $counts;
         }
 
-        // 1. Kreditorer (typisk kreditorID -> kreditors.lotusID)
+        // Kreditorer (kreditorID -> kreditors.lotusID)
         if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
             $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
 
@@ -1249,16 +1117,20 @@ class DataImporter extends Component
                 WHERE old_s.kreditorID IS NOT NULL
                   AND TRIM(CAST(old_s.kreditorID AS CHAR)) != ''
                   AND NOT EXISTS (
-                      SELECT 1
-                      FROM sager_kreditor sk
+                      SELECT 1 FROM sager_kreditor sk
                       WHERE sk.sag_id = sagers.id
                         AND sk.kreditor_id = kreditors.id
                   )
             ");
         }
 
-        // 2. Konsulenter (konsulentid -> konsulenters.id)
-        if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
+        // Konsulenter (konsulentid -> konsulenters.legacy_id)
+        if (
+            Schema::hasTable('sager_konsulent')
+            && Schema::hasTable('konsulenters')
+            && Schema::hasColumn('konsulenters', 'legacy_id')
+            && Schema::hasColumn($legacyName, 'konsulentid')
+        ) {
             $counts['sager_konsulent'] = DB::affectingStatement("
                 INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
                 SELECT DISTINCT
@@ -1270,19 +1142,19 @@ class DataImporter extends Component
                 INNER JOIN {$legacySager} old_s
                     ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                 INNER JOIN konsulenters
-                    ON konsulenters.id = old_s.konsulentid
+                    ON konsulenters.legacy_id = old_s.konsulentid
                 WHERE old_s.konsulentid IS NOT NULL
                   AND old_s.konsulentid != 0
+                  AND konsulenters.legacy_id IS NOT NULL
                   AND NOT EXISTS (
-                      SELECT 1
-                      FROM sager_konsulent skn
+                      SELECT 1 FROM sager_konsulent skn
                       WHERE skn.sag_id = sagers.id
                         AND skn.konsulent_id = konsulenters.id
                   )
             ");
         }
 
-        // 3. Sagsbehandlere (sagsbehandler -> sagsbehandlers.id)
+        // Sagsbehandlere (sagsbehandler -> sagsbehandlers.id)
         if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
             $counts['sager_sagsbehandler'] = DB::affectingStatement("
                 INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
@@ -1299,8 +1171,7 @@ class DataImporter extends Component
                 WHERE old_s.sagsbehandler IS NOT NULL
                   AND old_s.sagsbehandler != 0
                   AND NOT EXISTS (
-                      SELECT 1
-                      FROM sager_sagsbehandler ssb
+                      SELECT 1 FROM sager_sagsbehandler ssb
                       WHERE ssb.sag_id = sagers.id
                         AND ssb.sagsbehandler_id = sagsbehandlers.id
                   )
