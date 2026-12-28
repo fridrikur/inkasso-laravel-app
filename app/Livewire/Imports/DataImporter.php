@@ -1065,4 +1065,31 @@ class DataImporter extends Component
             }
         }
     }
+
+    public function runSystemImportSync(): void
+    {
+        $this->importError = null;
+        $this->systemImportLog = [];
+        $this->isImportingSystem = true;
+
+        try {
+            $exitCode = Artisan::call('import:system', [
+                '--user'          => $this->userFile,
+                '--kreditor'      => $this->kreditorFile,
+                '--konsulent'     => $this->konsulentFile,
+                '--sagsbehandler' => $this->sagsbehandlerFile,
+                '--debitor'       => $this->debitorFile,
+                '--sager'         => $this->sagerFile,
+            ]);
+
+            $this->checkSystemImportStatus();
+
+            if ($exitCode !== 0 && ! $this->importError) {
+                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
+            }
+        } catch (Throwable $e) {
+            $this->isImportingSystem = false;
+            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
+        }
+    }
 }
