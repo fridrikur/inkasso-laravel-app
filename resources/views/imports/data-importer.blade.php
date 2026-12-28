@@ -7,7 +7,7 @@
                 Importér data fra tidligere system
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Overfør sager, kreditorer eller debitorer ved at parre kolonner, genbruge skabeloner og køre system-import.
+                Overfør sager, kreditorer, debitorer, konsulenter og sagsbehandlere ved at parre kolonner, genbruge skabeloner og køre system-import.
             </p>
         </div>
     </div>
@@ -117,7 +117,11 @@
                 </div>
             </div>
 
-            <div class="pt-2 flex justify-end">
+            <div class="pt-2 flex justify-end gap-3 flex-wrap">
+                <button type="button" wire:click="runSystemImportSync" wire:loading.attr="disabled" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50">
+                    Kør system-import synkront
+                </button>
+
                 <button type="button" wire:click="runSystemImport" @if($isImportingSystem) disabled @endif class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50">
                     <span @if($isImportingSystem) style="display:none;" @endif>Start komplet system-import 🚀</span>
                     <span @unless($isImportingSystem) style="display:none;" @endunless>Importerer data i baggrunden... ⏳</span>
@@ -147,10 +151,6 @@
                 </div>
             @endif
         </div>
-
-        <button type="button" wire:click="runSystemImportSync" class="px-4 py-2 bg-red-600 text-white rounded">
-            Kør system-import synkront (Vis fejl i konsol)
-        </button>
     </div>
 
     {{-- ========================================== --}}
@@ -187,7 +187,7 @@
     </div>
 
     {{-- ========================================== --}}
-    {{-- FANE: DEBITOR IMPORT                       --}}
+    {{-- FANE 3: DEBITOR IMPORT                       --}}
     {{-- ========================================== --}}
     <div x-show="activeTab === 'debitorer'" class="space-y-6">
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
@@ -322,7 +322,7 @@
                                     <p class="text-xs text-amber-700/80 mt-0.5">Klik på en kolonne for at finde den i forhåndsvisningen, eller se teknisk forklaring nedenfor.</p>
                                 </div>
                             </div>
-                            
+
                             <div class="flex items-center gap-2">
                                 <span class="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full text-[10px] font-bold">
                                     {{ count($unmappedColumns) }} ubrugte
@@ -339,8 +339,8 @@
                                     @php
                                         $colSlug = Str::slug($col);
                                     @endphp
-                                    <button 
-                                        type="button" 
+                                    <button
+                                        type="button"
                                         onclick="const el = document.getElementById('csv-col-{{ $colSlug }}'); if(el) { el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); el.classList.add('bg-amber-200', 'text-amber-950'); setTimeout(() => el.classList.remove('bg-amber-200', 'text-amber-950'), 2000); }"
                                         class="inline-flex items-center px-2.5 py-1 rounded-xl bg-white border border-amber-300 text-amber-900 hover:border-indigo-500 hover:text-indigo-600 text-[11px] font-mono shadow-xs transition cursor-pointer group"
                                     >
@@ -420,7 +420,7 @@ UBRUGTE / UDGÅEDE FELTER:
                                             @php
                                                 $sourceCol = $mapping[$targetKey] ?? null;
                                                 $isMapped = !empty($sourceCol);
-                                                $isExactMatch = strtolower($sourceCol) === strtolower($targetKey);
+                                                $isExactMatch = strtolower((string) $sourceCol) === strtolower((string) $targetKey);
                                             @endphp
                                             <tr class="hover:bg-slate-50/50 transition">
                                                 <td class="p-3.5 font-mono text-[11px]">
@@ -548,14 +548,14 @@ UBRUGTE / UDGÅEDE FELTER:
                         @foreach($targetFields as $targetKey => $targetLabel)
                             @php
                                 $isPivotRelation = in_array($targetKey, [
-                                    'kreditor_id', 'debitor_id', 'sagsbehandler_id', 'konsulent_id', 
+                                    'kreditor_id', 'debitor_id', 'sagsbehandler_id', 'konsulent_id',
                                     'token_id', 'status_id', 'ktr_id', 'afslutning_id', 'udlaeg_id', 'bemaerkning_id'
                                 ]);
                             @endphp
 
                             <div class="flex items-center justify-between bg-slate-50/50 p-3.5 rounded-2xl border {{ $isPivotRelation ? 'border-purple-200 bg-purple-50/20' : 'border-slate-200/80' }}">
                                 <span class="text-xs font-bold text-slate-800 w-1/3">
-                                    {{ $targetLabel }} 
+                                    {{ $targetLabel }}
                                     <span class="text-[10px] text-slate-400 font-mono font-normal block mt-0.5">DB: {{ $targetKey }}</span>
                                     @if($isPivotRelation)
                                         <span class="inline-flex items-center px-2 py-0.5 mt-1 text-[9px] font-bold uppercase tracking-wider rounded-md bg-purple-100 text-purple-700 border border-purple-200">
@@ -563,9 +563,9 @@ UBRUGTE / UDGÅEDE FELTER:
                                         </span>
                                     @endif
                                 </span>
-                                
+
                                 <span class="text-slate-400">&rarr;</span>
-                                
+
                                 <div class="w-1/2 space-y-1">
                                     <select wire:model="mapping.{{ $targetKey }}" class="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs text-slate-800 outline-none focus:border-indigo-500">
                                         <option value="">-- Vælg kolonne fra fil --</option>
@@ -585,12 +585,12 @@ UBRUGTE / UDGÅEDE FELTER:
                         <label class="block text-xs font-bold text-slate-700 mb-1">Gem denne mapping som en ny skabelon</label>
                         <input type="text" wire:model="templateName" placeholder="F.eks. Standard Format" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs outline-none focus:border-indigo-500 bg-white" />
                     </div>
-                    
+
                     <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
                         <button type="button" wire:click="saveTemplate" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition cursor-pointer">
                             Gem skabelon
                         </button>
-                        
+
                         <button type="button" wire:click="executeImport" wire:loading.attr="disabled" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition cursor-pointer">
                             <span wire:loading.remove>Start Importér &rarr;</span>
                             <span wire:loading>Importerer...</span>
@@ -630,14 +630,14 @@ UBRUGTE / UDGÅEDE FELTER:
 
             <div class="flex items-center gap-4 flex-wrap">
                 <input type="text" wire:model="dialogFile" class="w-full max-w-xs rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 bg-slate-50/50 outline-none" placeholder="Dialog fil">
-                
+
                 <button type="button" wire:click="confirmImport" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">
                     Start Dialog-import 🚀
                 </button>
             </div>
 
             {{-- BEKRÆFTELSES-MODAL --}}
-            <div x-show="$wire.showConfirmModal" 
+            <div x-show="$wire.showConfirmModal"
                 x-cloak
                 class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
                 x-transition:enter="transition ease-out duration-200"
@@ -646,12 +646,12 @@ UBRUGTE / UDGÅEDE FELTER:
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0">
-                
+
                 <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-5"
                     @click.outside="$wire.set('showConfirmModal', false)">
-                    
+
                     <button type="button" wire:click="$set('showConfirmModal', false)" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition">&times;</button>
-                    
+
                     <div class="flex items-center gap-3.5">
                         <div class="p-3.5 bg-indigo-50 rounded-2xl text-indigo-600 shrink-0">
                             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -675,7 +675,7 @@ UBRUGTE / UDGÅEDE FELTER:
                         <button type="button" wire:click="$set('showConfirmModal', false)" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
                             Annuller
                         </button>
-                        
+
                         <button type="button" wire:click="runDialogImportDirectly" wire:loading.attr="disabled" class="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition cursor-pointer">
                             <span wire:loading.remove wire:target="runDialogImportDirectly">Ja, start import 🚀</span>
                             <span wire:loading wire:target="runDialogImportDirectly">Importerer data... ⏳</span>
@@ -694,7 +694,7 @@ UBRUGTE / UDGÅEDE FELTER:
 
             <div class="flex items-center gap-4 flex-wrap">
                 <input type="text" wire:model="dokumenterFile" class="w-full max-w-xs rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 bg-slate-50/50 outline-none" placeholder="file_records.sql">
-                
+
                 <button type="button" wire:click="runDokumenterImport" wire:loading.attr="disabled" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer">
                     <span wire:loading.remove wire:target="runDokumenterImport">Start Dokument-import 📁</span>
                     <span wire:loading wire:target="runDokumenterImport">Importerer filer... ⏳</span>
@@ -710,34 +710,50 @@ UBRUGTE / UDGÅEDE FELTER:
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <div>
                 <h3 class="text-xs font-bold text-slate-800 mb-1">System Synkronisering</h3>
-                <p class="text-[11px] text-slate-500">Opdater og synkroniser dropdown-værdier og relaterede tabeller.</p>
+                <p class="text-[11px] text-slate-500">Rydder dubletter i pivot-tabeller og synkroniserer relationer ud fra legacy-tabellen <code>sager</code>.</p>
             </div>
+
             <div>
-                <button 
-                    type="button" 
-                    wire:click="runDropdownSync"
-                    class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-2"
-                >
-                    <span>🔄 Synkroniser KTR, Status, Bemærkning, Afslutning & Udlæg</span>
-                </button>
-                <button 
-                    type="button" 
+                <button
+                    type="button"
                     wire:click="runDropdownSync"
                     wire:loading.attr="disabled"
                     class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-50"
                 >
-                    <span wire:loading.remove wire:target="runDropdownSync">🔄 Synkroniser KTR, Status, Bemærkning, Afslutning, Udlæg &amp; Debitor</span>
+                    <span wire:loading.remove wire:target="runDropdownSync">🔄 Synkroniser KTR, Status, Bemærkning, Afslutning, Udlæg, Debitor, Kreditor, Konsulent &amp; Sagsbehandler</span>
                     <span wire:loading wire:target="runDropdownSync">Synkroniserer... ⏳</span>
                 </button>
             </div>
+
+            @if(!empty($syncCounts))
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+                    @foreach([
+                        'sager_debitor'       => 'Debitorer (sager_debitor)',
+                        'sager_kreditor'      => 'Kreditorer (sager_kreditor)',
+                        'sager_konsulent'     => 'Konsulenter (sager_konsulent)',
+                        'sager_sagsbehandler' => 'Sagsbehandlere (sager_sagsbehandler)',
+                    ] as $table => $label)
+                        @php $row = $syncCounts[$table] ?? ['new' => 0, 'total' => 0]; @endphp
+                        <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+                            <div class="text-[11px] font-bold text-slate-700">{{ $label }}</div>
+                            <div class="mt-1 flex items-baseline justify-between">
+                                <span class="text-xs font-mono text-emerald-700 font-bold">+{{ number_format($row['new']) }} nye</span>
+                                <span class="text-[11px] font-mono text-slate-500">Total: {{ number_format($row['total']) }}</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
+
     @if (session()->has('success') || session()->has('error'))
         @php $isErr = session()->has('error'); @endphp
         <div class="p-4 {{ $isErr ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900' }} border rounded-2xl text-xs font-bold shadow-sm">
             {!! session($isErr ? 'error' : 'success') !!}
         </div>
     @endif
+
     @if($importError)
         <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-2">
             <div class="flex items-center justify-between">

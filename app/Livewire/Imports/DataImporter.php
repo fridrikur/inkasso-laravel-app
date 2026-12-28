@@ -87,6 +87,7 @@ class DataImporter extends Component
 
     public ?string $importError = null;
     public array $systemImportLog = [];
+    public array $syncCounts = [];
 
     public function mount(): void
     {
@@ -426,6 +427,33 @@ class DataImporter extends Component
         exec($cmd);
     }
 
+    public function runSystemImportSync(): void
+    {
+        $this->importError = null;
+        $this->systemImportLog = [];
+        $this->isImportingSystem = true;
+
+        try {
+            $exitCode = Artisan::call('import:system', [
+                '--user'          => $this->userFile,
+                '--kreditor'      => $this->kreditorFile,
+                '--konsulent'     => $this->konsulentFile,
+                '--sagsbehandler' => $this->sagsbehandlerFile,
+                '--debitor'       => $this->debitorFile,
+                '--sager'         => $this->sagerFile,
+            ]);
+
+            $this->checkSystemImportStatus();
+
+            if ($exitCode !== 0 && ! $this->importError) {
+                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
+            }
+        } catch (Throwable $e) {
+            $this->isImportingSystem = false;
+            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
+        }
+    }
+
     public function checkSystemImportStatus(): void
     {
         $statusFile = storage_path('app/system_import_status.json');
@@ -519,6 +547,8 @@ class DataImporter extends Component
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             $fkDisabled = true;
 
+            $legacySager = $this->resolveLegacySagerTable() ?? '`sager`';
+
             DB::statement("
                 INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
                 SELECT
@@ -530,8 +560,8 @@ class DataImporter extends Component
                     NOW() AS created_at,
                     NOW() AS updated_at
                 FROM file_records
-                JOIN sager ON sager.pnummer = file_records.pnummer
-                JOIN sagers ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = sager.sagsnr COLLATE utf8mb4_unicode_ci
+                JOIN {$legacySager} old_s ON old_s.pnummer = file_records.pnummer
+                JOIN sagers ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
             ");
 
             session()->flash('success', '🎉 Dokumenter importeret succesfuldt! Rækker tilføjet.');
@@ -561,8 +591,6 @@ class DataImporter extends Component
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             $fkDisabled = true;
-
-            DB::statement('DROP TABLE IF EXISTS `kreditor`;');
 
             $sql = (string) file_get_contents($filePath);
             DB::unprepared($sql);
@@ -632,6 +660,62 @@ class DataImporter extends Component
             if ($fkDisabled) {
                 DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             }
+        }
+    }
+
+    public function runKonsulenterImport(): void
+    {
+        set_time_limit(120);
+
+        $filePath = $this->resolveStorageFile($this->konsulentFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->konsulentFile}' i storage-mappen.";
+            Log::warning('runKonsulenterImport: Fil ikke fundet', ['konsulentFile' => $this->konsulentFile]);
+            $this->flashImportError($msg);
+            return;
+        }
+
+        try {
+            $exitCode = Artisan::call('import:konsulenter', ['file' => $filePath]);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                $msg = "🎉 Konsulenter importeret fra {$this->konsulentFile}." . ($output !== '' ? " ({$output})" : '');
+                $this->flashImportSuccess($msg);
+            } else {
+                $this->flashImportError("Fejl ved import af konsulenter (kode {$exitCode}). " . $output);
+            }
+        } catch (Throwable $e) {
+            Log::error('runKonsulenterImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af konsulenter: ' . $e->getMessage());
+        }
+    }
+
+    public function runSagsbehandlereImport(): void
+    {
+        set_time_limit(120);
+
+        $filePath = $this->resolveStorageFile($this->sagsbehandlerFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->sagsbehandlerFile}' i storage-mappen.";
+            Log::warning('runSagsbehandlereImport: Fil ikke fundet', ['sagsbehandlerFile' => $this->sagsbehandlerFile]);
+            $this->flashImportError($msg);
+            return;
+        }
+
+        try {
+            $exitCode = Artisan::call('import:sagsbehandlere', ['file' => $filePath]);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                $msg = "🎉 Sagsbehandlere importeret fra {$this->sagsbehandlerFile}." . ($output !== '' ? " ({$output})" : '');
+                $this->flashImportSuccess($msg);
+            } else {
+                $this->flashImportError("Fejl ved import af sagsbehandlere (kode {$exitCode}). " . $output);
+            }
+        } catch (Throwable $e) {
+            Log::error('runSagsbehandlereImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af sagsbehandlere: ' . $e->getMessage());
         }
     }
 
@@ -935,11 +1019,14 @@ class DataImporter extends Component
             $fkDisabled = true;
 
             $pivotTablesWithId = [
-                'sager_ktr'         => 'ktr_id',
-                'sager_status'      => 'status_id',
-                'sager_bemaerkning' => 'bemaerkning_id',
-                'sager_afslutning'  => 'afslutning_id',
-                'sager_udlaeg'      => 'udlaeg_id',
+                'sager_ktr'           => 'ktr_id',
+                'sager_status'        => 'status_id',
+                'sager_bemaerkning'   => 'bemaerkning_id',
+                'sager_afslutning'    => 'afslutning_id',
+                'sager_udlaeg'        => 'udlaeg_id',
+                'sager_kreditor'      => 'kreditor_id',
+                'sager_konsulent'     => 'konsulent_id',
+                'sager_sagsbehandler' => 'sagsbehandler_id',
             ];
 
             foreach ($pivotTablesWithId as $table => $fkCol) {
@@ -953,7 +1040,14 @@ class DataImporter extends Component
             }
 
             $legacySager = $this->resolveLegacySagerTable();
-            $debitorInserted = 0;
+            $legacyName = $legacySager ? trim($legacySager, '`') : null;
+
+            $inserted = [
+                'sager_debitor'       => 0,
+                'sager_kreditor'      => 0,
+                'sager_konsulent'     => 0,
+                'sager_sagsbehandler' => 0,
+            ];
 
             $sagerDebitorCol = null;
             if ($legacySager) {
@@ -975,7 +1069,7 @@ class DataImporter extends Component
                 && Schema::hasTable('sager_debitor')
                 && Schema::hasColumn('sagers', 'sagsnr')
             ) {
-                $debitorInserted = DB::affectingStatement("
+                $inserted['sager_debitor'] = DB::affectingStatement("
                     INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
                     SELECT DISTINCT
                         sagers.id,
@@ -1000,7 +1094,44 @@ class DataImporter extends Component
                 ");
             }
 
-            if ($legacySager) {
+            if ($legacySager && $legacyName) {
+                if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
+                    $kreditorCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
+                    $inserted['sager_kreditor'] = DB::affectingStatement("
+                        INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
+                        SELECT DISTINCT sagers.id, kreditors.id, NOW(), NOW()
+                        FROM sagers
+                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                        JOIN kreditors ON CAST(kreditors.`{$kreditorCol}` AS CHAR) COLLATE utf8mb4_unicode_ci = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
+                        WHERE old_s.kreditorID IS NOT NULL AND old_s.kreditorID != ''
+                          AND NOT EXISTS (SELECT 1 FROM sager_kreditor WHERE sager_kreditor.sag_id = sagers.id AND sager_kreditor.kreditor_id = kreditors.id)
+                    ");
+                }
+
+                if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
+                    $inserted['sager_konsulent'] = DB::affectingStatement("
+                        INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
+                        SELECT DISTINCT sagers.id, konsulenters.id, NOW(), NOW()
+                        FROM sagers
+                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                        JOIN konsulenters ON konsulenters.id = old_s.konsulentid
+                        WHERE old_s.konsulentid IS NOT NULL AND old_s.konsulentid != 0
+                          AND NOT EXISTS (SELECT 1 FROM sager_konsulent WHERE sager_konsulent.sag_id = sagers.id AND sager_konsulent.konsulent_id = konsulenters.id)
+                    ");
+                }
+
+                if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
+                    $inserted['sager_sagsbehandler'] = DB::affectingStatement("
+                        INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
+                        SELECT DISTINCT sagers.id, sagsbehandlers.id, NOW(), NOW()
+                        FROM sagers
+                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                        JOIN sagsbehandlers ON sagsbehandlers.id = old_s.sagsbehandler
+                        WHERE old_s.sagsbehandler IS NOT NULL AND old_s.sagsbehandler != 0
+                          AND NOT EXISTS (SELECT 1 FROM sager_sagsbehandler WHERE sager_sagsbehandler.sag_id = sagers.id AND sager_sagsbehandler.sagsbehandler_id = sagsbehandlers.id)
+                    ");
+                }
+
                 DB::statement("
                     INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
                     SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
@@ -1050,49 +1181,31 @@ class DataImporter extends Component
                     WHERE old_s.finanseringstypeID IS NOT NULL AND old_s.finanseringstypeID != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
                 ");
-
-                if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacySager ? trim($legacySager, '`') : 'sager', 'kreditorID')) {
-                    $kreditorCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
-                    DB::statement("
-                        INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, kreditors.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN kreditors ON CAST(kreditors.`{$kreditorCol}` AS CHAR) COLLATE utf8mb4_unicode_ci = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
-                        WHERE old_s.kreditorID IS NOT NULL AND old_s.kreditorID != ''
-                        AND NOT EXISTS (SELECT 1 FROM sager_kreditor WHERE sager_kreditor.sag_id = sagers.id AND sager_kreditor.kreditor_id = kreditors.id)
-                    ");
-                }
-
-                if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacySager ? trim($legacySager, '`') : 'sager', 'konsulentid')) {
-                    DB::statement("
-                        INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, konsulenters.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN konsulenters ON konsulenters.id = old_s.konsulentid
-                        WHERE old_s.konsulentid IS NOT NULL AND old_s.konsulentid != 0
-                        AND NOT EXISTS (SELECT 1 FROM sager_konsulent WHERE sager_konsulent.sag_id = sagers.id AND sager_konsulent.konsulent_id = konsulenters.id)
-                    ");
-                }
-
-                if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacySager ? trim($legacySager, '`') : 'sager', 'sagsbehandler')) {
-                    DB::statement("
-                        INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
-                        SELECT DISTINCT sagers.id, sagsbehandlers.id, NOW(), NOW()
-                        FROM sagers
-                        JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                        JOIN sagsbehandlers ON sagsbehandlers.id = old_s.sagsbehandler
-                        WHERE old_s.sagsbehandler IS NOT NULL AND old_s.sagsbehandler != 0
-                        AND NOT EXISTS (SELECT 1 FROM sager_sagsbehandler WHERE sager_sagsbehandler.sag_id = sagers.id AND sager_sagsbehandler.sagsbehandler_id = sagsbehandlers.id)
-                    ");
-                }
             }
+
+            $this->syncCounts = [
+                'sager_debitor' => [
+                    'new'   => $inserted['sager_debitor'],
+                    'total' => Schema::hasTable('sager_debitor') ? DB::table('sager_debitor')->count() : 0,
+                ],
+                'sager_kreditor' => [
+                    'new'   => $inserted['sager_kreditor'],
+                    'total' => Schema::hasTable('sager_kreditor') ? DB::table('sager_kreditor')->count() : 0,
+                ],
+                'sager_konsulent' => [
+                    'new'   => $inserted['sager_konsulent'],
+                    'total' => Schema::hasTable('sager_konsulent') ? DB::table('sager_konsulent')->count() : 0,
+                ],
+                'sager_sagsbehandler' => [
+                    'new'   => $inserted['sager_sagsbehandler'],
+                    'total' => Schema::hasTable('sager_sagsbehandler') ? DB::table('sager_sagsbehandler')->count() : 0,
+                ],
+            ];
 
             $note = $legacySager ? " (kilde: {$legacySager})" : ' (ingen Sager/sager-tabel fundet til pivot-sync)';
             session()->flash(
                 'success',
-                "🎉 Dubletter blev ryddet op, og relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger){$note}."
+                "🎉 Dubletter blev ryddet op, og relationer blev synkroniseret ({$inserted['sager_debitor']} nye debitor-koblinger){$note}."
             );
         } catch (Throwable $e) {
             session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
@@ -1100,89 +1213,6 @@ class DataImporter extends Component
             if ($fkDisabled) {
                 DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             }
-        }
-    }
-
-    public function runSystemImportSync(): void
-    {
-        $this->importError = null;
-        $this->systemImportLog = [];
-        $this->isImportingSystem = true;
-
-        try {
-            $exitCode = Artisan::call('import:system', [
-                '--user'          => $this->userFile,
-                '--kreditor'      => $this->kreditorFile,
-                '--konsulent'     => $this->konsulentFile,
-                '--sagsbehandler' => $this->sagsbehandlerFile,
-                '--debitor'       => $this->debitorFile,
-                '--sager'         => $this->sagerFile,
-            ]);
-
-            $this->checkSystemImportStatus();
-
-            if ($exitCode !== 0 && ! $this->importError) {
-                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
-            }
-        } catch (Throwable $e) {
-            $this->isImportingSystem = false;
-            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
-        }
-    }
-
-    public function runKonsulenterImport(): void
-    {
-        set_time_limit(120);
-
-        $filePath = $this->resolveStorageFile($this->konsulentFile);
-        if (! $filePath) {
-            $msg = "Kunne ikke finde filen '{$this->konsulentFile}' i storage-mappen.";
-            Log::warning('runKonsulenterImport: Fil ikke fundet', ['konsulentFile' => $this->konsulentFile]);
-            $this->flashImportError($msg);
-            return;
-        }
-
-        try {
-            $exitCode = Artisan::call('import:konsulenter', ['file' => $filePath]);
-            $output = trim(Artisan::output());
-
-            if ($exitCode === 0) {
-                $msg = "🎉 Konsulenter importeret fra {$this->konsulentFile}." . ($output !== '' ? " ({$output})" : '');
-                $this->flashImportSuccess($msg);
-            } else {
-                $this->flashImportError("Fejl ved import af konsulenter (kode {$exitCode}). " . $output);
-            }
-        } catch (Throwable $e) {
-            Log::error('runKonsulenterImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
-            $this->flashImportError('Fejl ved import af konsulenter: ' . $e->getMessage());
-        }
-    }
-
-    public function runSagsbehandlereImport(): void
-    {
-        set_time_limit(120);
-
-        $filePath = $this->resolveStorageFile($this->sagsbehandlerFile);
-        if (! $filePath) {
-            $msg = "Kunne ikke finde filen '{$this->sagsbehandlerFile}' i storage-mappen.";
-            Log::warning('runSagsbehandlereImport: Fil ikke fundet', ['sagsbehandlerFile' => $this->sagsbehandlerFile]);
-            $this->flashImportError($msg);
-            return;
-        }
-
-        try {
-            $exitCode = Artisan::call('import:sagsbehandlere', ['file' => $filePath]);
-            $output = trim(Artisan::output());
-
-            if ($exitCode === 0) {
-                $msg = "🎉 Sagsbehandlere importeret fra {$this->sagsbehandlerFile}." . ($output !== '' ? " ({$output})" : '');
-                $this->flashImportSuccess($msg);
-            } else {
-                $this->flashImportError("Fejl ved import af sagsbehandlere (kode {$exitCode}). " . $output);
-            }
-        } catch (Throwable $e) {
-            Log::error('runSagsbehandlereImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
-            $this->flashImportError('Fejl ved import af sagsbehandlere: ' . $e->getMessage());
         }
     }
 }
