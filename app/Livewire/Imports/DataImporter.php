@@ -911,14 +911,14 @@ class DataImporter extends Component
     {
         $database = DB::getDatabaseName();
 
-        foreach (['Sagers', 'sager'] as $candidate) {
+        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {
             $exists = DB::table('information_schema.TABLES')
                 ->where('TABLE_SCHEMA', $database)
                 ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
                 ->exists();
 
             if ($exists) {
-                return $candidate;
+                return "`{$candidate}`";
             }
         }
 
@@ -955,9 +955,12 @@ class DataImporter extends Component
             $legacySager = $this->resolveLegacySagerTable();
             $debitorInserted = 0;
 
-            $sagerDebitorCol = $legacySager
-                ? (Schema::hasColumn($legacySager, 'debitorID') ? 'debitorID' : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null))
-                : null;
+            $sagerDebitorCol = null;
+            if ($legacySager) {
+                $sagerDebitorCol = DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorID'")
+                    ? 'debitorID'
+                    : (DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorid'") ? 'debitorid' : null);
+            }
 
             $debitorRefCol = Schema::hasTable('debitor')
                 ? (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null))
@@ -971,7 +974,6 @@ class DataImporter extends Component
                 && Schema::hasTable('debitors')
                 && Schema::hasTable('sager_debitor')
                 && Schema::hasColumn('sagers', 'sagsnr')
-                && Schema::hasColumn($legacySager, 'sagsnr')
             ) {
                 $debitorInserted = DB::affectingStatement("
                     INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
@@ -981,7 +983,7 @@ class DataImporter extends Component
                         NOW(),
                         NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s
+                    JOIN {$legacySager} old_s
                         ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN debitor
                         ON debitor.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
@@ -1003,7 +1005,7 @@ class DataImporter extends Component
                     INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
                     SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN ktr ON ktr.forkortelse COLLATE utf8mb4_unicode_ci = old_s.ktr COLLATE utf8mb4_unicode_ci
                     WHERE old_s.ktr IS NOT NULL AND old_s.ktr != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_ktr WHERE sager_ktr.sag_id = sagers.id AND sager_ktr.ktr_id = ktr.id)
@@ -1013,7 +1015,7 @@ class DataImporter extends Component
                     INSERT INTO sager_status (sag_id, status_id, created_at)
                     SELECT DISTINCT sagers.id, status.id, NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN status ON status.forkortelse COLLATE utf8mb4_unicode_ci = old_s.status COLLATE utf8mb4_unicode_ci
                     WHERE old_s.status IS NOT NULL AND old_s.status != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_status WHERE sager_status.sag_id = sagers.id AND sager_status.status_id = status.id)
@@ -1023,7 +1025,7 @@ class DataImporter extends Component
                     INSERT INTO sager_bemaerkning (sag_id, bemaerkning_id, created_at)
                     SELECT DISTINCT sagers.id, bemaerkning.id, NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN bemaerkning ON bemaerkning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.bemaerkning COLLATE utf8mb4_unicode_ci
                     WHERE old_s.bemaerkning IS NOT NULL AND old_s.bemaerkning != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_bemaerkning WHERE sager_bemaerkning.sag_id = sagers.id AND sager_bemaerkning.bemaerkning_id = bemaerkning.id)
@@ -1033,7 +1035,7 @@ class DataImporter extends Component
                     INSERT INTO sager_afslutning (sag_id, afslutning_id, created_at)
                     SELECT DISTINCT sagers.id, afslutning.id, NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN afslutning ON afslutning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.afleveret COLLATE utf8mb4_unicode_ci
                     WHERE old_s.afleveret IS NOT NULL AND old_s.afleveret != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_afslutning WHERE sager_afslutning.sag_id = sagers.id AND sager_afslutning.afslutning_id = afslutning.id)
@@ -1043,14 +1045,14 @@ class DataImporter extends Component
                     INSERT INTO sager_udlaeg (sag_id, udlaeg_id, created_at)
                     SELECT DISTINCT sagers.id, udlaeg.id, NOW()
                     FROM sagers
-                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN udlaeg ON udlaeg.id = old_s.finanseringstypeID
                     WHERE old_s.finanseringstypeID IS NOT NULL AND old_s.finanseringstypeID != ''
                     AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
                 ");
             }
 
-            $note = $legacySager ? " (kilde: {$legacySager})" : ' (ingen Sagers/sager-tabel fundet til pivot-sync)';
+            $note = $legacySager ? " (kilde: {$legacySager})" : ' (ingen Sager/sager-tabel fundet til pivot-sync)';
             session()->flash(
                 'success',
                 "🎉 Dubletter blev ryddet op, og relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger){$note}."
