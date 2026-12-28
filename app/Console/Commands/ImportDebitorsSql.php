@@ -14,7 +14,7 @@ class ImportDebitorsSql extends Command
         {--sync-pivot : Kør idempotent sager_debitor-sync efter import (hvis Sagers/sager findes)}
         {--drop-ref : Slet debitor-referencetabellen efter import}';
 
-    protected $description = 'Importerer debitorer via staging-tabel til debitors og evt. sager_debitor';
+    protected $description = 'Importerer debitorer via RENAME-backup og MySQL rå-import til debitors';
 
     public function handle(): int
     {
@@ -25,49 +25,27 @@ class ImportDebitorsSql extends Command
             return self::FAILURE;
         }
 
-        $sql = file_get_contents($filePath);
-        if ($sql === false || trim($sql) === '') {
-            $this->error("SQL-filen er tom eller ulæselig: {$filePath}");
-            return self::FAILURE;
-        }
-
-        $stageTable = '__debitor_stage';
-
-        // Sanitér DDL/DML i en temp-fil, så eksisterende `debitor`-referencetabel ikke udløser ERROR 1050
-        $stagedSql = preg_replace(
-            '/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?debitor`?\s*\(/i',
-            "CREATE TABLE IF NOT EXISTS `{$stageTable}` (",
-            $sql,
-            1
-        );
-        $stagedSql = preg_replace(
-            '/DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?`?debitor`?\s*;/i',
-            "DROP TABLE IF EXISTS `{$stageTable}`;",
-            (string) $stagedSql
-        );
-        $stagedSql = preg_replace(
-            '/INSERT\s+(?:IGNORE\s+)?INTO\s+`?debitor`?\b/i',
-            "INSERT IGNORE INTO `{$stageTable}`",
-            (string) $stagedSql
-        );
-
-        $tempSqlFile = storage_path('app/debitor_stage_' . uniqid() . '.sql');
-        file_put_contents($tempSqlFile, (string) $stagedSql);
-
         $database = config('database.connections.mysql.database');
         $username = config('database.connections.mysql.username');
         $password = config('database.connections.mysql.password');
         $host     = config('database.connections.mysql.host');
         $port     = config('database.connections.mysql.port', 3306);
 
+        $backupTable = 'debitor_bak_' . date('YmdHis') . '_' . getmypid();
+        $hadExistingDebitor = false;
         $fkDisabled = false;
 
         try {
-            $this->info("Trin 1: Importerer SQL-filen til staging-tabellen `{$stageTable}`...");
+            $this->info('Trin 1: Forbereder rå SQL-import af debitorer...');
 
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             $fkDisabled = true;
-            DB::statement("DROP TABLE IF EXISTS `{$stageTable}`");
+
+            if (Schema::hasTable('debitor')) {
+                $hadExistingDebitor = true;
+                DB::statement("DROP TABLE IF EXISTS `{$backupTable}`");
+                DB::statement("RENAME TABLE `debitor` TO `{$backupTable}`");
+            }
 
             $command = sprintf(
                 'mysql -h %s -P %s -u %s %s %s < %s',
@@ -76,7 +54,7 @@ class ImportDebitorsSql extends Command
                 escapeshellarg((string) $username),
                 $password ? '-p' . escapeshellarg((string) $password) : '',
                 escapeshellarg((string) $database),
-                escapeshellarg($tempSqlFile)
+                escapeshellarg((string) $filePath)
             );
 
             system($command, $resultCode);
@@ -86,16 +64,16 @@ class ImportDebitorsSql extends Command
                 return self::FAILURE;
             }
 
-            if (! Schema::hasTable($stageTable) || ! Schema::hasTable('debitors')) {
-                $this->error("Manglende tabel: '{$stageTable}' eller 'debitors' findes ikke.");
+            if (! Schema::hasTable('debitor') || ! Schema::hasTable('debitors')) {
+                $this->error("Manglende tabel: 'debitor' eller 'debitors' findes ikke.");
                 return self::FAILURE;
             }
 
-            $this->info("Trin 2: Overfører debitorer fra `{$stageTable}` til `debitors`...");
+            $this->info("Trin 2: Overfører debitorer fra 'debitor' til 'debitors'...");
 
-            $idSelect = Schema::hasColumn($stageTable, 'debitorid')
+            $idSelect = Schema::hasColumn('debitor', 'debitorid')
                 ? 'debitorid AS id'
-                : (Schema::hasColumn($stageTable, 'debitorID') ? 'debitorID AS id' : 'id');
+                : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID AS id' : 'id');
 
             DB::statement("
                 INSERT IGNORE INTO debitors (
@@ -114,18 +92,21 @@ class ImportDebitorsSql extends Command
                     pnr,
                     NOW(),
                     NOW()
-                FROM `{$stageTable}`
+                FROM `debitor`
             ");
 
             if ($this->option('sync-pivot')) {
-                $this->syncSagerDebitorIfPossible($stageTable);
+                $this->syncSagerDebitorIfPossible();
             }
 
             if ($this->option('drop-ref')) {
-                $this->warn("Trin 3: Sletter 'debitor'-referencetabellen (--drop-ref angivet)...");
-                DB::statement('DROP TABLE IF EXISTS `debitor`');
+                $this->warn("Trin 3: Sletter backup-referencetabellen (--drop-ref angivet)...");
+                if ($hadExistingDebitor && Schema::hasTable($backupTable)) {
+                    DB::statement("DROP TABLE IF EXISTS `{$backupTable}`");
+                }
+                $hadExistingDebitor = false;
             } else {
-                $this->info("Trin 3: Bevarer 'debitor' som reference (brug --drop-ref for at slette).");
+                $this->info('Trin 3: Gendanner oprindelig debitor-referencetabel i finally.');
             }
 
             $this->info('Debitor import fuldført!');
@@ -134,12 +115,21 @@ class ImportDebitorsSql extends Command
             $this->error('Fejl ved import af debitorer: ' . $e->getMessage());
             return self::FAILURE;
         } finally {
-            DB::statement("DROP TABLE IF EXISTS `{$stageTable}`");
-            if ($fkDisabled) {
-                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            try {
+                if ($hadExistingDebitor && Schema::hasTable($backupTable)) {
+                    DB::statement('DROP TABLE IF EXISTS `debitor`');
+                    DB::statement("RENAME TABLE `{$backupTable}` TO `debitor`");
+                }
+            } catch (Throwable $restoreError) {
+                $this->error("Kunne ikke gendanne {$backupTable} til debitor: " . $restoreError->getMessage());
             }
-            if (is_file($tempSqlFile)) {
-                @unlink($tempSqlFile);
+
+            if ($fkDisabled) {
+                try {
+                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+                } catch (Throwable) {
+                    // Ignorér oprydningsfejl ved lukning
+                }
             }
         }
     }
@@ -162,18 +152,19 @@ class ImportDebitorsSql extends Command
         return null;
     }
 
-    private function syncSagerDebitorIfPossible(string $stageTable): void
+    private function syncSagerDebitorIfPossible(): void
     {
         $legacySager = $this->resolveLegacySagerTable();
 
         if (
             ! $legacySager
             || ! Schema::hasTable('sagers')
+            || ! Schema::hasTable('debitor')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
             || ! Schema::hasColumn($legacySager, 'sagsnr')
         ) {
-            $this->warn('Springer sager_debitor-sync over (Sagers/sagers/sager_debitor mangler).');
+            $this->warn('Springer sager_debitor-sync over (Sagers/sagers/debitor/sager_debitor mangler).');
             return;
         }
 
@@ -181,12 +172,12 @@ class ImportDebitorsSql extends Command
             ? 'debitorID'
             : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
 
-        $stageRefCol = Schema::hasColumn($stageTable, 'debitorid')
+        $refCol = Schema::hasColumn('debitor', 'debitorid')
             ? 'debitorid'
-            : (Schema::hasColumn($stageTable, 'debitorID') ? 'debitorID' : null);
+            : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
 
-        if (! $sagerDebitorCol || ! $stageRefCol) {
-            $this->warn("Springer sager_debitor-sync over (ingen debitorid/debitorID i {$legacySager} eller {$stageTable}).");
+        if (! $sagerDebitorCol || ! $refCol) {
+            $this->warn("Springer sager_debitor-sync over (ingen debitorid/debitorID i {$legacySager} eller debitor).");
             return;
         }
 
@@ -200,10 +191,10 @@ class ImportDebitorsSql extends Command
             FROM sagers s
             INNER JOIN `{$legacySager}` old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
-            INNER JOIN `{$stageTable}` stg_d
-                ON stg_d.`{$stageRefCol}` = old_s.`{$sagerDebitorCol}`
+            INNER JOIN `debitor` old_d
+                ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
             INNER JOIN debitors d
-                ON d.id = stg_d.`{$stageRefCol}`
+                ON d.id = old_d.`{$refCol}`
             WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
               AND old_s.`{$sagerDebitorCol}` != 0
               AND NOT EXISTS (
