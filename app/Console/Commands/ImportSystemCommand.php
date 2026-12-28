@@ -355,9 +355,10 @@ class ImportSystemCommand extends Command
             return '⚠️ Pivot-sync sprunget over: mangler sager/sagers.';
         }
 
+        $legacyName = trim($legacySager, '`');
         $counts = [];
 
-        if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn('sager', 'kreditorID')) {
+        if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
             $kreditorCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
             $counts['kreditor'] = DB::affectingStatement("
                 INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
@@ -370,26 +371,34 @@ class ImportSystemCommand extends Command
             ");
         }
 
-        if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn('sager', 'konsulentid')) {
+        if (
+            Schema::hasTable('sager_konsulent')
+            && Schema::hasTable('konsulenters')
+            && Schema::hasColumn('konsulenters', 'legacy_id')
+            && Schema::hasColumn($legacyName, 'konsulentid')
+        ) {
             $counts['konsulent'] = DB::affectingStatement("
                 INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
                 SELECT DISTINCT s.id, kn.id, NOW(), NOW()
                 FROM sagers s
                 INNER JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
-                INNER JOIN konsulenters kn ON kn.id = old_s.konsulentid
-                WHERE old_s.konsulentid IS NOT NULL AND old_s.konsulentid != 0
+                INNER JOIN konsulenters kn ON kn.legacy_id = old_s.konsulentid
+                WHERE old_s.konsulentid IS NOT NULL
+                AND old_s.konsulentid != 0
+                AND kn.legacy_id IS NOT NULL
                 AND NOT EXISTS (SELECT 1 FROM sager_konsulent skn WHERE skn.sag_id = s.id AND skn.konsulent_id = kn.id)
             ");
         }
 
-        if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn('sager', 'sagsbehandler')) {
+        if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
             $counts['sagsbehandler'] = DB::affectingStatement("
                 INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
                 SELECT DISTINCT s.id, sb.id, NOW(), NOW()
                 FROM sagers s
                 INNER JOIN {$legacySager} old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
                 INNER JOIN sagsbehandlers sb ON sb.id = old_s.sagsbehandler
-                WHERE old_s.sagsbehandler IS NOT NULL AND old_s.sagsbehandler != 0
+                WHERE old_s.sagsbehandler IS NOT NULL
+                AND old_s.sagsbehandler != 0
                 AND NOT EXISTS (SELECT 1 FROM sager_sagsbehandler ssb WHERE ssb.sag_id = s.id AND ssb.sagsbehandler_id = sb.id)
             ");
         }
