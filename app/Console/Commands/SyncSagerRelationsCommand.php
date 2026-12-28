@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+class SyncSagerRelationsCommand extends Command
+{
+    protected $signature = 'import:sync-sager-relations';
+    protected $description = 'Synkroniserer sager_kreditor, sager_konsulent og sager_sagsbehandler idempotent fra legacy sager';
+
+    public function handle(): int
+    {
+        $legacySager = $this->resolveLegacySagerTable();
+        if (! $legacySager) {
+            $this->error('Kunne ikke finde legacy-tabellen `sager` eller `Sager`.');
+            return self::FAILURE;
+        }
+
+        $legacyName = trim($legacySager, '`');
+
+        if (! Schema::hasTable('sagers') || ! Schema::hasColumn('sagers', 'sagsnr')) {
+            $this->error('Tabellen `sagers` eller kolonnen `sagsnr` mangler.');
+            return self::FAILURE;
+        }
+
+        try {
+            $k = 0;
+            $sb = 0;
+            $kn = 0;
+
+            if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
+                $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
+
+                $k = DB::affectingStatement("
+                    INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
+                    SELECT DISTINCT s.id, k.id, NOW(), NOW()
+                    FROM sagers s
+                    JOIN {$legacySager} old_s
+                        ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN kreditors k
+                        ON CAST(k.`{$lookupCol}` AS CHAR) COLLATE utf8mb4_unicode_ci
+                         = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.kreditorID IS NOT NULL
+                      AND TRIM(CAST(old_s.kreditorID AS CHAR)) != ''
+                      AND NOT EXISTS (
+                          SELECT 1 FROM sager_kreditor sk
+                          WHERE sk.sag_id = s.id AND sk.kreditor_id = k.id
+                      )
+                ");
+            }
+
+            if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
+                $sb = DB::affectingStatement("
+                    INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
+                    SELECT DISTINCT s.id, sb.id, NOW(), NOW()
+                    FROM sagers s
+                    JOIN {$legacySager} old_s
+                        ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN sagsbehandlers sb
+                        ON sb.id = old_s.sagsbehandler
+                    WHERE old_s.sagsbehandler IS NOT NULL
+                      AND old_s.sagsbehandler != 0
+                      AND NOT EXISTS (
+                          SELECT 1 FROM sager_sagsbehandler ssb
+                          WHERE ssb.sag_id = s.id AND ssb.sagsbehandler_id = sb.id
+                      )
+                ");
+            }
+
+            if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
+                if (Schema::hasColumn('konsulenters', 'legacy_id')) {
+                    $kn = DB::affectingStatement("
+                        INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
+                        SELECT DISTINCT s.id, kn.id, NOW(), NOW()
+                        FROM sagers s
+                        JOIN {$legacySager} old_s
+                            ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                        JOIN konsulenters kn
+                            ON kn.legacy_id = old_s.konsulentid
+                        WHERE old_s.konsulentid IS NOT NULL
+                          AND old_s.konsulentid != 0
+                          AND kn.legacy_id IS NOT NULL
+                          AND NOT EXISTS (
+                              SELECT 1 FROM sager_konsulent skn
+                              WHERE skn.sag_id = s.id AND skn.konsulent_id = kn.id
+                          )
+                    ");
+                } else {
+                    $kn = DB::affectingStatement("
+                        INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
+                        SELECT DISTINCT s.id, kn.id, NOW(), NOW()
+                        FROM sagers s
+                        JOIN {$legacySager} old_s
+                            ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                        JOIN (
+                            SELECT DISTINCT konsulentid,
+                                CASE konsulentid
+                                    WHEN 41  THEN 404
+                                    WHEN 42  THEN 405
+                                    WHEN 94  THEN 406
+                                    WHEN 116 THEN 407
+                                    WHEN 136 THEN 408
+                                    WHEN 141 THEN 409
+                                    WHEN 389 THEN 410
+                                END AS target_id
+                            FROM {$legacySager}
+                            WHERE konsulentid IN (41, 42, 94, 116, 136, 141, 389)
+                        ) mapped ON mapped.konsulentid = old_s.konsulentid
+                        JOIN konsulenters kn ON kn.id = mapped.target_id
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM sager_konsulent skn
+                            WHERE skn.sag_id = s.id AND skn.konsulent_id = kn.id
+                        )
+                    ");
+                }
+            }
+
+            $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}");
+            return self::SUCCESS;
+        } catch (Throwable $e) {
+            $this->error('Sync fejlede: ' . $e->getMessage());
+            return self::FAILURE;
+        }
+    }
+
+    private function resolveLegacySagerTable(): ?string
+    {
+        $database = DB::getDatabaseName();
+
+        foreach (['sager', 'Sager', 'Sagers'] as $candidate) {
+            $exists = DB::table('information_schema.TABLES')
+                ->where('TABLE_SCHEMA', $database)
+                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
+                ->exists();
+
+            if ($exists) {
+                return "`{$candidate}`";
+            }
+        }
+
+        return null;
+    }
+}

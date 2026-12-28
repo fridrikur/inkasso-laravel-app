@@ -1015,7 +1015,7 @@ class DataImporter extends Component
             $legacySager = $this->resolveLegacySagerTable();
             if (! $legacySager) {
                 $this->importError = 'Kunne ikke finde legacy-tabellen `sager` til synkronisering.';
-                session()->flash('error', $this->importError);
+                $this->flashImportError($this->importError);
                 return;
             }
 
@@ -1062,9 +1062,22 @@ class DataImporter extends Component
                 $counts['sager_debitor'] = ['new' => max(0, $after - $before), 'total' => $after];
             }
 
-            // 2. Kreditorer, Konsulenter (via legacy_id) og Sagsbehandlere
-            $pivotCounts = $this->syncSagerRelationPivots($legacySager);
-            foreach ($pivotCounts as $table => $newCount) {
+            // 2. Kreditor, sagsbehandler og konsulent via Artisan-kommandoen
+            $exitCode = Artisan::call('import:sync-sager-relations');
+            $artisanOutput = trim(Artisan::output());
+
+            if ($exitCode !== 0) {
+                $this->importError = $artisanOutput !== '' ? $artisanOutput : 'Pivot-synkronisering fejlede.';
+                $this->flashImportError('Synkronisering fejlede: ' . $this->importError);
+                return;
+            }
+
+            $parsed = $this->parseRelationSyncOutput($artisanOutput);
+            foreach ([
+                'sager_kreditor'      => $parsed['kreditor'] ?? 0,
+                'sager_sagsbehandler' => $parsed['sagsbehandler'] ?? 0,
+                'sager_konsulent'     => $parsed['konsulent'] ?? 0,
+            ] as $table => $newCount) {
                 $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
                 $counts[$table] = ['new' => $newCount, 'total' => $total];
             }
@@ -1072,16 +1085,32 @@ class DataImporter extends Component
             $this->syncCounts = $counts;
             $this->importError = null;
 
-            session()->flash(
-                'success',
-                'Synkronisering fuldført: ' . collect($counts)
-                    ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
-                    ->implode(' · ')
-            );
-        } catch (\Throwable $e) {
+            $summary = 'Synkronisering fuldført: ' . collect($counts)
+                ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
+                ->implode(' · ');
+
+            $this->flashImportSuccess($summary);
+        } catch (Throwable $e) {
             $this->importError = $e->getMessage();
-            session()->flash('error', 'Synkronisering fejlede: ' . $e->getMessage());
+            $this->flashImportError('Synkronisering fejlede: ' . $e->getMessage());
         }
+    }
+
+    private function parseRelationSyncOutput(string $output): array
+    {
+        $result = [
+            'kreditor'      => 0,
+            'sagsbehandler' => 0,
+            'konsulent'     => 0,
+        ];
+
+        foreach (['kreditor', 'sagsbehandler', 'konsulent'] as $key) {
+            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
+                $result[$key] = (int) $matches[1];
+            }
+        }
+
+        return $result;
     }
 
     private function syncSagerRelationPivots(string $legacySager): array
