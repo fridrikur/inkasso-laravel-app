@@ -20,6 +20,8 @@ return new class extends Migration
             $table->rememberToken();
             $table->foreignId('current_team_id')->nullable();
             $table->string('profile_photo_path', 2048)->nullable();
+            $table->string('last_login_ip', 45)->nullable();
+            $table->string('expected_ip', 45)->nullable();
             $table->softDeletes(); // 🟢 Opretter 'deleted_at' kolonnen til SoftDeletes
             $table->timestamps();
         });
