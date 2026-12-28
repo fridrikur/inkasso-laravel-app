@@ -209,16 +209,16 @@ class ImportSystemCommand extends Command
             return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sagers/sager') . '/debitor).';
         }
 
-        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorid')
-            ? 'debitorid'
+        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorID')
+            ? 'debitorID'
             : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
 
         $debitorRefCol = Schema::hasColumn('debitor', 'debitorid')
             ? 'debitorid'
-            : (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : null);
+            : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
 
         if (! $sagerDebitorCol || ! $debitorRefCol) {
-            return "⚠️ sager_debitor sync sprunget over: manglende debitorid-kolonne i {$legacySager} eller debitor.";
+            return "⚠️ sager_debitor sync sprunget over: manglende debitorid/debitorID-kolonne i {$legacySager} eller debitor.";
         }
 
         $staleWarning = '';

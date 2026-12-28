@@ -955,16 +955,23 @@ class DataImporter extends Component
             $legacySager = $this->resolveLegacySagerTable();
             $debitorInserted = 0;
 
+            $sagerDebitorCol = $legacySager
+                ? (Schema::hasColumn($legacySager, 'debitorID') ? 'debitorID' : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null))
+                : null;
+
+            $debitorRefCol = Schema::hasTable('debitor')
+                ? (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null))
+                : null;
+
             if (
                 $legacySager
+                && $sagerDebitorCol
+                && $debitorRefCol
                 && Schema::hasTable('sagers')
-                && Schema::hasTable('debitor')
                 && Schema::hasTable('debitors')
                 && Schema::hasTable('sager_debitor')
                 && Schema::hasColumn('sagers', 'sagsnr')
                 && Schema::hasColumn($legacySager, 'sagsnr')
-                && Schema::hasColumn($legacySager, 'debitorid')
-                && Schema::hasColumn('debitor', 'debitorid')
             ) {
                 $debitorInserted = DB::affectingStatement("
                     INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
@@ -977,11 +984,11 @@ class DataImporter extends Component
                     JOIN `{$legacySager}` old_s
                         ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN debitor
-                        ON debitor.debitorid = old_s.debitorid
+                        ON debitor.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
                     JOIN debitors
-                        ON debitors.id = debitor.debitorid
-                    WHERE old_s.debitorid IS NOT NULL
-                      AND old_s.debitorid != 0
+                        ON debitors.id = debitor.`{$debitorRefCol}`
+                    WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
+                      AND old_s.`{$sagerDebitorCol}` != 0
                       AND NOT EXISTS (
                           SELECT 1
                           FROM sager_debitor sd
