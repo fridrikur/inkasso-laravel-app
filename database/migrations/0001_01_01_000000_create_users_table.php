@@ -22,6 +22,10 @@ return new class extends Migration
             $table->string('profile_photo_path', 2048)->nullable();
             $table->string('last_login_ip', 45)->nullable();
             $table->string('expected_ip', 45)->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->string('last_login_ip')->nullable();
+            $table->unsignedInteger('login_count')->default(0);
+            $table->string('last_login_browser')->nullable();
             $table->softDeletes(); // 🟢 Opretter 'deleted_at' kolonnen til SoftDeletes
             $table->timestamps();
         });
