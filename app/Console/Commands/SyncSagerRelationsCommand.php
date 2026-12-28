@@ -117,6 +117,54 @@ class SyncSagerRelationsCommand extends Command
                         )
                     ");
                 }
+
+                $db = 0;
+
+if (Schema::hasTable('sager_debitor') && Schema::hasTable('debitors') && Schema::hasColumn($legacyName, 'debitorID')) {
+    $hasLegacyDebitorTable = Schema::hasTable('debitor');
+    $debitorRefCol = ($hasLegacyDebitorTable && Schema::hasColumn('debitor', 'debitorid'))
+        ? 'debitorid'
+        : (($hasLegacyDebitorTable && Schema::hasColumn('debitor', 'debitorID')) ? 'debitorID' : null);
+
+    if ($hasLegacyDebitorTable && $debitorRefCol) {
+        $db = DB::affectingStatement("
+            INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
+            SELECT DISTINCT s.id, d.id, NOW(), NOW()
+            FROM sagers s
+            JOIN {$legacySager} old_s
+                ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+            JOIN debitor old_d
+                ON old_d.`{$debitorRefCol}` = old_s.debitorID
+            JOIN debitors d
+                ON d.id = old_d.`{$debitorRefCol}`
+            WHERE old_s.debitorID IS NOT NULL
+              AND old_s.debitorID != 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM sager_debitor sd
+                  WHERE sd.sag_id = s.id AND sd.debitor_id = d.id
+              )
+        ");
+    } else {
+        $db = DB::affectingStatement("
+            INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
+            SELECT DISTINCT s.id, d.id, NOW(), NOW()
+            FROM sagers s
+            JOIN {$legacySager} old_s
+                ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+            JOIN debitors d
+                ON CAST(d.id AS CHAR) COLLATE utf8mb4_unicode_ci
+                 = CAST(old_s.debitorID AS CHAR) COLLATE utf8mb4_unicode_ci
+            WHERE old_s.debitorID IS NOT NULL
+              AND TRIM(CAST(old_s.debitorID AS CHAR)) != ''
+              AND NOT EXISTS (
+                  SELECT 1 FROM sager_debitor sd
+                  WHERE sd.sag_id = s.id AND sd.debitor_id = d.id
+              )
+        ");
+    }
+}
+
+$this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}, debitor: {$db}");
             }
 
             $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}");
