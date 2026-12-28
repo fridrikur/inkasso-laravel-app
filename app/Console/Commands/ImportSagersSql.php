@@ -73,8 +73,7 @@ class ImportSagersSql extends Command
 
         // 2. Ryd op og importér sager-filen
         $this->info("Rydder op og fjerner evt. eksisterende midlertidig 'sager' tabel...");
-        DB::statement("DROP TABLE IF EXISTS sager");
-
+        
         $this->info("Trin 1: Importerer hele SQL-filen til 'sager' tabellen...");
         $command = sprintf(
             'mysql -h %s -P %s -u %s %s %s < %s',
@@ -246,7 +245,6 @@ class ImportSagersSql extends Command
         
         // Slet de midlertidige tabeller igen
         $this->info("Trin 4: Sletter midlertidige tabeller ('sager' og 'sagsbehandlere')...");
-        DB::statement("DROP TABLE IF EXISTS sager");
         DB::statement("DROP TABLE IF EXISTS sagsbehandlere");
 
         $this->info("🎉 Sager og relationer er fuldført med succes!");
