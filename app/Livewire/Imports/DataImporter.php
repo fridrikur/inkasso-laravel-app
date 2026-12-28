@@ -424,13 +424,35 @@ class DataImporter extends Component
         $this->mappingApproved = false;
     }
 
-    public function runSystemImport()
+public function runSystemImport()
     {
         $this->importError = null;
         $this->systemImportLog = [];
 
         $statusFile = storage_path('app/system_import_status.json');
         $bgLogFile = storage_path('logs/system_import_bg.log');
+        $artisanPath = base_path('artisan');
+
+        $phpPath = (PHP_SAPI === 'cli' || (is_string(PHP_BINARY) && is_executable(PHP_BINARY) && ! str_contains(PHP_BINARY, 'fpm')))
+            ? PHP_BINARY
+            : null;
+
+        if (! $phpPath) {
+            foreach (['/usr/local/bin/php', '/usr/bin/php', '/opt/alt/php83/usr/bin/php', '/opt/alt/php82/usr/bin/php'] as $candidate) {
+                if (is_executable($candidate)) {
+                    $phpPath = $candidate;
+                    break;
+                }
+            }
+        }
+
+        if (! $phpPath) {
+            $this->isImportingSystem = false;
+            $this->importError = 'Kunne ikke finde en kørbar PHP CLI-binary på serveren.';
+            $this->systemFlashType = 'error';
+            $this->systemFlashMessage = $this->importError;
+            return;
+        }
 
         File::put($statusFile, json_encode([
             'status'     => 'running',
@@ -442,9 +464,6 @@ class DataImporter extends Component
         $this->isImportingSystem = true;
         $this->systemImportMessage = 'Starter import:system...';
         $this->systemImportProgress = 50;
-
-        $artisanPath = base_path('artisan');
-        $phpPath = PHP_BINARY;
 
         $cmd = sprintf(
             '%s %s import:system --user=%s --kreditor=%s --konsulent=%s --sagsbehandler=%s --debitor=%s --sager=%s >> %s 2>&1 &',
@@ -461,7 +480,7 @@ class DataImporter extends Component
 
         exec($cmd);
     }
-
+    
     public function checkSystemImportStatus()
     {
         $statusFile = storage_path('app/system_import_status.json');
