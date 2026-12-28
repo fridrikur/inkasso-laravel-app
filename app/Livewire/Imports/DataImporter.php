@@ -1215,4 +1215,98 @@ class DataImporter extends Component
             }
         }
     }
+
+    private function syncSagerRelationPivots(string $legacySager): array
+    {
+        $legacyName = trim($legacySager, '`');
+        $counts = [
+            'sager_kreditor'      => 0,
+            'sager_konsulent'     => 0,
+            'sager_sagsbehandler' => 0,
+        ];
+
+        if (! Schema::hasTable('sagers') || ! Schema::hasColumn('sagers', 'sagsnr')) {
+            return $counts;
+        }
+
+        // 1. Kreditorer (typisk kreditorID -> kreditors.lotusID)
+        if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
+            $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
+
+            $counts['sager_kreditor'] = DB::affectingStatement("
+                INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
+                SELECT DISTINCT
+                    sagers.id,
+                    kreditors.id,
+                    NOW(),
+                    NOW()
+                FROM sagers
+                INNER JOIN {$legacySager} old_s
+                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                INNER JOIN kreditors
+                    ON CAST(kreditors.`{$lookupCol}` AS CHAR) COLLATE utf8mb4_unicode_ci
+                     = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
+                WHERE old_s.kreditorID IS NOT NULL
+                  AND TRIM(CAST(old_s.kreditorID AS CHAR)) != ''
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM sager_kreditor sk
+                      WHERE sk.sag_id = sagers.id
+                        AND sk.kreditor_id = kreditors.id
+                  )
+            ");
+        }
+
+        // 2. Konsulenter (konsulentid -> konsulenters.id)
+        if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
+            $counts['sager_konsulent'] = DB::affectingStatement("
+                INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
+                SELECT DISTINCT
+                    sagers.id,
+                    konsulenters.id,
+                    NOW(),
+                    NOW()
+                FROM sagers
+                INNER JOIN {$legacySager} old_s
+                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                INNER JOIN konsulenters
+                    ON konsulenters.id = old_s.konsulentid
+                WHERE old_s.konsulentid IS NOT NULL
+                  AND old_s.konsulentid != 0
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM sager_konsulent skn
+                      WHERE skn.sag_id = sagers.id
+                        AND skn.konsulent_id = konsulenters.id
+                  )
+            ");
+        }
+
+        // 3. Sagsbehandlere (sagsbehandler -> sagsbehandlers.id)
+        if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
+            $counts['sager_sagsbehandler'] = DB::affectingStatement("
+                INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
+                SELECT DISTINCT
+                    sagers.id,
+                    sagsbehandlers.id,
+                    NOW(),
+                    NOW()
+                FROM sagers
+                INNER JOIN {$legacySager} old_s
+                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                INNER JOIN sagsbehandlers
+                    ON sagsbehandlers.id = old_s.sagsbehandler
+                WHERE old_s.sagsbehandler IS NOT NULL
+                  AND old_s.sagsbehandler != 0
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM sager_sagsbehandler ssb
+                      WHERE ssb.sag_id = sagers.id
+                        AND ssb.sagsbehandler_id = sagsbehandlers.id
+                  )
+            ");
+        }
+
+        return $counts;
+    }
 }
