@@ -16,6 +16,11 @@ class BackupManager extends Component
     public ?string $selectedBackupForRestore = null;
     public ?string $restoreError = null;
 
+    // Slette-modal state
+    public bool $showDeleteModal = false;
+    public ?string $selectedBackupForDelete = null;
+    public ?string $deleteError = null;
+
     // Statistik-state efter fuldført restore
     public bool $showStatsModal = false;
     public ?array $restoreStats = null;
@@ -43,6 +48,20 @@ class BackupManager extends Component
         $this->showRestoreModal = false;
         $this->selectedBackupForRestore = null;
         $this->restoreError = null;
+    }
+
+    public function confirmDelete(string $filename): void
+    {
+        $this->selectedBackupForDelete = basename($filename);
+        $this->deleteError = null;
+        $this->showDeleteModal = true;
+    }
+
+    public function cancelDelete(): void
+    {
+        $this->showDeleteModal = false;
+        $this->selectedBackupForDelete = null;
+        $this->deleteError = null;
     }
 
     public function restoreBackup(): void
@@ -170,15 +189,34 @@ class BackupManager extends Component
         return null;
     }
 
-    public function deleteBackup(string $filename): void
+    public function deleteBackup(?string $filename = null): void
     {
-        $filePath = storage_path('app/backups/' . basename($filename));
+        $target = $filename ?? $this->selectedBackupForDelete;
 
-        if (File::exists($filePath)) {
+        if (! $target) {
+            return;
+        }
+
+        $this->deleteError = null;
+        $safeFilename = basename($target);
+        $filePath = storage_path('app/backups/' . $safeFilename);
+
+        if (! File::exists($filePath)) {
+            $this->deleteError = 'Kunne ikke finde filen der skulle slettes: ' . $safeFilename;
+            $this->dispatch('toast', message: $this->deleteError, type: 'error', icon: 'error');
+            return;
+        }
+
+        try {
             File::delete($filePath);
+            $this->showDeleteModal = false;
+            $this->selectedBackupForDelete = null;
+            $this->deleteError = null;
             $this->dispatch('toast', message: 'Backupfilen blev slettet.', type: 'success', icon: 'check');
-        } else {
-            $this->dispatch('toast', message: 'Kunne ikke finde filen der skulle slettes.', type: 'error', icon: 'error');
+        } catch (\Throwable $e) {
+            Log::error('BackupManager::deleteBackup fejl: ' . $e->getMessage());
+            $this->deleteError = 'Fejl ved sletning: ' . $e->getMessage();
+            $this->dispatch('toast', message: $this->deleteError, type: 'error', icon: 'error');
         }
     }
 

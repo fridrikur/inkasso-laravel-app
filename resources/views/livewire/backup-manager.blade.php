@@ -91,11 +91,10 @@
                                         </svg>
                                     </button>
 
-                                    {{-- SLET KNAP --}}
+                                    {{-- SLET KNAP (ÅBNER MODAL) --}}
                                     <button
                                         type="button"
-                                        wire:click="deleteBackup('{{ $backup['name'] }}')"
-                                        wire:confirm="Er du sikker på, at du vil slette denne backup-fil?"
+                                        wire:click="confirmDelete('{{ $backup['name'] }}')"
                                         class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition cursor-pointer"
                                         title="Slet backup"
                                     >
@@ -164,6 +163,57 @@
                     >
                         <span wire:loading.remove wire:target="restoreBackup">Gendan nu</span>
                         <span wire:loading wire:target="restoreBackup">Gendanner...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- BEKRÆFTELSES MODAL TIL SLETNING --}}
+    @if($showDeleteModal)
+        <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl border border-slate-100 space-y-4">
+                <div class="flex items-center gap-3 text-rose-600">
+                    <div class="p-3 bg-rose-50 rounded-2xl">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-900">Bekræft Sletning</h3>
+                </div>
+
+                <p class="text-sm text-slate-600">
+                    Er du sikker på, at du vil slette <span class="font-mono font-semibold text-slate-900">{{ $selectedBackupForDelete }}</span>?
+                </p>
+
+                <div class="p-3 bg-rose-50 rounded-2xl text-xs text-rose-800 font-medium">
+                    ⚠️ Bemærk: Backupfilen slettes permanent fra serveren og kan ikke fortrydes.
+                </div>
+
+                @if($deleteError)
+                    <div class="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-1">
+                        <div class="font-bold">Sletningen fejlede</div>
+                        <pre class="font-mono text-[11px] whitespace-pre-wrap break-all text-rose-900">{{ $deleteError }}</pre>
+                    </div>
+                @endif
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button
+                        type="button"
+                        wire:click="cancelDelete"
+                        class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-xl hover:bg-slate-100 transition cursor-pointer"
+                    >
+                        Annuller
+                    </button>
+
+                    <button
+                        type="button"
+                        wire:click="deleteBackup"
+                        wire:loading.attr="disabled"
+                        class="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer"
+                    >
+                        <span wire:loading.remove wire:target="deleteBackup">Slet nu</span>
+                        <span wire:loading wire:target="deleteBackup">Sletter...</span>
                     </button>
                 </div>
             </div>
