@@ -177,8 +177,15 @@ class ImportSystemCommand extends Command
 
     private function resolveLegacySagerTable(): ?string
     {
+        $database = DB::getDatabaseName();
+
         foreach (['Sagers', 'sager'] as $candidate) {
-            if (! empty(DB::select('SHOW TABLES LIKE ?', [$candidate]))) {
+            $exists = DB::table('information_schema.TABLES')
+                ->where('TABLE_SCHEMA', $database)
+                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
+                ->exists();
+
+            if ($exists) {
                 return $candidate;
             }
         }
