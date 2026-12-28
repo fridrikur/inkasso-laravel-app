@@ -1092,4 +1092,60 @@ class DataImporter extends Component
             $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
         }
     }
+
+    public function runKonsulenterImport(): void
+    {
+        set_time_limit(120);
+
+        $filePath = $this->resolveStorageFile($this->konsulentFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->konsulentFile}' i storage-mappen.";
+            Log::warning('runKonsulenterImport: Fil ikke fundet', ['konsulentFile' => $this->konsulentFile]);
+            $this->flashImportError($msg);
+            return;
+        }
+
+        try {
+            $exitCode = Artisan::call('import:konsulenter', ['file' => $filePath]);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                $msg = "🎉 Konsulenter importeret fra {$this->konsulentFile}." . ($output !== '' ? " ({$output})" : '');
+                $this->flashImportSuccess($msg);
+            } else {
+                $this->flashImportError("Fejl ved import af konsulenter (kode {$exitCode}). " . $output);
+            }
+        } catch (Throwable $e) {
+            Log::error('runKonsulenterImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af konsulenter: ' . $e->getMessage());
+        }
+    }
+
+    public function runSagsbehandlereImport(): void
+    {
+        set_time_limit(120);
+
+        $filePath = $this->resolveStorageFile($this->sagsbehandlerFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->sagsbehandlerFile}' i storage-mappen.";
+            Log::warning('runSagsbehandlereImport: Fil ikke fundet', ['sagsbehandlerFile' => $this->sagsbehandlerFile]);
+            $this->flashImportError($msg);
+            return;
+        }
+
+        try {
+            $exitCode = Artisan::call('import:sagsbehandlere', ['file' => $filePath]);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                $msg = "🎉 Sagsbehandlere importeret fra {$this->sagsbehandlerFile}." . ($output !== '' ? " ({$output})" : '');
+                $this->flashImportSuccess($msg);
+            } else {
+                $this->flashImportError("Fejl ved import af sagsbehandlere (kode {$exitCode}). " . $output);
+            }
+        } catch (Throwable $e) {
+            Log::error('runSagsbehandlereImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af sagsbehandlere: ' . $e->getMessage());
+        }
+    }
 }
