@@ -45,6 +45,20 @@
         </button>
 
         <button type="button"
+            @click="activeTab = 'konsulenter'"
+            :class="activeTab === 'konsulenter' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
+            🧑‍💼 Konsulenter
+        </button>
+
+        <button type="button"
+            @click="activeTab = 'sagsbehandlere'"
+            :class="activeTab === 'sagsbehandlere' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
+            ⚖️ Sagsbehandlere
+        </button>
+
+        <button type="button"
             @click="activeTab = 'csv-import'"
             :class="activeTab === 'csv-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
             class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
@@ -200,6 +214,72 @@
                 >
                     <span wire:loading.remove wire:target="runDebitorerImport">Start debitor-import 👤</span>
                     <span wire:loading wire:target="runDebitorerImport">Importerer debitorer... ⏳</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ========================================== --}}
+    {{-- FANE: KONSULENT IMPORT                     --}}
+    {{-- ========================================== --}}
+    <div x-show="activeTab === 'konsulenter'" class="space-y-6">
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div>
+                <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Konsulenter (SQL)</h3>
+                <p class="text-[11px] text-slate-500">Indlæs konsulenter direkte fra <code>konsulenter.sql</code> i <code>storage/</code> uden at køre hele system-importen.</p>
+            </div>
+
+            <div class="max-w-xs">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">Konsulent SQL Fil</label>
+                <input
+                    type="text"
+                    wire:model="konsulentFile"
+                    class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none focus:border-indigo-500"
+                >
+            </div>
+
+            <div class="pt-2 flex justify-end">
+                <button
+                    type="button"
+                    wire:click="runKonsulenterImport"
+                    wire:loading.attr="disabled"
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                    <span wire:loading.remove wire:target="runKonsulenterImport">Start konsulent-import 🧑‍💼</span>
+                    <span wire:loading wire:target="runKonsulenterImport">Importerer konsulenter... ⏳</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ========================================== --}}
+    {{-- FANE: SAGSBEHANDLER IMPORT                 --}}
+    {{-- ========================================== --}}
+    <div x-show="activeTab === 'sagsbehandlere'" class="space-y-6">
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
+            <div>
+                <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Sagsbehandlere (SQL)</h3>
+                <p class="text-[11px] text-slate-500">Indlæs sagsbehandlere direkte fra <code>sagsbehandlere.sql</code> i <code>storage/</code> uden at køre hele system-importen.</p>
+            </div>
+
+            <div class="max-w-xs">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">Sagsbehandler SQL Fil</label>
+                <input
+                    type="text"
+                    wire:model="sagsbehandlerFile"
+                    class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none focus:border-indigo-500"
+                >
+            </div>
+
+            <div class="pt-2 flex justify-end">
+                <button
+                    type="button"
+                    wire:click="runSagsbehandlereImport"
+                    wire:loading.attr="disabled"
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
+                    <span wire:loading.remove wire:target="runSagsbehandlereImport">Start sagsbehandler-import ⚖️</span>
+                    <span wire:loading wire:target="runSagsbehandlereImport">Importerer sagsbehandlere... ⏳</span>
                 </button>
             </div>
         </div>
