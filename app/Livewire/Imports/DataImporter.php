@@ -663,7 +663,7 @@ class DataImporter extends Component
 
             if (Schema::hasTable('debitor') && Schema::hasTable('debitors')) {
                 $targetCols = Schema::getColumnListing('debitors');
-                $hasLegacyDebitorId = Schema::hasColumn('debitor', 'debitorID');
+                $hasLegacyDebitorId = Schema::hasColumn('debitor', 'debitorid');
                 $now = now();
 
                 DB::table('debitor')
@@ -673,8 +673,8 @@ class DataImporter extends Component
                             $rowArr = (array) $row;
                             $payload = array_intersect_key($rowArr, array_flip($targetCols));
 
-                            if (empty($payload['id']) && $hasLegacyDebitorId && ! empty($rowArr['debitorID'])) {
-                                $payload['id'] = (int) $rowArr['debitorID'];
+                            if (empty($payload['id']) && $hasLegacyDebitorId && ! empty($rowArr['debitorid'])) {
+                                $payload['id'] = (int) $rowArr['debitorid'];
                             }
 
                             if (in_array('created_at', $targetCols, true) && empty($payload['created_at'])) {
@@ -963,8 +963,8 @@ class DataImporter extends Component
                 && Schema::hasTable('sager_debitor')
                 && Schema::hasColumn('sagers', 'sagsnr')
                 && Schema::hasColumn($legacySager, 'sagsnr')
-                && Schema::hasColumn($legacySager, 'debitorID')
-                && Schema::hasColumn('debitor', 'debitorID')
+                && Schema::hasColumn($legacySager, 'debitorid')
+                && Schema::hasColumn('debitor', 'debitorid')
             ) {
                 $debitorInserted = DB::affectingStatement("
                     INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
@@ -977,11 +977,11 @@ class DataImporter extends Component
                     JOIN `{$legacySager}` old_s
                         ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN debitor
-                        ON debitor.debitorID = old_s.debitorID
+                        ON debitor.debitorid = old_s.debitorid
                     JOIN debitors
-                        ON debitors.id = debitor.debitorID
-                    WHERE old_s.debitorID IS NOT NULL
-                      AND old_s.debitorID != 0
+                        ON debitors.id = debitor.debitorid
+                    WHERE old_s.debitorid IS NOT NULL
+                      AND old_s.debitorid != 0
                       AND NOT EXISTS (
                           SELECT 1
                           FROM sager_debitor sd

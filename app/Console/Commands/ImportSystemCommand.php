@@ -94,7 +94,7 @@ class ImportSystemCommand extends Command
             }
         }
 
-        // Idempotent sync af sager_debitor via den midlertidige debitor-tabel (debitorID -> debitors.id)
+        // Idempotent sync af sager_debitor via den midlertidige debitor-tabel (debitorid -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
             $syncLog = $this->syncSagerDebitorPivot($failedTasks);
@@ -209,16 +209,16 @@ class ImportSystemCommand extends Command
             return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sagers/sager') . '/debitor).';
         }
 
-        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorID')
-            ? 'debitorID'
+        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorid')
+            ? 'debitorid'
             : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
 
-        $debitorRefCol = Schema::hasColumn('debitor', 'debitorID')
-            ? 'debitorID'
+        $debitorRefCol = Schema::hasColumn('debitor', 'debitorid')
+            ? 'debitorid'
             : (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : null);
 
         if (! $sagerDebitorCol || ! $debitorRefCol) {
-            return "⚠️ sager_debitor sync sprunget over: manglende debitorID-kolonne i {$legacySager} eller debitor.";
+            return "⚠️ sager_debitor sync sprunget over: manglende debitorid-kolonne i {$legacySager} eller debitor.";
         }
 
         $staleWarning = '';
