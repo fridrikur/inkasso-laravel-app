@@ -164,20 +164,54 @@ class ImportSystemCommand extends Command
         return null;
     }
 
+    private function writeStatus(string $statusFile, string $status, int $progress, string $message, array $log = []): void
+    {
+        File::put($statusFile, json_encode([
+            'status'     => $status,
+            'progress'   => $progress,
+            'message'    => $message,
+            'log'        => $log,
+            'updated_at' => now()->toIso8601String(),
+        ], JSON_UNESCAPED_UNICODE));
+    }
+
+    private function resolveLegacySagerTable(): ?string
+    {
+        foreach (['Sagers', 'sager'] as $candidate) {
+            if (! empty(DB::select('SHOW TABLES LIKE ?', [$candidate]))) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
     private function syncSagerDebitorPivot(array $failedTasks): ?string
     {
+        $legacySager = $this->resolveLegacySagerTable();
+
         if (
-            ! Schema::hasTable('sagers')
-            || ! Schema::hasTable('sager')
+            ! $legacySager
+            || ! Schema::hasTable('sagers')
             || ! Schema::hasTable('debitor')
             || ! Schema::hasTable('debitors')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
-            || ! Schema::hasColumn('sager', 'sagsnr')
-            || ! Schema::hasColumn('sager', 'debitorID')
-            || ! Schema::hasColumn('debitor', 'debitorID')
+            || ! Schema::hasColumn($legacySager, 'sagsnr')
         ) {
-            return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (sager/debitor).';
+            return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sagers/sager') . '/debitor).';
+        }
+
+        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorID')
+            ? 'debitorID'
+            : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
+
+        $debitorRefCol = Schema::hasColumn('debitor', 'debitorID')
+            ? 'debitorID'
+            : (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : null);
+
+        if (! $sagerDebitorCol || ! $debitorRefCol) {
+            return "⚠️ sager_debitor sync sprunget over: manglende debitorID-kolonne i {$legacySager} eller debitor.";
         }
 
         $staleWarning = '';
@@ -194,14 +228,14 @@ class ImportSystemCommand extends Command
                 NOW(),
                 NOW()
             FROM sagers s
-            INNER JOIN sager old_s
+            INNER JOIN `{$legacySager}` old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
             INNER JOIN debitor old_d
-                ON old_d.debitorID = old_s.debitorID
+                ON old_d.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
             INNER JOIN debitors d
-                ON d.id = old_d.debitorID
-            WHERE old_s.debitorID IS NOT NULL
-              AND old_s.debitorID != 0
+                ON d.id = old_d.`{$debitorRefCol}`
+            WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
+              AND old_s.`{$sagerDebitorCol}` != 0
               AND NOT EXISTS (
                   SELECT 1
                   FROM sager_debitor sd
@@ -211,16 +245,5 @@ class ImportSystemCommand extends Command
         ");
 
         return "✅ sager_debitor sync: {$inserted} nye koblinger{$staleWarning}";
-    }
-
-    private function writeStatus(string $statusFile, string $status, int $progress, string $message, array $log = []): void
-    {
-        File::put($statusFile, json_encode([
-            'status'     => $status,
-            'progress'   => $progress,
-            'message'    => $message,
-            'log'        => $log,
-            'updated_at' => now()->toIso8601String(),
-        ], JSON_UNESCAPED_UNICODE));
     }
 }

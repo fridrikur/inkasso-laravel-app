@@ -544,133 +544,6 @@ class DataImporter extends Component
         }
     }
 
-    public function runDropdownSync(): void
-    {
-        set_time_limit(120);
-        $fkDisabled = false;
-
-        try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            $fkDisabled = true;
-
-            $pivotTablesWithId = [
-                'sager_ktr'         => 'ktr_id',
-                'sager_status'      => 'status_id',
-                'sager_bemaerkning' => 'bemaerkning_id',
-                'sager_afslutning'  => 'afslutning_id',
-                'sager_udlaeg'      => 'udlaeg_id',
-            ];
-
-            foreach ($pivotTablesWithId as $table => $fkCol) {
-                if (Schema::hasTable($table) && Schema::hasColumn($table, 'id')) {
-                    DB::statement("DELETE t1 FROM {$table} t1 JOIN {$table} t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.{$fkCol} = t2.{$fkCol}");
-                }
-            }
-
-            if (Schema::hasTable('sager_debitor') && Schema::hasColumn('sager_debitor', 'id')) {
-                DB::statement('DELETE t1 FROM sager_debitor t1 JOIN sager_debitor t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.debitor_id = t2.debitor_id');
-            }
-
-            $debitorInserted = 0;
-            if (
-                Schema::hasTable('sagers')
-                && Schema::hasTable('sager')
-                && Schema::hasTable('debitor')
-                && Schema::hasTable('debitors')
-                && Schema::hasTable('sager_debitor')
-                && Schema::hasColumn('sagers', 'sagsnr')
-                && Schema::hasColumn('sager', 'sagsnr')
-                && Schema::hasColumn('sager', 'debitorID')
-                && Schema::hasColumn('debitor', 'debitorID')
-            ) {
-                $debitorInserted = DB::affectingStatement("
-                    INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
-                    SELECT DISTINCT
-                        sagers.id,
-                        debitors.id,
-                        NOW(),
-                        NOW()
-                    FROM sagers
-                    JOIN sager
-                        ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    JOIN debitor
-                        ON debitor.debitorID = sager.debitorID
-                    JOIN debitors
-                        ON debitors.id = debitor.debitorID
-                    WHERE sager.debitorID IS NOT NULL
-                      AND sager.debitorID != 0
-                      AND NOT EXISTS (
-                          SELECT 1
-                          FROM sager_debitor sd
-                          WHERE sd.sag_id = sagers.id
-                            AND sd.debitor_id = debitors.id
-                      )
-                ");
-            }
-
-            DB::statement("
-                INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
-                SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
-                FROM sagers
-                JOIN sager ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                JOIN ktr ON ktr.forkortelse COLLATE utf8mb4_unicode_ci = sager.ktr COLLATE utf8mb4_unicode_ci
-                WHERE sager.ktr IS NOT NULL AND sager.ktr != ''
-                AND NOT EXISTS (SELECT 1 FROM sager_ktr WHERE sager_ktr.sag_id = sagers.id AND sager_ktr.ktr_id = ktr.id)
-            ");
-
-            DB::statement("
-                INSERT INTO sager_status (sag_id, status_id, created_at)
-                SELECT DISTINCT sagers.id, status.id, NOW()
-                FROM sagers
-                JOIN sager ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                JOIN status ON status.forkortelse COLLATE utf8mb4_unicode_ci = sager.status COLLATE utf8mb4_unicode_ci
-                WHERE sager.status IS NOT NULL AND sager.status != ''
-                AND NOT EXISTS (SELECT 1 FROM sager_status WHERE sager_status.sag_id = sagers.id AND sager_status.status_id = status.id)
-            ");
-
-            DB::statement("
-                INSERT INTO sager_bemaerkning (sag_id, bemaerkning_id, created_at)
-                SELECT DISTINCT sagers.id, bemaerkning.id, NOW()
-                FROM sagers
-                JOIN sager ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                JOIN bemaerkning ON bemaerkning.forkortelse COLLATE utf8mb4_unicode_ci = sager.bemaerkning COLLATE utf8mb4_unicode_ci
-                WHERE sager.bemaerkning IS NOT NULL AND sager.bemaerkning != ''
-                AND NOT EXISTS (SELECT 1 FROM sager_bemaerkning WHERE sager_bemaerkning.sag_id = sagers.id AND sager_bemaerkning.bemaerkning_id = bemaerkning.id)
-            ");
-
-            DB::statement("
-                INSERT INTO sager_afslutning (sag_id, afslutning_id, created_at)
-                SELECT DISTINCT sagers.id, afslutning.id, NOW()
-                FROM sagers
-                JOIN sager ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                JOIN afslutning ON afslutning.forkortelse COLLATE utf8mb4_unicode_ci = sager.afleveret COLLATE utf8mb4_unicode_ci
-                WHERE sager.afleveret IS NOT NULL AND sager.afleveret != ''
-                AND NOT EXISTS (SELECT 1 FROM sager_afslutning WHERE sager_afslutning.sag_id = sagers.id AND sager_afslutning.afslutning_id = afslutning.id)
-            ");
-
-            DB::statement("
-                INSERT INTO sager_udlaeg (sag_id, udlaeg_id, created_at)
-                SELECT DISTINCT sagers.id, udlaeg.id, NOW()
-                FROM sagers
-                JOIN sager ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                JOIN udlaeg ON udlaeg.id = sager.finanseringstypeID
-                WHERE sager.finanseringstypeID IS NOT NULL AND sager.finanseringstypeID != ''
-                AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
-            ");
-
-            session()->flash(
-                'success',
-                "🎉 Dubletter blev ryddet op, og alle relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger)."
-            );
-        } catch (Throwable $e) {
-            session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
-        } finally {
-            if ($fkDisabled) {
-                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            }
-        }
-    }
-
     public function runKreditorerImport(): void
     {
         set_time_limit(120);
@@ -1032,5 +905,148 @@ class DataImporter extends Component
         $this->systemFlashMessage = $message;
         session()->flash('error', $message);
         app(\App\Services\ToastService::class)->error($message);
+    }
+
+    private function resolveLegacySagerTable(): ?string
+    {
+        foreach (['Sagers', 'sager'] as $candidate) {
+            if (! empty(DB::select('SHOW TABLES LIKE ?', [$candidate]))) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public function runDropdownSync(): void
+    {
+        set_time_limit(120);
+        $fkDisabled = false;
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            $pivotTablesWithId = [
+                'sager_ktr'         => 'ktr_id',
+                'sager_status'      => 'status_id',
+                'sager_bemaerkning' => 'bemaerkning_id',
+                'sager_afslutning'  => 'afslutning_id',
+                'sager_udlaeg'      => 'udlaeg_id',
+            ];
+
+            foreach ($pivotTablesWithId as $table => $fkCol) {
+                if (Schema::hasTable($table) && Schema::hasColumn($table, 'id')) {
+                    DB::statement("DELETE t1 FROM {$table} t1 JOIN {$table} t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.{$fkCol} = t2.{$fkCol}");
+                }
+            }
+
+            if (Schema::hasTable('sager_debitor') && Schema::hasColumn('sager_debitor', 'id')) {
+                DB::statement('DELETE t1 FROM sager_debitor t1 JOIN sager_debitor t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.debitor_id = t2.debitor_id');
+            }
+
+            $legacySager = $this->resolveLegacySagerTable();
+            $debitorInserted = 0;
+
+            if (
+                $legacySager
+                && Schema::hasTable('sagers')
+                && Schema::hasTable('debitor')
+                && Schema::hasTable('debitors')
+                && Schema::hasTable('sager_debitor')
+                && Schema::hasColumn('sagers', 'sagsnr')
+                && Schema::hasColumn($legacySager, 'sagsnr')
+                && Schema::hasColumn($legacySager, 'debitorID')
+                && Schema::hasColumn('debitor', 'debitorID')
+            ) {
+                $debitorInserted = DB::affectingStatement("
+                    INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id,
+                        debitors.id,
+                        NOW(),
+                        NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s
+                        ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN debitor
+                        ON debitor.debitorID = old_s.debitorID
+                    JOIN debitors
+                        ON debitors.id = debitor.debitorID
+                    WHERE old_s.debitorID IS NOT NULL
+                      AND old_s.debitorID != 0
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sager_debitor sd
+                          WHERE sd.sag_id = sagers.id
+                            AND sd.debitor_id = debitors.id
+                      )
+                ");
+            }
+
+            if ($legacySager) {
+                DB::statement("
+                    INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
+                    SELECT DISTINCT sagers.id, ktr.id, NOW(), NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN ktr ON ktr.forkortelse COLLATE utf8mb4_unicode_ci = old_s.ktr COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.ktr IS NOT NULL AND old_s.ktr != ''
+                    AND NOT EXISTS (SELECT 1 FROM sager_ktr WHERE sager_ktr.sag_id = sagers.id AND sager_ktr.ktr_id = ktr.id)
+                ");
+
+                DB::statement("
+                    INSERT INTO sager_status (sag_id, status_id, created_at)
+                    SELECT DISTINCT sagers.id, status.id, NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN status ON status.forkortelse COLLATE utf8mb4_unicode_ci = old_s.status COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.status IS NOT NULL AND old_s.status != ''
+                    AND NOT EXISTS (SELECT 1 FROM sager_status WHERE sager_status.sag_id = sagers.id AND sager_status.status_id = status.id)
+                ");
+
+                DB::statement("
+                    INSERT INTO sager_bemaerkning (sag_id, bemaerkning_id, created_at)
+                    SELECT DISTINCT sagers.id, bemaerkning.id, NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN bemaerkning ON bemaerkning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.bemaerkning COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.bemaerkning IS NOT NULL AND old_s.bemaerkning != ''
+                    AND NOT EXISTS (SELECT 1 FROM sager_bemaerkning WHERE sager_bemaerkning.sag_id = sagers.id AND sager_bemaerkning.bemaerkning_id = bemaerkning.id)
+                ");
+
+                DB::statement("
+                    INSERT INTO sager_afslutning (sag_id, afslutning_id, created_at)
+                    SELECT DISTINCT sagers.id, afslutning.id, NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN afslutning ON afslutning.forkortelse COLLATE utf8mb4_unicode_ci = old_s.afleveret COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.afleveret IS NOT NULL AND old_s.afleveret != ''
+                    AND NOT EXISTS (SELECT 1 FROM sager_afslutning WHERE sager_afslutning.sag_id = sagers.id AND sager_afslutning.afslutning_id = afslutning.id)
+                ");
+
+                DB::statement("
+                    INSERT INTO sager_udlaeg (sag_id, udlaeg_id, created_at)
+                    SELECT DISTINCT sagers.id, udlaeg.id, NOW()
+                    FROM sagers
+                    JOIN `{$legacySager}` old_s ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN udlaeg ON udlaeg.id = old_s.finanseringstypeID
+                    WHERE old_s.finanseringstypeID IS NOT NULL AND old_s.finanseringstypeID != ''
+                    AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
+                ");
+            }
+
+            $note = $legacySager ? " (kilde: {$legacySager})" : ' (ingen Sagers/sager-tabel fundet til pivot-sync)';
+            session()->flash(
+                'success',
+                "🎉 Dubletter blev ryddet op, og relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger){$note}."
+            );
+        } catch (Throwable $e) {
+            session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
+        }
     }
 }
