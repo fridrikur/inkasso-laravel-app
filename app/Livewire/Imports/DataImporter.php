@@ -3,14 +3,15 @@
 namespace App\Livewire\Imports;
 
 use App\Models\ImportTemplate;
-use App\Models\Kreditorer;
 use App\Models\KreditorSagsImportSetting;
 use App\Models\Sager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Throwable;
@@ -33,7 +34,7 @@ class DataImporter extends Component
     public array $sourceColumns = [];
     public array $previewRows = [];
     public array $targetFields = [];
-    public $mapping = [
+    public array $mapping = [
         'sagsnr'             => 'sagsnr',
         'afsluttet'          => 'afsluttet',
         'faktureret'         => 'faktureret',
@@ -73,10 +74,6 @@ class DataImporter extends Component
     public $importTemplateFile;
     public string $importNotes = '';
 
-    public bool $isImportingDialogs = false;
-    public string $dialogImportMessage = '';
-    public int $dialogImportProgress = 0;
-
     public bool $mappingApproved = false;
 
     public bool $isImportingSystem = false;
@@ -91,30 +88,30 @@ class DataImporter extends Component
     public ?string $importError = null;
     public array $systemImportLog = [];
 
-    public function mount()
+    public function mount(): void
     {
         $this->loadTargetFields();
     }
 
-    public function confirmImport()
+    public function confirmImport(): void
     {
         $this->showConfirmModal = true;
     }
 
-    public function updatedImportType()
+    public function updatedImportType(): void
     {
         $this->loadTargetFields();
         $this->mapping = [];
     }
 
-    public function loadTargetFields()
+    public function loadTargetFields(): void
     {
         $exclude = ['id', 'created_at', 'updated_at', 'deleted_at', 'user_id'];
 
         if ($this->importType === 'sager') {
             try {
                 $fields = Sager::visibleFields();
-            } catch (\Exception $e) {
+            } catch (Throwable) {
                 $fields = [];
             }
 
@@ -123,7 +120,7 @@ class DataImporter extends Component
             }
 
             $targetArray = collect($fields)
-                ->reject(fn ($field) => in_array($field, $exclude))
+                ->reject(fn ($field) => in_array($field, $exclude, true))
                 ->mapWithKeys(fn ($field) => [
                     $field => method_exists(Sager::class, 'alias')
                         ? Sager::alias($field)
@@ -153,7 +150,7 @@ class DataImporter extends Component
             $columns = Schema::hasTable($table) ? Schema::getColumnListing($table) : [];
 
             $this->targetFields = collect($columns)
-                ->reject(fn ($field) => in_array($field, $exclude))
+                ->reject(fn ($field) => in_array($field, $exclude, true))
                 ->mapWithKeys(fn ($field) => [$field => ucfirst(str_replace('_', ' ', $field))])
                 ->toArray();
         }
@@ -171,7 +168,7 @@ class DataImporter extends Component
 
         if (empty($this->mapping)) {
             foreach ($this->targetFields as $targetKey => $label) {
-                if (in_array($targetKey, $this->sourceColumns)) {
+                if (in_array($targetKey, $this->sourceColumns, true)) {
                     $this->mapping[$targetKey] = $targetKey;
                     continue;
                 }
@@ -189,7 +186,7 @@ class DataImporter extends Component
         $this->mappingApproved = false;
     }
 
-    public function updatedFile()
+    public function updatedFile(): void
     {
         $this->validate([
             'file' => 'required|mimes:csv,txt|max:10240',
@@ -206,7 +203,7 @@ class DataImporter extends Component
         $firstLine = fgets($stream);
         rewind($stream);
 
-        $delimiter = (str_contains($firstLine, ';')) ? ';' : ',';
+        $delimiter = str_contains((string) $firstLine, ';') ? ';' : ',';
         $header = fgetcsv($stream, 0, $delimiter);
 
         $preview = [];
@@ -238,7 +235,7 @@ class DataImporter extends Component
         }
     }
 
-    public function loadTemplate()
+    public function loadTemplate(): void
     {
         if (! $this->selectedTemplateId) {
             return;
@@ -255,7 +252,7 @@ class DataImporter extends Component
         }
     }
 
-    public function saveTemplate()
+    public function saveTemplate(): void
     {
         $this->validate([
             'templateName' => 'required|string|max:255',
@@ -272,13 +269,13 @@ class DataImporter extends Component
         $this->templateName = '';
     }
 
-    public function deleteTemplate($id)
+    public function deleteTemplate($id): void
     {
         ImportTemplate::where('id', $id)->where('user_id', auth()->id())->delete();
         session()->flash('success', 'Skabelonen blev slettet.');
     }
 
-    public function updateTemplate($id, $newName)
+    public function updateTemplate($id, $newName): void
     {
         $template = ImportTemplate::where('id', $id)->where('user_id', auth()->id())->first();
         if ($template) {
@@ -287,7 +284,7 @@ class DataImporter extends Component
         }
     }
 
-    public function executeImport()
+    public function executeImport(): void
     {
         if ($this->importType === 'kreditorer') {
             $this->runKreditorerImport();
@@ -306,22 +303,25 @@ class DataImporter extends Component
     {
         $template = ImportTemplate::where('id', $id)->where('user_id', auth()->id())->first();
         if (! $template) {
-            return;
+            return null;
         }
 
         $data = ['name' => $template->name, 'import_type' => $template->import_type, 'mapping' => $template->mapping];
-        $filename = \Illuminate\Support\Str::slug($template->name) . '-template.json';
+        $filename = Str::slug($template->name) . '-template.json';
 
-        return response()->streamDownload(fn () => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)), $filename);
+        return response()->streamDownload(
+            fn () => print(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)),
+            $filename
+        );
     }
 
-    public function importTemplate()
+    public function importTemplate(): void
     {
         $this->validate(['importTemplateFile' => 'required|file|mimes:json,txt|max:2048']);
 
         try {
             $content = file_get_contents($this->importTemplateFile->getRealPath());
-            $data = json_decode($content, true);
+            $data = json_decode((string) $content, true);
 
             if (! isset($data['name'], $data['import_type'], $data['mapping'])) {
                 session()->flash('error', 'Ugyldig skabelon-fil format.');
@@ -337,74 +337,18 @@ class DataImporter extends Component
 
             $this->importTemplateFile = null;
             session()->flash('success', 'Skabelon importeret fra JSON!');
-        } catch (\Exception $e) {
+        } catch (Throwable $e) {
             session()->flash('error', 'Fejl: ' . $e->getMessage());
         }
     }
 
-    public function generateNotes()
+    public function generateNotes(): void
     {
         $activeMapping = array_filter($this->mapping);
         $this->importNotes = "Import-konfiguration for '{$this->importType}':\nParrede kolonner: " . count($activeMapping);
     }
 
-    public function startBackgroundDialogImport()
-    {
-        $filePath = storage_path('app/' . $this->dialogFile);
-        if (! file_exists($filePath)) {
-            $filePath = storage_path($this->dialogFile);
-        }
-
-        $statusFile = storage_path('app/import_status.json');
-
-        if (! file_exists(dirname($statusFile))) {
-            mkdir(dirname($statusFile), 0755, true);
-        }
-
-        file_put_contents($statusFile, json_encode([
-            'status'   => 'running',
-            'progress' => 5,
-            'message'  => 'Starter baggrundsimport...',
-        ]));
-
-        $this->isImportingDialogs = true;
-        $this->dialogImportMessage = 'Starter import af dialoger i baggrunden...';
-        $this->dialogImportProgress = 5;
-
-        $artisanPath = base_path('artisan');
-        $phpPath = PHP_BINARY;
-
-        $cmd = sprintf(
-            '%s %s import:dialoger --file=%s > /dev/null 2>&1 &',
-            escapeshellarg($phpPath),
-            escapeshellarg($artisanPath),
-            escapeshellarg($filePath)
-        );
-
-        exec($cmd);
-    }
-
-    public function checkDialogImportStatus()
-    {
-        $statusFile = storage_path('app/import_status.json');
-        if (! file_exists($statusFile)) {
-            return;
-        }
-
-        $data = json_decode(file_get_contents($statusFile), true);
-        $this->dialogImportMessage = $data['message'] ?? '';
-        $this->dialogImportProgress = $data['progress'] ?? 0;
-
-        if (($data['status'] ?? '') === 'completed') {
-            $this->isImportingDialogs = false;
-            session()->flash('success', '🎉 Dialoger blev importeret succesfuldt!');
-        } elseif (($data['status'] ?? '') === 'error') {
-            $this->isImportingDialogs = false;
-            session()->flash('error', 'Fejl ved baggrundsimport: ' . $this->dialogImportMessage);
-        }
-    }
-
-    public function approveMapping()
+    public function approveMapping(): void
     {
         $this->validate([
             'mapping' => 'required|array',
@@ -419,12 +363,12 @@ class DataImporter extends Component
         session()->flash('success', 'Mapping er godkendt! Du kan nu fortsætte til import.');
     }
 
-    public function resetMappingApproval()
+    public function resetMappingApproval(): void
     {
         $this->mappingApproved = false;
     }
 
-public function runSystemImport()
+    public function runSystemImport(): void
     {
         $this->importError = null;
         $this->systemImportLog = [];
@@ -454,6 +398,7 @@ public function runSystemImport()
             return;
         }
 
+        File::ensureDirectoryExists(dirname($statusFile));
         File::put($statusFile, json_encode([
             'status'     => 'running',
             'progress'   => 50,
@@ -480,17 +425,15 @@ public function runSystemImport()
 
         exec($cmd);
     }
-    
-    public function checkSystemImportStatus()
+
+    public function checkSystemImportStatus(): void
     {
         $statusFile = storage_path('app/system_import_status.json');
         if (! file_exists($statusFile)) {
             return;
         }
 
-        $raw = file_get_contents($statusFile);
-        $data = json_decode($raw, true);
-
+        $data = json_decode((string) file_get_contents($statusFile), true);
         if (! is_array($data)) {
             $this->isImportingSystem = false;
             $this->importError = 'Kunne ikke læse system_import_status.json.';
@@ -502,7 +445,6 @@ public function runSystemImport()
         $this->systemImportProgress = (int) ($data['progress'] ?? 0);
         $this->systemImportLog = is_array($data['log'] ?? null) ? $data['log'] : [];
 
-        // Sikkerhedsnet: hvis filen ikke er opdateret i 5 minutter under "running", er processen sandsynligvis død
         $ageSeconds = time() - (int) @filemtime($statusFile);
         if ($status === 'running' && $ageSeconds > 300) {
             $bgLogFile = storage_path('logs/system_import_bg.log');
@@ -544,37 +486,38 @@ public function runSystemImport()
         }
     }
 
-    public function runDialogImportDirectly()
+    public function runDialogImportDirectly(): void
     {
         $this->showConfirmModal = false;
         set_time_limit(120);
 
-        $filePath = storage_path('app/' . $this->dialogFile);
-        if (! file_exists($filePath)) {
-            $filePath = storage_path($this->dialogFile);
+        $filePath = $this->resolveStorageFile($this->dialogFile);
+        if (! $filePath) {
+            session()->flash('error', "Kunne ikke finde dialog-filen '{$this->dialogFile}'.");
+            return;
         }
 
         try {
-            $exitCode = Artisan::call('import:dialoger', [
-                '--file' => $filePath,
-            ]);
+            $exitCode = Artisan::call('import:dialoger', ['--file' => $filePath]);
 
             if ($exitCode === 0) {
                 session()->flash('success', '🎉 Dialoger blev importeret succesfuldt!');
             } else {
                 session()->flash('error', 'Fejl under import af dialoger.');
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
         }
     }
 
-    public function runDokumenterImport()
+    public function runDokumenterImport(): void
     {
         set_time_limit(120);
+        $fkDisabled = false;
 
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
 
             DB::statement("
                 INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
@@ -591,19 +534,19 @@ public function runSystemImport()
                 JOIN sagers ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = sager.sagsnr COLLATE utf8mb4_unicode_ci
             ");
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
             session()->flash('success', '🎉 Dokumenter importeret succesfuldt! Rækker tilføjet.');
-        } catch (\Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+        } catch (Throwable $e) {
             session()->flash('error', 'Fejl ved import af dokumenter: ' . $e->getMessage());
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
         }
     }
 
-    public function runDropdownSync()
+    public function runDropdownSync(): void
     {
         set_time_limit(120);
-
         $fkDisabled = false;
 
         try {
@@ -611,11 +554,11 @@ public function runSystemImport()
             $fkDisabled = true;
 
             $pivotTablesWithId = [
-                'sager_ktr'        => 'ktr_id',
-                'sager_status'     => 'status_id',
-                'sager_bemaerkning'=> 'bemaerkning_id',
-                'sager_afslutning' => 'afslutning_id',
-                'sager_udlaeg'     => 'udlaeg_id',
+                'sager_ktr'         => 'ktr_id',
+                'sager_status'      => 'status_id',
+                'sager_bemaerkning' => 'bemaerkning_id',
+                'sager_afslutning'  => 'afslutning_id',
+                'sager_udlaeg'      => 'udlaeg_id',
             ];
 
             foreach ($pivotTablesWithId as $table => $fkCol) {
@@ -719,7 +662,7 @@ public function runSystemImport()
                 'success',
                 "🎉 Dubletter blev ryddet op, og alle relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger)."
             );
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
         } finally {
             if ($fkDisabled) {
@@ -728,41 +671,27 @@ public function runSystemImport()
         }
     }
 
-    public function runKreditorerImport()
+    public function runKreditorerImport(): void
     {
         set_time_limit(120);
 
-        $relativeFile = ltrim((string) ($this->kreditorFile ?? ''), '/\\');
-        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
-
-        if ($relativeFile === '' || ! file_exists($filePath)) {
-            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
-            if ($appFallback !== '' && file_exists($appFallback)) {
-                $filePath = $appFallback;
-            } else {
-                $msg = "Kunne ikke finde filen '{$this->kreditorFile}' i storage-mappen.";
-                \Illuminate\Support\Facades\Log::warning('runKreditorerImport: Fil ikke fundet', [
-                    'kreditorFile' => $this->kreditorFile,
-                    'checked'      => $filePath,
-                    'fallback'     => $appFallback,
-                ]);
-
-                $this->systemFlashType = 'error';
-                $this->systemFlashMessage = $msg;
-                session()->flash('error', $msg);
-                app(\App\Services\ToastService::class)->error($msg);
-
-                return;
-            }
+        $filePath = $this->resolveStorageFile($this->kreditorFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->kreditorFile}' i storage-mappen.";
+            Log::warning('runKreditorerImport: Fil ikke fundet', ['kreditorFile' => $this->kreditorFile]);
+            $this->flashImportError($msg);
+            return;
         }
+
+        $fkDisabled = false;
 
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            DB::statement('SET NAMES utf8mb4;');
+            $fkDisabled = true;
 
             DB::statement('DROP TABLE IF EXISTS `kreditor`;');
 
-            $sql = file_get_contents($filePath);
+            $sql = (string) file_get_contents($filePath);
             DB::unprepared($sql);
 
             if (! Schema::hasTable('kreditors')) {
@@ -783,8 +712,7 @@ public function runSystemImport()
                     });
                 }
 
-                $rows = DB::table('kreditor')->get();
-                foreach ($rows as $row) {
+                foreach (DB::table('kreditor')->get() as $row) {
                     $navn = trim((string) ($row->firmanavn ?? ''));
                     $lotusId = isset($row->kreditorID) && trim((string) $row->kreditorID) !== ''
                         ? trim((string) $row->kreditorID)
@@ -794,10 +722,10 @@ public function runSystemImport()
                         continue;
                     }
 
-                    $existing = null;
-                    if ($lotusId !== null) {
-                        $existing = DB::table('kreditors')->where('lotusID', $lotusId)->first();
-                    }
+                    $existing = $lotusId !== null
+                        ? DB::table('kreditors')->where('lotusID', $lotusId)->first()
+                        : null;
+
                     if (! $existing && $navn !== '') {
                         $existing = DB::table('kreditors')->where('navn', $navn)->first();
                     }
@@ -821,55 +749,29 @@ public function runSystemImport()
                 }
             }
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
             $count = Schema::hasTable('kreditors') ? DB::table('kreditors')->count() : 0;
             $successMsg = "🎉 Kreditorer importeret fra {$this->kreditorFile} ({$count} kreditorer i kreditors-tabellen).";
-
-            $this->systemFlashType = 'success';
-            $this->systemFlashMessage = $successMsg;
-            session()->flash('success', $successMsg);
-            app(\App\Services\ToastService::class)->success($successMsg);
+            $this->flashImportSuccess($successMsg);
         } catch (Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            \Illuminate\Support\Facades\Log::error('runKreditorerImport fejlede: ' . $e->getMessage(), [
-                'file' => $filePath,
-            ]);
-
-            $errorMsg = 'Fejl ved import af kreditorer: ' . $e->getMessage();
-            $this->systemFlashType = 'error';
-            $this->systemFlashMessage = $errorMsg;
-            session()->flash('error', $errorMsg);
-            app(\App\Services\ToastService::class)->error($errorMsg);
+            Log::error('runKreditorerImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af kreditorer: ' . $e->getMessage());
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
         }
     }
 
-    public function runDebitorerImport()
+    public function runDebitorerImport(): void
     {
         set_time_limit(120);
 
-        $relativeFile = ltrim((string) ($this->debitorFile ?? ''), '/\\');
-        $filePath = $relativeFile !== '' ? storage_path($relativeFile) : '';
-
-        if ($relativeFile === '' || ! file_exists($filePath)) {
-            $appFallback = $relativeFile !== '' ? storage_path('app/' . $relativeFile) : '';
-            if ($appFallback !== '' && file_exists($appFallback)) {
-                $filePath = $appFallback;
-            } else {
-                $msg = "Kunne ikke finde filen '{$this->debitorFile}' i storage-mappen.";
-                \Illuminate\Support\Facades\Log::warning('runDebitorerImport: Fil ikke fundet', [
-                    'debitorFile' => $this->debitorFile,
-                    'checked'     => $filePath,
-                    'fallback'    => $appFallback,
-                ]);
-
-                $this->systemFlashType = 'error';
-                $this->systemFlashMessage = $msg;
-                session()->flash('error', $msg);
-                app(\App\Services\ToastService::class)->error($msg);
-
-                return;
-            }
+        $filePath = $this->resolveStorageFile($this->debitorFile);
+        if (! $filePath) {
+            $msg = "Kunne ikke finde filen '{$this->debitorFile}' i storage-mappen.";
+            Log::warning('runDebitorerImport: Fil ikke fundet', ['debitorFile' => $this->debitorFile]);
+            $this->flashImportError($msg);
+            return;
         }
 
         $fkDisabled = false;
@@ -878,9 +780,6 @@ public function runSystemImport()
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
             $fkDisabled = true;
-            DB::statement('SET NAMES utf8mb4;');
-
-            DB::statement('DROP TABLE IF EXISTS `debitor`;');
 
             $sql = file_get_contents($filePath);
             if ($sql === false || trim($sql) === '') {
@@ -894,7 +793,8 @@ public function runSystemImport()
                 $hasLegacyDebitorId = Schema::hasColumn('debitor', 'debitorID');
                 $now = now();
 
-                DB::table('debitor')->orderBy(Schema::hasColumn('debitor', 'id') ? 'id' : DB::raw('1'))
+                DB::table('debitor')
+                    ->orderBy(Schema::hasColumn('debitor', 'id') ? 'id' : DB::raw('1'))
                     ->chunk(500, function ($rows) use ($targetCols, $hasLegacyDebitorId, $now, &$importedRows) {
                         foreach ($rows as $row) {
                             $rowArr = (array) $row;
@@ -912,10 +812,7 @@ public function runSystemImport()
                             }
 
                             if (! empty($payload['id'])) {
-                                DB::table('debitors')->updateOrInsert(
-                                    ['id' => (int) $payload['id']],
-                                    $payload
-                                );
+                                DB::table('debitors')->updateOrInsert(['id' => (int) $payload['id']], $payload);
                                 $importedRows++;
                             } elseif (! empty($payload)) {
                                 DB::table('debitors')->insert($payload);
@@ -934,49 +831,15 @@ public function runSystemImport()
 
             $count = Schema::hasTable('debitors') ? DB::table('debitors')->count() : 0;
             $successMsg = "🎉 Debitorer importeret fra {$this->debitorFile} ({$importedRows} rækker behandlet, {$count} i debitors).";
-
-            $this->systemFlashType = 'success';
-            $this->systemFlashMessage = $successMsg;
-            session()->flash('success', $successMsg);
-            app(\App\Services\ToastService::class)->success($successMsg);
+            $this->flashImportSuccess($successMsg);
         } catch (Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('runDebitorerImport fejlede: ' . $e->getMessage(), [
-                'file' => $filePath,
-            ]);
-
-            $errorMsg = 'Fejl ved import af debitorer: ' . $e->getMessage();
-            $this->systemFlashType = 'error';
-            $this->systemFlashMessage = $errorMsg;
-            session()->flash('error', $errorMsg);
-            app(\App\Services\ToastService::class)->error($errorMsg);
+            Log::error('runDebitorerImport fejlede: ' . $e->getMessage(), ['file' => $filePath]);
+            $this->flashImportError('Fejl ved import af debitorer: ' . $e->getMessage());
         } finally {
             if ($fkDisabled) {
                 DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             }
         }
-    }
-
-    public function toggleKreditorSagsImport(int $kreditorId): void
-    {
-        $kreditor = ($this->kreditor && (int) $this->kreditor->id === $kreditorId)
-            ? $this->kreditor
-            : Kreditorer::query()->find($kreditorId);
-
-        if (! $kreditor) {
-            $msg = 'Kreditor blev ikke fundet.';
-            session()->flash('error', $msg);
-            app(\App\Services\ToastService::class)->error($msg);
-            return;
-        }
-
-        $enabled = $kreditor->toggleCaseImport();
-        $this->loadKreditorData();
-
-        $statusText = $enabled ? 'tilladt' : 'blokeret';
-        $msg = "Import af sager er nu {$statusText} for {$kreditor->navn}.";
-
-        session()->flash('success', $msg);
-        app(\App\Services\ToastService::class)->success($msg);
     }
 
     public function runSagerImport(): void
@@ -996,7 +859,7 @@ public function runSystemImport()
 
             $firstLine = fgets($stream);
             rewind($stream);
-            $delimiter = (str_contains($firstLine, ';')) ? ';' : ',';
+            $delimiter = str_contains((string) $firstLine, ';') ? ';' : ',';
 
             $header = fgetcsv($stream, 0, $delimiter);
             $header = $header ? array_map('trim', $header) : [];
@@ -1034,43 +897,38 @@ public function runSystemImport()
                             continue;
                         }
 
-                        $sourceIndex = array_search($sourceColumnName, $header);
+                        $sourceIndex = array_search($sourceColumnName, $header, true);
                         if ($sourceIndex !== false && isset($row[$sourceIndex])) {
                             $value = trim((string) $row[$sourceIndex]);
-                            if ($value === '') {
-                                continue;
-                            }
-
-                            if ($targetField === 'token_id') {
+                            if ($value === '' || $targetField === 'token_id') {
                                 continue;
                             }
 
                             if (isset($relationRules[$targetField])) {
                                 $rule = $relationRules[$targetField];
-                                $cacheKey = "{$rule['lookup_table']}_{$value}";
+                                $cacheKey = "{$rule['lookup_table']}_{$rule['lookup_col']}_{$value}";
 
-                                if (! isset($lookupCache[$cacheKey])) {
+                                if (! array_key_exists($cacheKey, $lookupCache)) {
                                     $lookupCache[$cacheKey] = DB::table($rule['lookup_table'])
                                         ->where($rule['lookup_col'], $value)
                                         ->first();
                                 }
 
                                 $relatedRecord = $lookupCache[$cacheKey];
-
                                 if (! $relatedRecord) {
-                                    $rowErrors[] = "Række $rowNumber: Kunne ikke finde match i '{$rule['lookup_table']}' for værdien '$value'.";
+                                    $rowErrors[] = "Række {$rowNumber}: Kunne ikke finde match i '{$rule['lookup_table']}' for værdien '{$value}'.";
                                     $rowHasError = true;
                                     continue;
                                 }
 
                                 if ($targetField === 'kreditor_id') {
                                     $allowedCacheKey = "kreditor_import_allowed_{$relatedRecord->id}";
-                                    if (! isset($lookupCache[$allowedCacheKey])) {
+                                    if (! array_key_exists($allowedCacheKey, $lookupCache)) {
                                         $lookupCache[$allowedCacheKey] = KreditorSagsImportSetting::isEnabledFor((int) $relatedRecord->id);
                                     }
 
                                     if (! $lookupCache[$allowedCacheKey]) {
-                                        $rowErrors[] = "Række $rowNumber: Sagsimport er blokeret for kreditor (Lotus ID '$value').";
+                                        $rowErrors[] = "Række {$rowNumber}: Sagsimport er blokeret for kreditor (Lotus ID '{$value}').";
                                         $rowHasError = true;
                                         continue;
                                     }
@@ -1094,17 +952,22 @@ public function runSystemImport()
                         continue;
                     }
 
+                    $now = now();
                     $sagId = DB::table('sagers')->insertGetId(array_merge($dataToInsert, [
-                        'created_at' => now(),
-                        'updated_at' => now(),
+                        'created_at' => $now,
+                        'updated_at' => $now,
                     ]));
 
                     foreach ($resolvedRelations as $rel) {
-                        DB::table($rel['table'])->insert([
+                        $pivotPayload = [
                             'sag_id'            => $sagId,
                             $rel['foreign_key'] => $rel['id'],
-                            'created_at'        => now(),
-                        ]);
+                            'created_at'        => $now,
+                        ];
+                        if (Schema::hasColumn($rel['table'], 'updated_at')) {
+                            $pivotPayload['updated_at'] = $now;
+                        }
+                        DB::table($rel['table'])->insertOrIgnore($pivotPayload);
                     }
 
                     $importedCount++;
@@ -1123,7 +986,7 @@ public function runSystemImport()
 
             if ($importedCount > 0) {
                 $this->step = 3;
-                session()->flash('success', "Succes! $importedCount sager blev importeret.");
+                session()->flash('success', "Succes! {$importedCount} sager blev importeret.");
             } else {
                 session()->flash('error', 'Ingen data blev importeret.');
             }
@@ -1132,28 +995,42 @@ public function runSystemImport()
         }
     }
 
-    public function runSystemImportSync()
-    {
-        try {
-            $exitCode = Artisan::call('import:system', [
-                '--user'          => $this->userFile,
-                '--kreditor'      => $this->kreditorFile,
-                '--konsulent'     => $this->konsulentFile,
-                '--sagsbehandler' => $this->sagsbehandlerFile,
-                '--debitor'       => $this->debitorFile,
-                '--sager'         => $this->sagerFile,
-            ]);
-
-            session()->flash('success', "Kommando færdig med exit code: {$exitCode}");
-        } catch (\Throwable $e) {
-            dd($e->getMessage(), $e->getTraceAsString());
-        }
-    }
-
     public function render()
     {
         return view('imports.data-importer', [
             'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
         ]);
+    }
+
+    private function resolveStorageFile(?string $file): ?string
+    {
+        $relative = ltrim((string) ($file ?? ''), '/\\');
+        if ($relative === '') {
+            return null;
+        }
+
+        foreach ([storage_path($relative), storage_path('app/' . $relative)] as $candidate) {
+            if (is_file($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private function flashImportSuccess(string $message): void
+    {
+        $this->systemFlashType = 'success';
+        $this->systemFlashMessage = $message;
+        session()->flash('success', $message);
+        app(\App\Services\ToastService::class)->success($message);
+    }
+
+    private function flashImportError(string $message): void
+    {
+        $this->systemFlashType = 'error';
+        $this->systemFlashMessage = $message;
+        session()->flash('error', $message);
+        app(\App\Services\ToastService::class)->error($message);
     }
 }

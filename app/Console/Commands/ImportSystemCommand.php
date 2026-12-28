@@ -26,13 +26,14 @@ class ImportSystemCommand extends Command
         $tasks = [
             'Kreditorer'     => ['cmd' => 'import:kreditorer',     'opt' => $this->option('kreditor')],
             'Brugere'        => ['cmd' => 'import:users',         'opt' => $this->option('user')],
+            'Konsulenter'    => ['cmd' => 'import:konsulenter',   'opt' => $this->option('konsulent')],
             'Sagsbehandlere' => ['cmd' => 'import:sagsbehandlere', 'opt' => $this->option('sagsbehandler')],
             'Debitorer'      => ['cmd' => 'import:debitorer',      'opt' => $this->option('debitor')],
             'Sager'          => ['cmd' => 'import:sager',          'opt' => $this->option('sager')],
         ];
 
         $outputLog = [];
-        $hasFailure = false;
+        $failedTasks = [];
         $total = count($tasks);
         $current = 0;
 
@@ -53,10 +54,10 @@ class ImportSystemCommand extends Command
                 $outputLog[] = $msg;
                 $this->warn($msg);
                 Log::warning('ImportSystemCommand: Fil ikke fundet', [
-                    'task' => $name,
+                    'task'   => $name,
                     'option' => $optionValue,
                 ]);
-                $hasFailure = true;
+                $failedTasks[] = $name;
                 continue;
             }
 
@@ -68,26 +69,26 @@ class ImportSystemCommand extends Command
                     $outputLog[] = "✅ {$name}: Fuldført ({$optionValue})";
                     $this->info("{$name}: Fuldført");
                 } else {
-                    $hasFailure = true;
+                    $failedTasks[] = $name;
                     $msg = "❌ {$name}: Fejlede med kode {$exitCode}";
                     $outputLog[] = $msg;
                     $this->error($msg);
                     Log::error('ImportSystemCommand: Underkommando fejlede', [
-                        'task' => $name,
-                        'cmd' => $task['cmd'],
+                        'task'      => $name,
+                        'cmd'       => $task['cmd'],
                         'exit_code' => $exitCode,
-                        'output' => $artisanOutput,
+                        'output'    => $artisanOutput,
                     ]);
                 }
             } catch (Throwable $e) {
-                $hasFailure = true;
+                $failedTasks[] = $name;
                 $msg = "❌ {$name} exception: " . $e->getMessage();
                 $outputLog[] = $msg;
                 $this->error("Fejl i {$name}: " . $e->getMessage());
                 $this->line($e->getTraceAsString());
                 Log::error('ImportSystemCommand: Exception i underkommando', [
-                    'task' => $name,
-                    'cmd' => $task['cmd'],
+                    'task'  => $name,
+                    'cmd'   => $task['cmd'],
                     'error' => $e->getMessage(),
                 ]);
             }
@@ -96,13 +97,13 @@ class ImportSystemCommand extends Command
         // Idempotent sync af sager_debitor via den midlertidige debitor-tabel (debitorID -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
-            $syncLog = $this->syncSagerDebitorPivot();
+            $syncLog = $this->syncSagerDebitorPivot($failedTasks);
             if ($syncLog !== null) {
                 $outputLog[] = $syncLog;
                 $this->info($syncLog);
             }
         } catch (Throwable $e) {
-            $hasFailure = true;
+            $failedTasks[] = 'sager_debitor';
             $msg = '❌ sager_debitor sync fejl: ' . $e->getMessage();
             $outputLog[] = $msg;
             $this->error($msg);
@@ -117,17 +118,18 @@ class ImportSystemCommand extends Command
             (new DropdownDataSeeder())->run();
             $outputLog[] = '✅ Dropdown data: Fuldført';
         } catch (Throwable $e) {
-            $hasFailure = true;
-            $outputLog[] = '❌ Dropdown data fejl: ' . $e->getMessage();
+            $failedTasks[] = 'Dropdown data';
+            $msg = '❌ Dropdown data fejl: ' . $e->getMessage();
+            $outputLog[] = $msg;
             Log::error('System import Dropdown seeder fejl: ' . $e->getMessage());
         }
 
-        if ($hasFailure) {
+        if (! empty($failedTasks)) {
             $this->writeStatus(
                 $statusFile,
                 'error',
                 100,
-                'System-import afsluttede med fejl eller advarsler.',
+                'System-import afsluttede med fejl eller advarsler (' . implode(', ', array_unique($failedTasks)) . ').',
                 $outputLog
             );
 
@@ -162,7 +164,7 @@ class ImportSystemCommand extends Command
         return null;
     }
 
-    private function syncSagerDebitorPivot(): ?string
+    private function syncSagerDebitorPivot(array $failedTasks): ?string
     {
         if (
             ! Schema::hasTable('sagers')
@@ -176,6 +178,12 @@ class ImportSystemCommand extends Command
             || ! Schema::hasColumn('debitor', 'debitorID')
         ) {
             return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (sager/debitor).';
+        }
+
+        $staleWarning = '';
+        $relevantFailures = array_intersect($failedTasks, ['Debitorer', 'Sager']);
+        if (! empty($relevantFailures)) {
+            $staleWarning = ' (advarsel: kørt mens ' . implode(' og ', $relevantFailures) . ' fejlede)';
         }
 
         $inserted = DB::affectingStatement("
@@ -202,7 +210,7 @@ class ImportSystemCommand extends Command
               )
         ");
 
-        return "✅ sager_debitor sync: {$inserted} nye koblinger";
+        return "✅ sager_debitor sync: {$inserted} nye koblinger{$staleWarning}";
     }
 
     private function writeStatus(string $statusFile, string $status, int $progress, string $message, array $log = []): void
