@@ -22,6 +22,8 @@ return new class extends Migration
             $table->string('mobil')->nullable();
             $table->date('adropl')->nullable();
             $table->string('pnr')->nullable();
+            $table->string('email2')->nullable();
+            $table->string('tlf2')->nullable();
             $table->longText('kontakt_bemaerkning')->nullable();
             $table->timestamps();
         });

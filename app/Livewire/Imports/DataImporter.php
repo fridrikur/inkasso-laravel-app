@@ -585,14 +585,66 @@ class DataImporter extends Component
     {
         set_time_limit(120);
 
+        $fkDisabled = false;
+
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
 
-            DB::statement('DELETE t1 FROM sager_ktr t1 JOIN sager_ktr t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.ktr_id = t2.ktr_id');
-            DB::statement('DELETE t1 FROM sager_status t1 JOIN sager_status t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.status_id = t2.status_id');
-            DB::statement('DELETE t1 FROM sager_bemaerkning t1 JOIN sager_bemaerkning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.bemaerkning_id = t2.bemaerkning_id');
-            DB::statement('DELETE t1 FROM sager_afslutning t1 JOIN sager_afslutning t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.afslutning_id = t2.afslutning_id');
-            DB::statement('DELETE t1 FROM sager_udlaeg t1 JOIN sager_udlaeg t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.udlaeg_id = t2.udlaeg_id');
+            $pivotTablesWithId = [
+                'sager_ktr'        => 'ktr_id',
+                'sager_status'     => 'status_id',
+                'sager_bemaerkning'=> 'bemaerkning_id',
+                'sager_afslutning' => 'afslutning_id',
+                'sager_udlaeg'     => 'udlaeg_id',
+            ];
+
+            foreach ($pivotTablesWithId as $table => $fkCol) {
+                if (Schema::hasTable($table) && Schema::hasColumn($table, 'id')) {
+                    DB::statement("DELETE t1 FROM {$table} t1 JOIN {$table} t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.{$fkCol} = t2.{$fkCol}");
+                }
+            }
+
+            if (Schema::hasTable('sager_debitor') && Schema::hasColumn('sager_debitor', 'id')) {
+                DB::statement('DELETE t1 FROM sager_debitor t1 JOIN sager_debitor t2 WHERE t1.id > t2.id AND t1.sag_id = t2.sag_id AND t1.debitor_id = t2.debitor_id');
+            }
+
+            $debitorInserted = 0;
+            if (
+                Schema::hasTable('sagers')
+                && Schema::hasTable('sager')
+                && Schema::hasTable('debitor')
+                && Schema::hasTable('debitors')
+                && Schema::hasTable('sager_debitor')
+                && Schema::hasColumn('sagers', 'sagsnr')
+                && Schema::hasColumn('sager', 'sagsnr')
+                && Schema::hasColumn('sager', 'debitorID')
+                && Schema::hasColumn('debitor', 'debitorID')
+            ) {
+                $debitorInserted = DB::affectingStatement("
+                    INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id,
+                        debitors.id,
+                        NOW(),
+                        NOW()
+                    FROM sagers
+                    JOIN sager
+                        ON sager.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN debitor
+                        ON debitor.debitorID = sager.debitorID
+                    JOIN debitors
+                        ON debitors.id = debitor.debitorID
+                    WHERE sager.debitorID IS NOT NULL
+                      AND sager.debitorID != 0
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM sager_debitor sd
+                          WHERE sd.sag_id = sagers.id
+                            AND sd.debitor_id = debitors.id
+                      )
+                ");
+            }
 
             DB::statement("
                 INSERT INTO sager_ktr (sag_id, ktr_id, created_at, updated_at)
@@ -644,12 +696,16 @@ class DataImporter extends Component
                 AND NOT EXISTS (SELECT 1 FROM sager_udlaeg WHERE sager_udlaeg.sag_id = sagers.id AND sager_udlaeg.udlaeg_id = udlaeg.id)
             ");
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
-            session()->flash('success', '🎉 Dubletter blev ryddet op, og alle relationer blev synkroniseret rent igennem!');
+            session()->flash(
+                'success',
+                "🎉 Dubletter blev ryddet op, og alle relationer blev synkroniseret ({$debitorInserted} nye debitor-koblinger)."
+            );
         } catch (\Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             session()->flash('error', 'Fejl ved synkronisering: ' . $e->getMessage());
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
         }
     }
 
@@ -797,39 +853,57 @@ class DataImporter extends Component
             }
         }
 
+        $fkDisabled = false;
+        $importedRows = 0;
+
         try {
             DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
             DB::statement('SET NAMES utf8mb4;');
 
             DB::statement('DROP TABLE IF EXISTS `debitor`;');
 
             $sql = file_get_contents($filePath);
+            if ($sql === false || trim($sql) === '') {
+                throw new \RuntimeException("SQL-filen '{$filePath}' er tom eller ulæselig.");
+            }
+
             DB::unprepared($sql);
 
             if (Schema::hasTable('debitor') && Schema::hasTable('debitors')) {
                 $targetCols = Schema::getColumnListing('debitors');
-                $rows = DB::table('debitor')->get();
+                $hasLegacyDebitorId = Schema::hasColumn('debitor', 'debitorID');
+                $now = now();
 
-                foreach ($rows as $row) {
-                    $rowArr = (array) $row;
-                    $payload = array_intersect_key($rowArr, array_flip($targetCols));
+                DB::table('debitor')->orderBy(Schema::hasColumn('debitor', 'id') ? 'id' : DB::raw('1'))
+                    ->chunk(500, function ($rows) use ($targetCols, $hasLegacyDebitorId, $now, &$importedRows) {
+                        foreach ($rows as $row) {
+                            $rowArr = (array) $row;
+                            $payload = array_intersect_key($rowArr, array_flip($targetCols));
 
-                    if (in_array('created_at', $targetCols, true) && empty($payload['created_at'])) {
-                        $payload['created_at'] = now();
-                    }
-                    if (in_array('updated_at', $targetCols, true)) {
-                        $payload['updated_at'] = now();
-                    }
+                            if (empty($payload['id']) && $hasLegacyDebitorId && ! empty($rowArr['debitorID'])) {
+                                $payload['id'] = (int) $rowArr['debitorID'];
+                            }
 
-                    if (! empty($payload['id'])) {
-                        DB::table('debitors')->updateOrInsert(
-                            ['id' => $payload['id']],
-                            $payload
-                        );
-                    } elseif (! empty($payload)) {
-                        DB::table('debitors')->insert($payload);
-                    }
-                }
+                            if (in_array('created_at', $targetCols, true) && empty($payload['created_at'])) {
+                                $payload['created_at'] = $now;
+                            }
+                            if (in_array('updated_at', $targetCols, true)) {
+                                $payload['updated_at'] = $now;
+                            }
+
+                            if (! empty($payload['id'])) {
+                                DB::table('debitors')->updateOrInsert(
+                                    ['id' => (int) $payload['id']],
+                                    $payload
+                                );
+                                $importedRows++;
+                            } elseif (! empty($payload)) {
+                                DB::table('debitors')->insert($payload);
+                                $importedRows++;
+                            }
+                        }
+                    });
             }
 
             if (Schema::hasTable('debitors') && Schema::hasColumn('debitors', 'created_at')) {
@@ -839,17 +913,14 @@ class DataImporter extends Component
                 ]);
             }
 
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-
             $count = Schema::hasTable('debitors') ? DB::table('debitors')->count() : 0;
-            $successMsg = "🎉 Debitorer importeret fra {$this->debitorFile} ({$count} debitorer i debitors-tabellen).";
+            $successMsg = "🎉 Debitorer importeret fra {$this->debitorFile} ({$importedRows} rækker behandlet, {$count} i debitors).";
 
             $this->systemFlashType = 'success';
             $this->systemFlashMessage = $successMsg;
             session()->flash('success', $successMsg);
             app(\App\Services\ToastService::class)->success($successMsg);
         } catch (Throwable $e) {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             \Illuminate\Support\Facades\Log::error('runDebitorerImport fejlede: ' . $e->getMessage(), [
                 'file' => $filePath,
             ]);
@@ -859,6 +930,10 @@ class DataImporter extends Component
             $this->systemFlashMessage = $errorMsg;
             session()->flash('error', $errorMsg);
             app(\App\Services\ToastService::class)->error($errorMsg);
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
         }
     }
 

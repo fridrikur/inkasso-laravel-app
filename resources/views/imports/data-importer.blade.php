@@ -121,6 +121,14 @@
                     </div>
                 </div>
             @endif
+
+            @if(!empty($systemImportLog))
+                <div class="mt-4 bg-slate-900 text-slate-100 rounded-2xl p-4 font-mono text-[11px] space-y-1 max-h-60 overflow-y-auto">
+                    @foreach($systemImportLog as $line)
+                        <div>{{ $line }}</div>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <button type="button" wire:click="runSystemImportSync" class="px-4 py-2 bg-red-600 text-white rounded">
@@ -629,10 +637,24 @@ UBRUGTE / UDGÅEDE FELTER:
                 >
                     <span>🔄 Synkroniser KTR, Status, Bemærkning, Afslutning & Udlæg</span>
                 </button>
+                <button 
+                    type="button" 
+                    wire:click="runDropdownSync"
+                    wire:loading.attr="disabled"
+                    class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                >
+                    <span wire:loading.remove wire:target="runDropdownSync">🔄 Synkroniser KTR, Status, Bemærkning, Afslutning, Udlæg &amp; Debitor</span>
+                    <span wire:loading wire:target="runDropdownSync">Synkroniserer... ⏳</span>
+                </button>
             </div>
         </div>
     </div>
-
+    @if (session()->has('success') || session()->has('error'))
+        @php $isErr = session()->has('error'); @endphp
+        <div class="p-4 {{ $isErr ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900' }} border rounded-2xl text-xs font-bold shadow-sm">
+            {!! session($isErr ? 'error' : 'success') !!}
+        </div>
+    @endif
     @if($importError)
         <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-2">
             <div class="flex items-center justify-between">

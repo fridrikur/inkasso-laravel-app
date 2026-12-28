@@ -12,7 +12,6 @@ class Debitorer extends Model
     use HasFactory;
     public $table = 'debitors';
     protected $fillable = [
-        'debitorid',
         'navn',
         'co',
         'adresse',
