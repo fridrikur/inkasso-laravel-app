@@ -83,13 +83,12 @@ class SagDoctorDashboard extends Component
                 ->whereHas('sagsbehandler')
                 ->whereHas('konsulent')
                 ->whereHas('status', null, '=', 1)
-                ->where(function ($q) use ($hasClosurePivot) {
-                    $q->whereNull('afsluttet')
-                        ->orWhereDate('afsluttet', '1970-01-01');
-
-                    if ($hasClosurePivot) {
-                        $q->orWhereHas('afslutning');
-                    }
+                ->when($hasClosurePivot, function ($q) {
+                    $q->where(function ($sub) {
+                        $sub->whereNull('afsluttet')
+                            ->orWhereDate('afsluttet', '1970-01-01')
+                            ->orWhereHas('afslutning');
+                    });
                 })
                 ->count(),
         ];
