@@ -336,6 +336,24 @@ class SagDoctorDashboard extends Component
             && DB::table('sager_afslutning')->exists();
     }
 
+    public ?array $gdprInfo = null;
+
+    public function openGdprInfo(int $sagId): void
+    {
+        $sag = Sager::withTrashed()->find($sagId);
+
+        if (! $sag || ! $sag->isEligibleForGdprDeletion()) {
+            return;
+        }
+
+        $this->gdprInfo = [
+            'id' => $sag->id,
+            'sagsnr' => $sag->sagsnr,
+            'afsluttet' => optional($sag->afsluttet)->format('d-m-Y') ?? 'Ukendt',
+            'deleted_at' => optional($sag->deleted_at)->format('d-m-Y') ?? 'Ikke i papirkurv',
+        ];
+    }
+
     public function render()
     {
         return view('livewire.admin.sag-doctor-dashboard', [
