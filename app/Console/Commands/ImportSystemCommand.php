@@ -94,25 +94,7 @@ class ImportSystemCommand extends Command
             }
         }
 
-        // Overfør/synkronisér legacy Sager -> sagers (læser kun fra Sager, rører den aldrig)
-        $this->writeStatus($statusFile, 'running', 82, 'Synkroniserer Sager til sagers...', $outputLog);
-        try {
-            $sagerSyncLog = $this->syncSagerFromLegacy();
-            if ($sagerSyncLog !== null) {
-                $outputLog[] = $sagerSyncLog;
-                $this->info($sagerSyncLog);
-            }
-        } catch (Throwable $e) {
-            $failedTasks[] = 'Sager -> sagers';
-            $msg = '❌ Sager -> sagers sync fejl: ' . $e->getMessage();
-            $outputLog[] = $msg;
-            $this->error($msg);
-            Log::error('ImportSystemCommand: Sager -> sagers sync fejlede', [
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
+        // Idempotent sync af sager_debitor via den midlertidige debitor-tabel (debitorID -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
             $syncLog = $this->syncSagerDebitorPivot($failedTasks);
@@ -197,62 +179,18 @@ class ImportSystemCommand extends Command
     {
         $database = DB::getDatabaseName();
 
-        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {
+        foreach (['Sagers', 'sager'] as $candidate) {
             $exists = DB::table('information_schema.TABLES')
                 ->where('TABLE_SCHEMA', $database)
                 ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
                 ->exists();
 
             if ($exists) {
-                return "`{$candidate}`";
+                return $candidate;
             }
         }
 
         return null;
-    }
-
-    private function syncSagerFromLegacy(): ?string
-    {
-        $legacySager = $this->resolveLegacySagerTable();
-
-        if (! $legacySager || ! Schema::hasTable('sagers')) {
-            return '⚠️ Sager -> sagers sync sprunget over: legacy Sager eller sagers mangler.';
-        }
-
-        $affected = DB::affectingStatement("
-            INSERT INTO sagers (
-                sagsnr, hovedstol, renter, gebyr, ialt, restgaeld,
-                fakturadato, fakturanr, modtaget, afsluttet, faktureret, betalt,
-                created_at, updated_at
-            )
-            SELECT
-                old_s.sagsnr,
-                old_s.hovedstol,
-                old_s.renter,
-                old_s.gebyr,
-                old_s.ialt,
-                old_s.restgaeld,
-                old_s.fakturadato,
-                old_s.fakturanr,
-                old_s.modtaget,
-                old_s.afsluttet,
-                old_s.faktureret,
-                old_s.betalt,
-                NOW(),
-                NOW()
-            FROM {$legacySager} old_s
-            WHERE old_s.sagsnr IS NOT NULL
-              AND old_s.sagsnr != ''
-            ON DUPLICATE KEY UPDATE
-                hovedstol  = VALUES(hovedstol),
-                renter     = VALUES(renter),
-                gebyr      = VALUES(gebyr),
-                ialt       = VALUES(ialt),
-                restgaeld  = VALUES(restgaeld),
-                updated_at = NOW()
-        ");
-
-        return "✅ Sager -> sagers sync: {$affected} rækker indsat/opdateret (kilde: {$legacySager})";
     }
 
     private function syncSagerDebitorPivot(array $failedTasks): ?string
@@ -266,20 +204,21 @@ class ImportSystemCommand extends Command
             || ! Schema::hasTable('debitors')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
+            || ! Schema::hasColumn($legacySager, 'sagsnr')
         ) {
-            return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sager/sagers') . '/debitor).';
+            return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sagers/sager') . '/debitor).';
         }
 
-        $sagerDebitorCol = DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorID'")
+        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorID')
             ? 'debitorID'
-            : (DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorid'") ? 'debitorid' : null);
+            : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
 
-        $debitorRefCol = Schema::hasColumn('debitor', 'debitorid')
-            ? 'debitorid'
-            : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
+        $debitorRefCol = Schema::hasColumn('debitor', 'debitorID')
+            ? 'debitorID'
+            : (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : null);
 
         if (! $sagerDebitorCol || ! $debitorRefCol) {
-            return "⚠️ sager_debitor sync sprunget over: manglende debitorid/debitorID-kolonne i {$legacySager} eller debitor.";
+            return "⚠️ sager_debitor sync sprunget over: manglende debitorID-kolonne i {$legacySager} eller debitor.";
         }
 
         $staleWarning = '';
@@ -296,7 +235,7 @@ class ImportSystemCommand extends Command
                 NOW(),
                 NOW()
             FROM sagers s
-            INNER JOIN {$legacySager} old_s
+            INNER JOIN `{$legacySager}` old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
             INNER JOIN debitor old_d
                 ON old_d.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
