@@ -1025,6 +1025,40 @@ class DataImporter extends Component
         return $result;
     }
 
+    public function runSystemImportSync(): void
+    {
+        $this->importError = null;
+        $this->systemImportLog = [];
+        $this->isImportingSystem = true;
+
+        try {
+            $exitCode = Artisan::call('import:system', [
+                '--user'          => $this->userFile,
+                '--kreditor'      => $this->kreditorFile,
+                '--konsulent'     => $this->konsulentFile,
+                '--sagsbehandler' => $this->sagsbehandlerFile,
+                '--debitor'       => $this->debitorFile,
+                '--sager'         => $this->sagerFile,
+            ]);
+
+            $this->checkSystemImportStatus(allowSync: false);
+
+            if ($exitCode !== 0 && ! $this->importError) {
+                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
+                return;
+            }
+
+            if ($this->importError) {
+                return;
+            }
+
+            $this->syncAfterSystemImport('sync-' . now()->timestamp);
+        } catch (Throwable $e) {
+            $this->isImportingSystem = false;
+            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
+        }
+    }
+
     private function syncAfterSystemImport(string $runKey): void
     {
         $lockKey = "data_importer_synced_{$runKey}";
@@ -1035,19 +1069,46 @@ class DataImporter extends Component
         $previousFlash = $this->systemFlashMessage;
         $previousType = $this->systemFlashType;
 
+        // 1. Kør dialoger og dokumenter MENS legacy `sager` stadig findes
+        $this->systemImportProgress = 88;
+        $this->systemImportMessage = 'Importerer dialoger...';
+        $dialogMsg = $this->importDialogerSync();
+        $this->systemImportLog[] = $dialogMsg;
+
+        $this->systemImportProgress = 92;
+        $this->systemImportMessage = 'Importerer dokumenter...';
+        $dokMsg = $this->importDokumenterSync();
+        $this->systemImportLog[] = $dokMsg;
+
+        // 2. Kør pivot-sync
+        $this->systemImportProgress = 96;
+        $this->systemImportMessage = 'Synkroniserer relationer...';
         $this->runDropdownSync();
+
+        // 3. Ryd kun legacy-tabeller op til allersidst
+        $checklist = $this->getSystemImportChecklistProperty();
+        $this->dropLegacyTablesIfComplete($checklist);
 
         if ($this->importError) {
             $this->systemFlashMessage = trim(
                 ($previousFlash ? $previousFlash . '<br>' : '')
+                . e($dialogMsg) . '<br>' . e($dokMsg) . '<br>'
                 . 'Pivot-synkronisering fejlede: ' . e($this->importError)
             );
             $this->systemFlashType = 'error';
         } elseif ($previousFlash) {
             $summary = session('success') ?? '';
-            $this->systemFlashMessage = trim($previousFlash . ($summary ? '<br>' . $summary : ''));
+            $this->systemFlashMessage = trim(
+                $previousFlash . '<br>'
+                . e($dialogMsg) . '<br>'
+                . e($dokMsg)
+                . ($summary ? '<br>' . $summary : '')
+            );
             $this->systemFlashType = $previousType ?: 'success';
         }
+
+        $this->systemImportProgress = 100;
+        $this->systemImportMessage = 'System-import fuldført!';
     }
 
     private function resolveStorageFile(?string $file): ?string
@@ -1252,50 +1313,6 @@ class DataImporter extends Component
             $this->systemFlashMessage = trim(
                 ($this->systemFlashMessage ? $this->systemFlashMessage . '<br>' : '') . $msg
             );
-        }
-    }
-
-    public function runSystemImportSync(): void
-    {
-        $this->importError = null;
-        $this->systemImportLog = [];
-        $this->isImportingSystem = true;
-
-        try {
-            $exitCode = Artisan::call('import:system', [
-                '--user'          => $this->userFile,
-                '--kreditor'      => $this->kreditorFile,
-                '--konsulent'     => $this->konsulentFile,
-                '--sagsbehandler' => $this->sagsbehandlerFile,
-                '--debitor'       => $this->debitorFile,
-                '--sager'         => $this->sagerFile,
-            ]);
-
-            $this->checkSystemImportStatus(allowSync: false);
-
-            if ($exitCode !== 0 && ! $this->importError) {
-                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
-                return;
-            }
-
-            if ($this->importError) {
-                return;
-            }
-
-            // Kør dialoger og dokumenter synkront MENS legacy `sager` stadig findes
-            $dialogMsg = $this->importDialogerSync();
-            $dokMsg    = $this->importDokumenterSync();
-
-            $this->systemImportLog[] = $dialogMsg;
-            $this->systemImportLog[] = $dokMsg;
-
-            $this->syncAfterSystemImport('sync-' . now()->timestamp);
-
-            $checklist = $this->getSystemImportChecklistProperty();
-            $this->dropLegacyTablesIfComplete($checklist);
-        } catch (Throwable $e) {
-            $this->isImportingSystem = false;
-            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
         }
     }
 
