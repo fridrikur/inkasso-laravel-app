@@ -440,38 +440,6 @@ class DataImporter extends Component
         exec($cmd);
     }
 
-    public function runSystemImportSync(): void
-    {
-        $this->importError = null;
-        $this->systemImportLog = [];
-        $this->isImportingSystem = true;
-
-        try {
-            $exitCode = Artisan::call('import:system', [
-                '--user'          => $this->userFile,
-                '--kreditor'      => $this->kreditorFile,
-                '--konsulent'     => $this->konsulentFile,
-                '--sagsbehandler' => $this->sagsbehandlerFile,
-                '--debitor'       => $this->debitorFile,
-                '--sager'         => $this->sagerFile,
-            ]);
-
-            $this->checkSystemImportStatus(allowSync: false);
-
-            if ($exitCode !== 0 && ! $this->importError) {
-                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
-                return;
-            }
-
-            if (! $this->importError) {
-                $this->syncAfterSystemImport('sync-' . now()->timestamp);
-            }
-        } catch (Throwable $e) {
-            $this->isImportingSystem = false;
-            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
-        }
-    }
-
     public function checkSystemImportStatus(bool $allowSync = true): void
     {
         $statusFile = storage_path('app/system_import_status.json');
@@ -1021,8 +989,6 @@ class DataImporter extends Component
 
             $this->flashImportSuccess($summary);
 
-            $checklist = $this->getSystemImportChecklistProperty();
-            $this->dropLegacyTablesIfComplete($checklist);
         } catch (Throwable $e) {
             $message = 'Fejl ved synkronisering af relationer: ' . $e->getMessage();
             $this->importError = $message;
@@ -1280,6 +1246,148 @@ class DataImporter extends Component
             $this->systemFlashMessage = trim(
                 ($this->systemFlashMessage ? $this->systemFlashMessage . '<br>' : '') . $msg
             );
+        }
+    }
+
+    public function runSystemImportSync(): void
+    {
+        $this->importError = null;
+        $this->systemImportLog = [];
+        $this->isImportingSystem = true;
+
+        try {
+            $exitCode = Artisan::call('import:system', [
+                '--user'          => $this->userFile,
+                '--kreditor'      => $this->kreditorFile,
+                '--konsulent'     => $this->konsulentFile,
+                '--sagsbehandler' => $this->sagsbehandlerFile,
+                '--debitor'       => $this->debitorFile,
+                '--sager'         => $this->sagerFile,
+            ]);
+
+            $this->checkSystemImportStatus(allowSync: false);
+
+            if ($exitCode !== 0 && ! $this->importError) {
+                $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
+                return;
+            }
+
+            if ($this->importError) {
+                return;
+            }
+
+            // Kør dialoger og dokumenter synkront MENS legacy `sager` stadig findes
+            $dialogMsg = $this->importDialogerSync();
+            $dokMsg    = $this->importDokumenterSync();
+
+            $this->systemImportLog[] = $dialogMsg;
+            $this->systemImportLog[] = $dokMsg;
+
+            $this->syncAfterSystemImport('sync-' . now()->timestamp);
+
+            $checklist = $this->getSystemImportChecklistProperty();
+            $this->dropLegacyTablesIfComplete($checklist);
+        } catch (Throwable $e) {
+            $this->isImportingSystem = false;
+            $this->flashImportError('Synkron system-import fejlede: ' . $e->getMessage());
+        }
+    }
+
+    private function importDialogerSync(): string
+    {
+        $filePath = $this->resolveStorageFile($this->dialogFile);
+        if (! $filePath) {
+            return "⚠️ Dialoger: Fil ikke fundet ({$this->dialogFile}) — sprunget over.";
+        }
+
+        if (! $this->resolveLegacySagerTable() && ! Schema::hasColumn('sagers', 'pnummer')) {
+            return '⚠️ Dialoger: Legacy `sager` mangler og `sagers.pnummer` findes ikke — sprunget over.';
+        }
+
+        try {
+            $exitCode = Artisan::call('import:dialoger', ['--file' => $filePath]);
+            $output = trim(Artisan::output());
+
+            if ($exitCode === 0) {
+                return '✅ Dialoger (synkron): Fuldført' . ($output !== '' ? " ({$output})" : '');
+            }
+
+            return "❌ Dialoger (synkron): Fejlede med kode {$exitCode}";
+        } catch (Throwable $e) {
+            Log::error('importDialogerSync fejlede: ' . $e->getMessage());
+            return '❌ Dialoger (synkron) fejl: ' . $e->getMessage();
+        }
+    }
+
+    private function importDokumenterSync(): string
+    {
+        if (! Schema::hasTable('file_records') || ! Schema::hasTable('dokumenter')) {
+            return '⚠️ Dokumenter: `file_records` eller `dokumenter` mangler — sprunget over.';
+        }
+
+        $legacySager = $this->resolveLegacySagerTable();
+        $fkDisabled = false;
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            if ($legacySager) {
+                $inserted = DB::affectingStatement("
+                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id AS sag_id,
+                        file_records.file_name,
+                        CONCAT('/storage/', file_records.file_name) AS file_path,
+                        file_records.file_size,
+                        file_records.uploaded_date,
+                        NOW() AS created_at,
+                        NOW() AS updated_at
+                    FROM file_records
+                    INNER JOIN {$legacySager} old_s
+                        ON old_s.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                    INNER JOIN sagers
+                        ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM dokumenter d
+                        WHERE d.sag_id = sagers.id
+                          AND d.file_name = file_records.file_name
+                    )
+                ");
+            } elseif (Schema::hasColumn('sagers', 'pnummer')) {
+                $inserted = DB::affectingStatement("
+                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id AS sag_id,
+                        file_records.file_name,
+                        CONCAT('/storage/', file_records.file_name) AS file_path,
+                        file_records.file_size,
+                        file_records.uploaded_date,
+                        NOW() AS created_at,
+                        NOW() AS updated_at
+                    FROM file_records
+                    INNER JOIN sagers
+                        ON sagers.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM dokumenter d
+                        WHERE d.sag_id = sagers.id
+                          AND d.file_name = file_records.file_name
+                    )
+                ");
+            } else {
+                return '⚠️ Dokumenter: Legacy `sager` mangler og `sagers.pnummer` findes ikke — sprunget over.';
+            }
+
+            return "✅ Dokumenter (synkron): {$inserted} nye rækker.";
+        } catch (Throwable $e) {
+            Log::error('importDokumenterSync fejlede: ' . $e->getMessage());
+            return '❌ Dokumenter (synkron) fejl: ' . $e->getMessage();
+        } finally {
+            if ($fkDisabled) {
+                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+            }
         }
     }
 
