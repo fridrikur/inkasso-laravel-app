@@ -33,6 +33,7 @@ class SyncSagerRelationsCommand extends Command
             $sb = 0;
             $kn = 0;
             $db = 0;
+            $st = 0;
 
             if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
                 $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
@@ -169,7 +170,28 @@ class SyncSagerRelationsCommand extends Command
                 }
             }
 
-            $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}, debitor: {$db}");
+            if (Schema::hasTable('sager_status') && Schema::hasTable('status') && Schema::hasColumn($legacyName, 'status')) {
+                $lookupCol = Schema::hasColumn('status', 'forkortelse') ? 'forkortelse' : 'id';
+
+                $st = DB::affectingStatement("
+                    INSERT INTO sager_status (sag_id, status_id, created_at, updated_at)
+                    SELECT DISTINCT s.id, st.id, NOW(), NOW()
+                    FROM sagers s
+                    JOIN {$legacySager} old_s
+                        ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                    JOIN status st
+                        ON LOWER(TRIM(CAST(st.`{$lookupCol}` AS CHAR))) COLLATE utf8mb4_unicode_ci
+                         = LOWER(TRIM(CAST(old_s.status AS CHAR))) COLLATE utf8mb4_unicode_ci
+                    WHERE old_s.status IS NOT NULL
+                      AND TRIM(CAST(old_s.status AS CHAR)) != ''
+                      AND NOT EXISTS (
+                          SELECT 1 FROM sager_status ss
+                          WHERE ss.sag_id = s.id AND ss.status_id = st.id
+                      )
+                ");
+            }
+
+            $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}, debitor: {$db}, status: {$st}");
             return self::SUCCESS;
         } catch (Throwable $e) {
             $this->error('Sync fejlede: ' . $e->getMessage());
