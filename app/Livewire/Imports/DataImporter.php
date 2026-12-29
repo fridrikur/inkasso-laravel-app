@@ -7,6 +7,7 @@ use App\Models\KreditorSagsImportSetting;
 use App\Models\Sager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -88,6 +89,8 @@ class DataImporter extends Component
     public ?string $importError = null;
     public array $systemImportLog = [];
     public array $syncCounts = [];
+
+    public bool $runSynchronously = false;
 
     public function mount(): void
     {
@@ -371,6 +374,11 @@ class DataImporter extends Component
 
     public function runSystemImport(): void
     {
+        if ($this->runSynchronously) {
+            $this->runSystemImportSync();
+            return;
+        }
+
         $this->importError = null;
         $this->systemImportLog = [];
 
@@ -399,12 +407,17 @@ class DataImporter extends Component
             return;
         }
 
+        $runId = (string) Str::uuid();
+        $startedAt = now()->toIso8601String();
+
         File::ensureDirectoryExists(dirname($statusFile));
         File::put($statusFile, json_encode([
+            'run_id'     => $runId,
+            'started_at' => $startedAt,
             'status'     => 'running',
             'progress'   => 50,
             'message'    => 'Starter import:system...',
-            'updated_at' => now()->toIso8601String(),
+            'updated_at' => $startedAt,
         ]));
 
         $this->isImportingSystem = true;
@@ -443,10 +456,15 @@ class DataImporter extends Component
                 '--sager'         => $this->sagerFile,
             ]);
 
-            $this->checkSystemImportStatus();
+            $this->checkSystemImportStatus(allowSync: false);
 
             if ($exitCode !== 0 && ! $this->importError) {
                 $this->flashImportError("System-import afsluttede med kode {$exitCode}.");
+                return;
+            }
+
+            if (! $this->importError) {
+                $this->syncAfterSystemImport('sync-' . now()->timestamp);
             }
         } catch (Throwable $e) {
             $this->isImportingSystem = false;
@@ -454,7 +472,7 @@ class DataImporter extends Component
         }
     }
 
-    public function checkSystemImportStatus(): void
+    public function checkSystemImportStatus(bool $allowSync = true): void
     {
         $statusFile = storage_path('app/system_import_status.json');
         if (! file_exists($statusFile)) {
@@ -469,6 +487,7 @@ class DataImporter extends Component
         }
 
         $status = $data['status'] ?? 'running';
+        $runKey = (string) ($data['run_id'] ?? md5((string) ($data['started_at'] ?? @filemtime($statusFile))));
         $this->systemImportMessage = $data['message'] ?? '';
         $this->systemImportProgress = (int) ($data['progress'] ?? 0);
         $this->systemImportLog = is_array($data['log'] ?? null) ? $data['log'] : [];
@@ -501,6 +520,10 @@ class DataImporter extends Component
                 $this->importError = null;
                 $this->systemFlashType = 'success';
                 $this->systemFlashMessage = '🎉 Komplet system-import fuldført!';
+
+                if ($allowSync) {
+                    $this->syncAfterSystemImport($runKey);
+                }
             }
 
             $this->dispatch('$refresh');
@@ -959,6 +982,94 @@ class DataImporter extends Component
         ]);
     }
 
+    public function runDropdownSync(): void
+    {
+        $this->importError = null;
+
+        try {
+            $exitCode = Artisan::call('import:sync-sager-relations');
+            $artisanOutput = trim(Artisan::output());
+
+            if ($exitCode !== 0 || str_contains($artisanOutput, 'Sync fejlede:')) {
+                $message = $artisanOutput !== ''
+                    ? $artisanOutput
+                    : "Synkronisering fejlede (kode {$exitCode}).";
+
+                $this->importError = $message;
+                $this->flashImportError($message);
+                return;
+            }
+
+            $parsed = $this->parseRelationSyncOutput($artisanOutput);
+            $counts = [];
+
+            foreach ([
+                'sager_kreditor'      => $parsed['kreditor'] ?? 0,
+                'sager_sagsbehandler' => $parsed['sagsbehandler'] ?? 0,
+                'sager_konsulent'     => $parsed['konsulent'] ?? 0,
+                'sager_debitor'       => $parsed['debitor'] ?? 0,
+            ] as $table => $newCount) {
+                $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
+                $counts[$table] = ['new' => $newCount, 'total' => $total];
+            }
+
+            $this->syncCounts = $counts;
+
+            $summary = 'Synkronisering fuldført: ' . collect($counts)
+                ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
+                ->implode(' · ');
+
+            $this->flashImportSuccess($summary);
+        } catch (Throwable $e) {
+            $message = 'Fejl ved synkronisering af relationer: ' . $e->getMessage();
+            $this->importError = $message;
+            $this->flashImportError($message);
+        }
+    }
+
+    private function syncAfterSystemImport(string $runKey): void
+    {
+        $lockKey = "data_importer_synced_{$runKey}";
+        if (! Cache::add($lockKey, true, now()->addMinutes(30))) {
+            return;
+        }
+
+        $previousFlash = $this->systemFlashMessage;
+        $previousType = $this->systemFlashType;
+
+        $this->runDropdownSync();
+
+        if ($this->importError) {
+            $this->systemFlashMessage = trim(
+                ($previousFlash ? $previousFlash . '<br>' : '')
+                . 'Pivot-synkronisering fejlede: ' . e($this->importError)
+            );
+            $this->systemFlashType = 'error';
+        } elseif ($previousFlash) {
+            $summary = session('success') ?? '';
+            $this->systemFlashMessage = trim($previousFlash . ($summary ? '<br>' . $summary : ''));
+            $this->systemFlashType = $previousType ?: 'success';
+        }
+    }
+
+    private function parseRelationSyncOutput(string $output): array
+    {
+        $result = [
+            'kreditor'      => 0,
+            'sagsbehandler' => 0,
+            'konsulent'     => 0,
+            'debitor'       => 0,
+        ];
+
+        foreach (array_keys($result) as $key) {
+            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
+                $result[$key] = (int) $matches[1];
+            }
+        }
+
+        return $result;
+    }
+
     private function resolveStorageFile(?string $file): ?string
     {
         $relative = ltrim((string) ($file ?? ''), '/\\');
@@ -1007,166 +1118,5 @@ class DataImporter extends Component
         }
 
         return null;
-    }
-
-    public function runDropdownSync(): void
-    {
-        $this->importError = null;
-
-        try {
-            $exitCode = Artisan::call('import:sync-sager-relations');
-            $artisanOutput = trim(Artisan::output());
-
-            if ($exitCode !== 0 || str_contains($artisanOutput, 'Sync fejlede:')) {
-                $message = $artisanOutput !== ''
-                    ? $artisanOutput
-                    : "Synkronisering fejlede (kode {$exitCode}).";
-
-                $this->importError = $message;
-                $this->flashImportError($message);
-                return;
-            }
-
-            $parsed = $this->parseRelationSyncOutput($artisanOutput);
-            $counts = [];
-
-            foreach ([
-                'sager_kreditor'      => $parsed['kreditor'] ?? 0,
-                'sager_sagsbehandler' => $parsed['sagsbehandler'] ?? 0,
-                'sager_konsulent'     => $parsed['konsulent'] ?? 0,
-                'sager_debitor'       => $parsed['debitor'] ?? 0,
-            ] as $table => $newCount) {
-                $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
-                $counts[$table] = ['new' => $newCount, 'total' => $total];
-            }
-
-            $this->syncCounts = $counts;
-
-            $summary = 'Synkronisering fuldført: ' . collect($counts)
-                ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
-                ->implode(' · ');
-
-            $this->flashImportSuccess($summary);
-        } catch (Throwable $e) {
-            $message = 'Fejl ved synkronisering af relationer: ' . $e->getMessage();
-            $this->importError = $message;
-            $this->flashImportError($message);
-        }
-    }
-
-    private function parseRelationSyncOutput(string $output): array
-    {
-        $result = [
-            'kreditor'      => 0,
-            'sagsbehandler' => 0,
-            'konsulent'     => 0,
-            'debitor'       => 0,
-        ];
-
-        foreach (array_keys($result) as $key) {
-            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
-                $result[$key] = (int) $matches[1];
-            }
-        }
-
-        return $result;
-    }
-
-    
-    private function syncSagerRelationPivots(string $legacySager): array
-    {
-        $legacyName = trim($legacySager, '`');
-        $counts = [
-            'sager_kreditor'      => 0,
-            'sager_konsulent'     => 0,
-            'sager_sagsbehandler' => 0,
-        ];
-
-        if (! Schema::hasTable('sagers') || ! Schema::hasColumn('sagers', 'sagsnr')) {
-            return $counts;
-        }
-
-        // Kreditorer (kreditorID -> kreditors.lotusID)
-        if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
-            $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
-
-            $counts['sager_kreditor'] = DB::affectingStatement("
-                INSERT INTO sager_kreditor (sag_id, kreditor_id, created_at, updated_at)
-                SELECT DISTINCT
-                    sagers.id,
-                    kreditors.id,
-                    NOW(),
-                    NOW()
-                FROM sagers
-                INNER JOIN {$legacySager} old_s
-                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                INNER JOIN kreditors
-                    ON CAST(kreditors.`{$lookupCol}` AS CHAR) COLLATE utf8mb4_unicode_ci
-                     = CAST(old_s.kreditorID AS CHAR) COLLATE utf8mb4_unicode_ci
-                WHERE old_s.kreditorID IS NOT NULL
-                  AND TRIM(CAST(old_s.kreditorID AS CHAR)) != ''
-                  AND NOT EXISTS (
-                      SELECT 1 FROM sager_kreditor sk
-                      WHERE sk.sag_id = sagers.id
-                        AND sk.kreditor_id = kreditors.id
-                  )
-            ");
-        }
-
-        // Konsulenter (konsulentid -> konsulenters.legacy_id)
-        if (
-            Schema::hasTable('sager_konsulent')
-            && Schema::hasTable('konsulenters')
-            && Schema::hasColumn('konsulenters', 'legacy_id')
-            && Schema::hasColumn($legacyName, 'konsulentid')
-        ) {
-            $counts['sager_konsulent'] = DB::affectingStatement("
-                INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
-                SELECT DISTINCT
-                    sagers.id,
-                    konsulenters.id,
-                    NOW(),
-                    NOW()
-                FROM sagers
-                INNER JOIN {$legacySager} old_s
-                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                INNER JOIN konsulenters
-                    ON konsulenters.legacy_id = old_s.konsulentid
-                WHERE old_s.konsulentid IS NOT NULL
-                  AND old_s.konsulentid != 0
-                  AND konsulenters.legacy_id IS NOT NULL
-                  AND NOT EXISTS (
-                      SELECT 1 FROM sager_konsulent skn
-                      WHERE skn.sag_id = sagers.id
-                        AND skn.konsulent_id = konsulenters.id
-                  )
-            ");
-        }
-
-        // Sagsbehandlere (sagsbehandler -> sagsbehandlers.id)
-        if (Schema::hasTable('sager_sagsbehandler') && Schema::hasTable('sagsbehandlers') && Schema::hasColumn($legacyName, 'sagsbehandler')) {
-            $counts['sager_sagsbehandler'] = DB::affectingStatement("
-                INSERT INTO sager_sagsbehandler (sag_id, sagsbehandler_id, created_at, updated_at)
-                SELECT DISTINCT
-                    sagers.id,
-                    sagsbehandlers.id,
-                    NOW(),
-                    NOW()
-                FROM sagers
-                INNER JOIN {$legacySager} old_s
-                    ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                INNER JOIN sagsbehandlers
-                    ON sagsbehandlers.id = old_s.sagsbehandler
-                WHERE old_s.sagsbehandler IS NOT NULL
-                  AND old_s.sagsbehandler != 0
-                  AND NOT EXISTS (
-                      SELECT 1 FROM sager_sagsbehandler ssb
-                      WHERE ssb.sag_id = sagers.id
-                        AND ssb.sagsbehandler_id = sagsbehandlers.id
-                  )
-            ");
-        }
-
-        return $counts;
     }
 }

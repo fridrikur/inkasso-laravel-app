@@ -117,12 +117,23 @@
                 </div>
             </div>
 
-            <div class="pt-2 flex justify-end gap-3 flex-wrap">
-                <button type="button" wire:click="runSystemImportSync" wire:loading.attr="disabled" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50">
-                    Kør system-import synkront
-                </button>
+            <div class="pt-2 flex items-center justify-between gap-4 flex-wrap">
+                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        wire:model="runSynchronously"
+                        @if($isImportingSystem) disabled @endif
+                        class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    >
+                    <span>Kør synkront (vent på svar i browseren i stedet for baggrundsjob)</span>
+                </label>
 
-                <button type="button" wire:click="runSystemImport" @if($isImportingSystem) disabled @endif class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50">
+                <button
+                    type="button"
+                    wire:click="runSystemImport"
+                    @if($isImportingSystem) disabled @endif
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                >
                     <span @if($isImportingSystem) style="display:none;" @endif>Start komplet system-import 🚀</span>
                     <span @unless($isImportingSystem) style="display:none;" @endunless>Importerer data i baggrunden... ⏳</span>
                 </button>
