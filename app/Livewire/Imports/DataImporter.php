@@ -1121,6 +1121,12 @@ class DataImporter extends Component
 
     public function getSystemImportChecklistProperty(): array
     {
+        $dropdownCount = $this->safeTableCount('status')
+            + $this->safeTableCount('ktr')
+            + $this->safeTableCount('afslutning')
+            + $this->safeTableCount('bemaerkning')
+            + $this->safeTableCount('udlaeg');
+
         $steps = [
             [
                 'key'      => 'users',
@@ -1164,27 +1170,48 @@ class DataImporter extends Component
                 'count'    => $this->safeTableCount('sagers'),
                 'required' => true,
             ],
+            [
+                'key'      => 'dialogs',
+                'label'    => 'Dialoger',
+                'tab'      => 'dialoger',
+                'count'    => $this->safeTableCount('dialogs'),
+                'required' => false,
+            ],
+            [
+                'key'      => 'dokumenter',
+                'label'    => 'Dokumenter',
+                'tab'      => 'dialoger',
+                'count'    => $this->safeTableCount('dokumenter'),
+                'required' => false,
+            ],
+            [
+                'key'      => 'dropdowns',
+                'label'    => 'Dropdown-tekster',
+                'tab'      => 'sync',
+                'count'    => $dropdownCount,
+                'required' => false,
+            ],
         ];
 
-        $completedSteps = [];
-        $missingSteps   = [];
+        $missingSteps = [];
 
         foreach ($steps as &$step) {
             $count = (int) ($step['count'] ?? 0);
             $step['count'] = $count;
             $step['done'] = $count > 0;
 
-            if ($step['done']) {
-                $completedSteps[] = $step;
-            } else {
+            if (! $step['done']) {
                 $missingSteps[] = $step;
             }
         }
         unset($step);
 
-        $total      = count($steps);
-        $completed  = count($completedSteps);
-        $percentage = $total > 0 ? (int) round(($completed / $total) * 100) : 0;
+        $requiredSteps     = array_values(array_filter($steps, fn ($s) => (bool) ($s['required'] ?? true)));
+        $requiredCompleted = count(array_filter($requiredSteps, fn ($s) => (bool) ($s['done'] ?? false)));
+        $requiredTotal     = count($requiredSteps);
+
+        $requiredMissing = array_values(array_filter($missingSteps, fn ($s) => (bool) ($s['required'] ?? true)));
+        $optionalMissing = array_values(array_filter($missingSteps, fn ($s) => ! ($s['required'] ?? true)));
 
         $pivotTables = [
             'sager_kreditor'      => $this->safeTableCount('sager_kreditor'),
@@ -1207,17 +1234,18 @@ class DataImporter extends Component
         $totalPivots     = count($pivotTables);
         $completedPivots = $totalPivots - count($missingPivots);
 
-        $totalAll     = $total + $totalPivots;
-        $completedAll = $completed + $completedPivots;
+        $totalAll     = $requiredTotal + $totalPivots;
+        $completedAll = $requiredCompleted + $completedPivots;
         $percentage   = $totalAll > 0 ? (int) round(($completedAll / $totalAll) * 100) : 0;
 
         return [
             'steps'            => $steps,
-            'completed_count'  => $completed,
-            'total_count'      => $total,
+            'completed_count'  => $requiredCompleted,
+            'total_count'      => $requiredTotal,
             'percentage'       => $percentage,
-            'is_complete'      => ($completed === $total) && ($missingPivots === []),
-            'missing_steps'    => $missingSteps,
+            'is_complete'      => ($requiredCompleted === $requiredTotal) && ($missingPivots === []),
+            'missing_steps'    => $requiredMissing,
+            'optional_missing' => $optionalMissing,
             'pivot_tables'     => $pivotTables,
             'missing_pivots'   => $missingPivots,
         ];

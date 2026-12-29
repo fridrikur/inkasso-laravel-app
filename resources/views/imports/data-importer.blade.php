@@ -12,6 +12,16 @@
         </div>
     </div>
 
+    @php
+        $stepsByKey = collect($checklist['steps'] ?? [])->keyBy('key');
+        $dialogsStep = $stepsByKey->get('dialogs', ['count' => 0, 'done' => false]);
+        $dokumenterStep = $stepsByKey->get('dokumenter', ['count' => 0, 'done' => false]);
+        $dropdownsStep = $stepsByKey->get('dropdowns', ['count' => 0, 'done' => false]);
+        $dialogDocTotal = (int) ($dialogsStep['count'] ?? 0) + (int) ($dokumenterStep['count'] ?? 0);
+        $dialogDocDone = (bool) ($dialogsStep['done'] ?? false) || (bool) ($dokumenterStep['done'] ?? false);
+        $missingPivotsCount = count($checklist['missing_pivots'] ?? []);
+    @endphp
+
     {{-- FÆRDIGGJORTE IMPORTERINGER (STEP X AF Y) --}}
     <div class="bg-white rounded-3xl border {{ $checklist['is_complete'] ? 'border-emerald-200' : 'border-slate-200/80' }} p-5 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -32,6 +42,16 @@
                         Mangler: {{ collect($checklist['missing_steps'])->pluck('label')->implode(', ') }}.
                     @endif
                 </p>
+
+                @if(!empty($checklist['optional_missing']))
+                    <p class="text-[11px] text-amber-800/90 mt-1 flex items-center gap-1.5">
+                        <span class="inline-block h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                        <span>
+                            Valgfrie dele ikke importeret endnu:
+                            {{ collect($checklist['optional_missing'])->pluck('label')->implode(', ') }}.
+                        </span>
+                    </p>
+                @endif
             </div>
 
             @if(!empty($checklist['missing_pivots']))
@@ -52,19 +72,28 @@
             ></div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             @foreach($checklist['steps'] as $item)
+                @php
+                    $isDone = (bool) ($item['done'] ?? false);
+                    $isReq  = (bool) ($item['required'] ?? true);
+                    $cardClass = $isDone
+                        ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                        : ($isReq
+                            ? 'bg-rose-50/60 border-rose-200 text-rose-950 hover:bg-rose-50'
+                            : 'bg-amber-50/60 border-amber-200 text-amber-950 hover:bg-amber-50');
+                @endphp
                 <button
                     type="button"
                     @click="activeTab = '{{ $item['tab'] }}'"
-                    class="p-3 rounded-2xl border text-left transition cursor-pointer {{ ($item['done'] ?? false) ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950' : 'bg-rose-50/60 border-rose-200 text-rose-950 hover:bg-rose-50' }}"
+                    class="p-3 rounded-2xl border text-left transition cursor-pointer {{ $cardClass }}"
                 >
                     <div class="flex items-center justify-between text-[11px] font-bold">
                         <span>{{ $item['label'] }}</span>
-                        <span>{{ ($item['done'] ?? false) ? '✔' : '!' }}</span>
+                        <span>{{ $isDone ? '✔' : ($isReq ? '!' : '·') }}</span>
                     </div>
-                    <div class="mt-1 text-[10px] font-mono {{ ($item['done'] ?? false) ? 'text-emerald-700' : 'text-rose-700 font-bold' }}">
-                        {{ ($item['done'] ?? false) ? number_format($item['count']) . ' rækker' : 'Mangler (0)' }}
+                    <div class="mt-1 text-[10px] font-mono {{ $isDone ? 'text-emerald-700' : ($isReq ? 'text-rose-700 font-bold' : 'text-amber-800') }}">
+                        {{ $isDone ? number_format($item['count']) . ' rækker' : ($isReq ? 'Mangler (0)' : 'Ikke importeret (0)') }}
                     </div>
                 </button>
             @endforeach
@@ -80,13 +109,16 @@
         </div>
     @endif
 
-    {{-- FANE NAVIGATION --}}
+    {{-- FANE NAVIGATION (MED STEP-STATUS FOR DIALOGER, DOKUMENTER & DROPDOWNS) --}}
     <div class="flex border-b border-slate-200 gap-2 overflow-x-auto">
         <button type="button"
             @click="activeTab = 'system-import'"
             :class="activeTab === 'system-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
-            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
-            🚀 Lynfast Systemimport
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+            <span>🚀 Lynfast Systemimport</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono {{ $checklist['is_complete'] ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                {{ $checklist['completed_count'] }}/{{ $checklist['total_count'] }}
+            </span>
         </button>
 
         <button type="button"
@@ -121,21 +153,27 @@
             @click="activeTab = 'csv-import'"
             :class="activeTab === 'csv-import' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
             class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
-            📊 CSV & Felt-parring
+            📊 CSV &amp; Felt-parring
         </button>
 
         <button type="button"
             @click="activeTab = 'dialoger'"
             :class="activeTab === 'dialoger' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
-            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
-            💬 Dialoger & Dokumenter
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+            <span>💬 Dialoger &amp; Dokumenter</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono {{ $dialogDocDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                {{ ($dialogsStep['done'] ?? false) ? 'D✔' : 'D·' }} {{ ($dokumenterStep['done'] ?? false) ? 'F✔' : 'F·' }} ({{ number_format($dialogDocTotal) }})
+            </span>
         </button>
 
         <button type="button"
             @click="activeTab = 'sync'"
             :class="activeTab === 'sync' ? 'border-indigo-600 text-indigo-600 font-bold bg-indigo-50/50' : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 font-medium'"
-            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap">
-            🔄 Synkronisering
+            class="px-4 py-2.5 text-xs border-b-2 transition rounded-t-xl cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5">
+            <span>🔄 Synkronisering</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono {{ ($missingPivotsCount === 0 && ($dropdownsStep['done'] ?? false)) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                {{ ($dropdownsStep['done'] ?? false) ? number_format((int) ($dropdownsStep['count'] ?? 0)) : '0' }}
+            </span>
         </button>
     </div>
 
@@ -367,11 +405,8 @@
     {{-- FANE 4: CSV-FIL, MAPPING & SKABELONER      --}}
     {{-- ========================================== --}}
     <div x-show="activeTab === 'csv-import'" class="space-y-6">
-        {{-- STEP 1: FIL-UPLOAD, MAPPING, SKABELONER OG FORHÅNDSVISNING --}}
         @if ($step == 1)
             <div class="space-y-6">
-
-                {{-- 📁 1. VÆLG FIL / UPLOAD --}}
                 <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
                     <div>
                         <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Vælg CSV-fil til import</h3>
@@ -384,7 +419,6 @@
                     @error('file') <span class="text-rose-600 text-[11px] block">{{ $message }}</span> @enderror
                 </div>
 
-                {{-- ⚠️ UPARREDE KOLONNER FRA CSV-FILEN & TEKNISK FORKLARING --}}
                 @php
                     $mappedSourceColumns = array_values(array_filter($mapping));
                     $unmappedColumns = array_diff($sourceColumns ?? [], $mappedSourceColumns);
@@ -435,10 +469,10 @@
 
                         <div x-show="showExplanation" x-transition class="pt-4 border-t border-amber-200/60 space-y-2">
                             <label class="block text-xs font-bold text-amber-900">Teknisk forklaring på de uparrede og omstrukturerede felter (redigerbar):</label>
-                            <textarea rows="10" class="w-full bg-white border border-amber-300 rounded-2xl p-3.5 text-xs font-mono text-slate-700 outline-none focus:border-indigo-500 resize-y leading-relaxed">HISTORIK, BOGHOLDERI & KLIENTINFO:
+                            <textarea rows="10" class="w-full bg-white border border-amber-300 rounded-2xl p-3.5 text-xs font-mono text-slate-700 outline-none focus:border-indigo-500 resize-y leading-relaxed">HISTORIK, BOGHOLDERI &amp; KLIENTINFO:
 Disse data gemmes nu struktureret i `Dialogs`-modellen (`dialogs`-tabellen) med specifikke typer ('bogholderi', 'historik', 'klientinformation'), hvor adgangen styres rollebaseret mellem konsulenter og kreditorer.
 
-AKTIVT & LUKKET (Sagstatus):
+AKTIVT &amp; LUKKET (Sagstatus):
 De gamle flag (-1/0 værdier til aktiv/lukket knapper) er erstattet af det nye dynamiske `Status`-model og `sager_status` pivot-system.
 
 FULDMAGT (Firma-alias for kreditor 15):
@@ -449,13 +483,12 @@ Visse felter håndteres nu via avancerede relationer (f.eks. `sager_konsulent`, 
 
 UBRUGTE / UDGÅEDE FELTER:
 - 'restance_info': Gammelt telefonlog-felt, som ikke længere er i brug.
-- 'mdlydelse' & 'lejemaal': Udgået i den nye databasestruktur.
-- 'afdragsordning' & 'boligkode': Ikke en del af den aktive kernemodel.</textarea>
+- 'mdlydelse' &amp; 'lejemaal': Udgået i den nye databasestruktur.
+- 'afdragsordning' &amp; 'boligkode': Ikke en del af den aktive kernemodel.</textarea>
                         </div>
                     </div>
                 @endif
 
-                {{-- 📊 VISUEL PARRINGSOVERSIGT --}}
                 <div x-show="!showFieldMapping" x-transition class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <details class="group">
                         <summary class="flex items-center justify-between p-6 cursor-pointer select-none bg-slate-50/50 hover:bg-slate-100/60 transition">
@@ -538,7 +571,6 @@ UBRUGTE / UDGÅEDE FELTER:
                     </details>
                 </div>
 
-                {{-- ⚙️ GEMTE SKABELONER --}}
                 <div class="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
                     <details class="group">
                         <summary class="flex items-center justify-between p-6 cursor-pointer select-none bg-slate-50/50 hover:bg-slate-100/60 transition">
@@ -578,7 +610,6 @@ UBRUGTE / UDGÅEDE FELTER:
                     </details>
                 </div>
 
-                {{-- 👁️ FORHÅNDSVISNING AF FIL --}}
                 @if(!empty($previewRows))
                     <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
                         <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
@@ -612,14 +643,13 @@ UBRUGTE / UDGÅEDE FELTER:
                     </div>
                 @endif
 
-                {{-- KOBLE KOLONNER --}}
                 <div x-show="showFieldMapping" x-transition class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
                     <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
                         <div>
                             <h3 class="text-sm font-bold uppercase tracking-wider text-slate-900">Koble gamle kolonner til nye databasefelter</h3>
                             <p class="text-xs text-slate-500 mt-0.5">Vælg hvilken kolonne fra filen der svarer til systemfelterne.</p>
                         </div>
-                        <button type="button" @click="showFieldMapping = false" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition cursor-pointer">✕ Luk & Tilbage</button>
+                        <button type="button" @click="showFieldMapping = false" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition cursor-pointer">✕ Luk &amp; Tilbage</button>
                     </div>
 
                     <div class="space-y-3">
@@ -657,7 +687,6 @@ UBRUGTE / UDGÅEDE FELTER:
                     </div>
                 </div>
 
-                {{-- GEM SKABELON & START IMPORT --}}
                 <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
                     <div class="w-full sm:flex-1">
                         <label class="block text-xs font-bold text-slate-700 mb-1">Gem denne mapping som en ny skabelon</label>
@@ -678,7 +707,6 @@ UBRUGTE / UDGÅEDE FELTER:
             </div>
         @endif
 
-        {{-- STEP 3: Færdig --}}
         @if ($step == 3)
             <div class="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-xs text-center space-y-4">
                 <div class="mx-auto w-16 h-16 bg-emerald-100 rounded-2xl flex items-center justify-center text-emerald-600 text-3xl shadow-inner">🎉</div>
@@ -699,7 +727,6 @@ UBRUGTE / UDGÅEDE FELTER:
     {{-- FANE 5: DIALOGER & DOKUMENTER              --}}
     {{-- ========================================== --}}
     <div x-show="activeTab === 'dialoger'" class="space-y-6">
-        {{-- DIREKTE IMPORT AF DIALOGER MED BEKRÆFTELSES-MODAL --}}
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <div>
                 <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Dialoger (Direkte kørsel)</h3>
@@ -714,7 +741,6 @@ UBRUGTE / UDGÅEDE FELTER:
                 </button>
             </div>
 
-            {{-- BEKRÆFTELSES-MODAL --}}
             <div x-show="$wire.showConfirmModal"
                 x-cloak
                 class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
@@ -763,7 +789,6 @@ UBRUGTE / UDGÅEDE FELTER:
             </div>
         </div>
 
-        {{-- IMPORT AF DOKUMENTER FRA FILE_RECORDS --}}
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4">
             <div>
                 <h3 class="text-xs font-bold text-slate-800 mb-1">Import af Dokumenter (File Records)</h3>
