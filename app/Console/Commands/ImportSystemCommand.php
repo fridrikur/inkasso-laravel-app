@@ -94,24 +94,6 @@ class ImportSystemCommand extends Command
             }
         }
 
-        // Overfør/synkronisér legacy Sager -> sagers (læser kun fra Sager, rører den aldrig)
-        $this->writeStatus($statusFile, 'running', 82, 'Synkroniserer Sager til sagers...', $outputLog);
-        try {
-            $sagerSyncLog = $this->syncSagerFromLegacy();
-            if ($sagerSyncLog !== null) {
-                $outputLog[] = $sagerSyncLog;
-                $this->info($sagerSyncLog);
-            }
-        } catch (Throwable $e) {
-            $failedTasks[] = 'Sager -> sagers';
-            $msg = '❌ Sager -> sagers sync fejl: ' . $e->getMessage();
-            $outputLog[] = $msg;
-            $this->error($msg);
-            Log::error('ImportSystemCommand: Sager -> sagers sync fejlede', [
-                'error' => $e->getMessage(),
-            ]);
-        }
-
         // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
