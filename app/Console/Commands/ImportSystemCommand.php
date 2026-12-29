@@ -13,8 +13,15 @@ use Throwable;
 
 class ImportSystemCommand extends Command
 {
-    protected $signature = 'import:system {--user=} {--kreditor=} {--konsulent=} {--sagsbehandler=} {--debitor=} {--sager=}';
-    protected $description = 'Kører komplet system-import af alle SQL-filer i baggrunden';
+    protected $signature = 'import:system
+        {--user=}
+        {--kreditor=}
+        {--konsulent=}
+        {--sagsbehandler=}
+        {--debitor=}
+        {--sager=}';
+
+    protected $description = 'Kører komplet system-import inkl. indbygget sagers-deduplikering og pivot-oprydning';
 
     public function handle(): int
     {
@@ -94,7 +101,23 @@ class ImportSystemCommand extends Command
             }
         }
 
-        // Idempotent sync af sager_debitor via den midlertidige debitor-tabel (debitorID -> debitors.id)
+        // Indbygget oprydning af identiske sagers-dubletter + forældreløse pivot-rækker
+        $this->writeStatus($statusFile, 'running', 82, 'Rydder dublerede sager og pivot-rester...', $outputLog);
+        try {
+            $cleanupLog = $this->cleanupDuplicateSagersAndOrphanPivots();
+            $outputLog[] = $cleanupLog;
+            $this->info($cleanupLog);
+        } catch (Throwable $e) {
+            $failedTasks[] = 'Sager oprydning';
+            $msg = '❌ Sager oprydning fejl: ' . $e->getMessage();
+            $outputLog[] = $msg;
+            $this->error($msg);
+            Log::error('ImportSystemCommand: Sager oprydning fejlede', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
             $syncLog = $this->syncSagerDebitorPivot($failedTasks);
@@ -147,15 +170,65 @@ class ImportSystemCommand extends Command
         return 0;
     }
 
-    private function resolveImportFile(string $optionValue): ?string
+    private function cleanupDuplicateSagersAndOrphanPivots(): string
     {
-        $relative = ltrim($optionValue, '/\\');
-        $candidates = [
-            storage_path($relative),
-            storage_path('app/' . $relative),
+        if (! Schema::hasTable('sagers')) {
+            return '⚠️ Sager oprydning sprunget over: sagers findes ikke.';
+        }
+
+        $deletedSagers = DB::affectingStatement("
+            DELETE s1 FROM sagers s1
+            INNER JOIN sagers s2
+                ON s1.sagsnr COLLATE utf8mb4_unicode_ci = s2.sagsnr COLLATE utf8mb4_unicode_ci
+               AND COALESCE(s1.fakturanr, '') = COALESCE(s2.fakturanr, '')
+               AND COALESCE(s1.hovedstol, '') = COALESCE(s2.hovedstol, '')
+               AND COALESCE(s1.fakturadato, '') = COALESCE(s2.fakturadato, '')
+               AND s1.id > s2.id
+        ");
+
+        $pivotTables = [
+            'sager_kreditor',
+            'sager_debitor',
+            'sager_konsulent',
+            'sager_sagsbehandler',
+            'sager_status',
+            'sager_afslutning',
+            'sager_bemaerkning',
+            'sager_ktr',
+            'sager_udlaeg',
         ];
 
-        foreach ($candidates as $candidate) {
+        $deletedOrphans = 0;
+
+        foreach ($pivotTables as $table) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'sag_id')) {
+                continue;
+            }
+
+            $deletedOrphans += DB::affectingStatement("
+                DELETE p FROM `{$table}` p
+                LEFT JOIN sagers s ON s.id = p.sag_id
+                WHERE s.id IS NULL
+            ");
+        }
+
+        $msg = "🧹 Sager oprydning: {$deletedSagers} identiske dubletter fjernet, {$deletedOrphans} forældreløse pivot-rækker ryddet.";
+        Log::info('ImportSystemCommand: Oprydning fuldført', [
+            'deleted_sagers'  => $deletedSagers,
+            'deleted_orphans' => $deletedOrphans,
+        ]);
+
+        return $msg;
+    }
+
+    private function resolveImportFile(string $file): ?string
+    {
+        $relative = ltrim($file, '/\\');
+        if ($relative === '') {
+            return null;
+        }
+
+        foreach ([storage_path($relative), storage_path('app/' . $relative)] as $candidate) {
             if (is_file($candidate)) {
                 return $candidate;
             }
@@ -166,34 +239,24 @@ class ImportSystemCommand extends Command
 
     private function writeStatus(string $statusFile, string $status, int $progress, string $message, array $log = []): void
     {
-        File::put($statusFile, json_encode([
+        $existing = [];
+        if (is_file($statusFile)) {
+            $decoded = json_decode((string) file_get_contents($statusFile), true);
+            if (is_array($decoded)) {
+                $existing = $decoded;
+            }
+        }
+
+        File::put($statusFile, json_encode(array_merge($existing, [
             'status'     => $status,
             'progress'   => $progress,
             'message'    => $message,
             'log'        => $log,
             'updated_at' => now()->toIso8601String(),
-        ], JSON_UNESCAPED_UNICODE));
+        ])));
     }
 
-    private function resolveLegacySagerTable(): ?string
-    {
-        $database = DB::getDatabaseName();
-
-        foreach (['Sagers', 'sager'] as $candidate) {
-            $exists = DB::table('information_schema.TABLES')
-                ->where('TABLE_SCHEMA', $database)
-                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
-                ->exists();
-
-            if ($exists) {
-                return $candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private function syncSagerDebitorPivot(array $failedTasks): ?string
+    private function syncSagerDebitorPivot(array &$failedTasks): ?string
     {
         $legacySager = $this->resolveLegacySagerTable();
 
@@ -204,27 +267,20 @@ class ImportSystemCommand extends Command
             || ! Schema::hasTable('debitors')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
-            || ! Schema::hasColumn($legacySager, 'sagsnr')
         ) {
-            return '⚠️ sager_debitor sync sprunget over: manglende tabel eller kolonne (' . ($legacySager ?? 'Sagers/sager') . '/debitor).';
+            return '⚠️ sager_debitor sync sprunget over (manglende tabel eller kolonne).';
         }
 
-        $sagerDebitorCol = Schema::hasColumn($legacySager, 'debitorID')
+        $sagerDebitorCol = Schema::hasColumn($this->stripBackticks($legacySager), 'debitorID')
             ? 'debitorID'
-            : (Schema::hasColumn($legacySager, 'debitorid') ? 'debitorid' : null);
+            : (Schema::hasColumn($this->stripBackticks($legacySager), 'debitorid') ? 'debitorid' : null);
 
-        $debitorRefCol = Schema::hasColumn('debitor', 'debitorID')
-            ? 'debitorID'
-            : (Schema::hasColumn('debitor', 'debitorid') ? 'debitorid' : null);
+        $refCol = Schema::hasColumn('debitor', 'debitorid')
+            ? 'debitorid'
+            : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
 
-        if (! $sagerDebitorCol || ! $debitorRefCol) {
-            return "⚠️ sager_debitor sync sprunget over: manglende debitorID-kolonne i {$legacySager} eller debitor.";
-        }
-
-        $staleWarning = '';
-        $relevantFailures = array_intersect($failedTasks, ['Debitorer', 'Sager']);
-        if (! empty($relevantFailures)) {
-            $staleWarning = ' (advarsel: kørt mens ' . implode(' og ', $relevantFailures) . ' fejlede)';
+        if (! $sagerDebitorCol || ! $refCol) {
+            return '⚠️ sager_debitor sync sprunget over (ingen debitorid/debitorID).';
         }
 
         $inserted = DB::affectingStatement("
@@ -235,12 +291,12 @@ class ImportSystemCommand extends Command
                 NOW(),
                 NOW()
             FROM sagers s
-            INNER JOIN `{$legacySager}` old_s
+            INNER JOIN {$legacySager} old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
             INNER JOIN debitor old_d
-                ON old_d.`{$debitorRefCol}` = old_s.`{$sagerDebitorCol}`
+                ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
             INNER JOIN debitors d
-                ON d.id = old_d.`{$debitorRefCol}`
+                ON d.id = old_d.`{$refCol}`
             WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
               AND old_s.`{$sagerDebitorCol}` != 0
               AND NOT EXISTS (
@@ -251,6 +307,29 @@ class ImportSystemCommand extends Command
               )
         ");
 
-        return "✅ sager_debitor sync: {$inserted} nye koblinger{$staleWarning}";
+        return "✅ sager_debitor sync: {$inserted} nye koblinger.";
+    }
+
+    private function resolveLegacySagerTable(): ?string
+    {
+        $database = DB::getDatabaseName();
+
+        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {
+            $exists = DB::table('information_schema.TABLES')
+                ->where('TABLE_SCHEMA', $database)
+                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
+                ->exists();
+
+            if ($exists) {
+                return "`{$candidate}`";
+            }
+        }
+
+        return null;
+    }
+
+    private function stripBackticks(string $identifier): string
+    {
+        return trim($identifier, '`');
     }
 }
