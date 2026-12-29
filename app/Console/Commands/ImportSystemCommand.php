@@ -189,14 +189,13 @@ class ImportSystemCommand extends Command
         ])));
     }
 
-    private function syncSagerDebitorPivot(array &$failedTasks): ?string
+    private function syncSagerDebitorPivot(): ?string
     {
         $legacySager = $this->resolveLegacySagerTable();
 
         if (
             ! $legacySager
             || ! Schema::hasTable('sagers')
-            || ! Schema::hasTable('debitor')
             || ! Schema::hasTable('debitors')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
@@ -204,16 +203,40 @@ class ImportSystemCommand extends Command
             return '⚠️ sager_debitor sync sprunget over (manglende tabel eller kolonne).';
         }
 
-        $sagerDebitorCol = Schema::hasColumn($this->stripBackticks($legacySager), 'debitorID')
+        $legacySagerName = $this->stripBackticks($legacySager);
+        $sagerDebitorCol = Schema::hasColumn($legacySagerName, 'debitorID')
             ? 'debitorID'
-            : (Schema::hasColumn($this->stripBackticks($legacySager), 'debitorid') ? 'debitorid' : null);
+            : (Schema::hasColumn($legacySagerName, 'debitorid') ? 'debitorid' : null);
 
-        $refCol = Schema::hasColumn('debitor', 'debitorid')
-            ? 'debitorid'
-            : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
+        if (! $sagerDebitorCol) {
+            return '⚠️ sager_debitor sync sprunget over (ingen debitorid/debitorID i legacy sager).';
+        }
 
-        if (! $sagerDebitorCol || ! $refCol) {
-            return '⚠️ sager_debitor sync sprunget over (ingen debitorid/debitorID).';
+        // Foretræk en eksplicit legacy-referencekolonne på debitors; fald kun tilbage til id hvis ingen findes
+        $targetMatchCol = collect([
+            'legacy_id',
+            'debitorid',
+            'debitorID',
+            'old_id',
+            'external_id',
+            'ekstern_id',
+        ])->first(fn (string $col): bool => Schema::hasColumn('debitors', $col));
+
+        $hasLegacyDebitorTable = Schema::hasTable('debitor');
+        $refCol = null;
+
+        if ($hasLegacyDebitorTable) {
+            $refCol = Schema::hasColumn('debitor', 'debitorid')
+                ? 'debitorid'
+                : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
+        }
+
+        if ($targetMatchCol !== null) {
+            $joinSql = "INNER JOIN debitors d ON d.`{$targetMatchCol}` = old_s.`{$sagerDebitorCol}`";
+        } elseif ($hasLegacyDebitorTable && $refCol !== null) {
+            $joinSql = "INNER JOIN debitor old_d ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`\n                INNER JOIN debitors d ON d.id = old_d.`{$refCol}`";
+        } else {
+            return '⚠️ sager_debitor sync sprunget over (intet match-felt på debitors og ingen debitor-tabel).';
         }
 
         $inserted = DB::affectingStatement("
@@ -226,10 +249,7 @@ class ImportSystemCommand extends Command
             FROM sagers s
             INNER JOIN {$legacySager} old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
-            INNER JOIN debitor old_d
-                ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
-            INNER JOIN debitors d
-                ON d.id = old_d.`{$refCol}`
+            {$joinSql}
             WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
               AND old_s.`{$sagerDebitorCol}` != 0
               AND NOT EXISTS (
@@ -240,7 +260,9 @@ class ImportSystemCommand extends Command
               )
         ");
 
-        return "✅ sager_debitor sync: {$inserted} nye koblinger.";
+        $matchedBy = $targetMatchCol ? "debitors.{$targetMatchCol}" : "debitor.{$refCol} -> debitors.id";
+
+        return "✅ sager_debitor sync: {$inserted} nye koblinger (match: {$matchedBy}).";
     }
 
     private function resolveLegacySagerTable(): ?string
