@@ -124,11 +124,11 @@ class ImportDialogsCommand extends Command
             $this->writeStatus($statusFile, 'running', 70, 'Opretter hoved-dialoger...');
 
             DB::statement("
-                INSERT INTO dialogs (id, sag_id, type, created_at, updated_at)
-                SELECT DISTINCT
+                INSERT IGNORE INTO dialogs (id, sag_id, type, created_at, updated_at)
+                SELECT
                     d.dialogID AS id,
-                    s.id AS sag_id,
-                    CASE d.typeID
+                    MIN(s.id) AS sag_id,
+                    CASE MIN(d.typeID)
                         WHEN 1 THEN 'bogholderi'
                         WHEN 2 THEN 'historik'
                         ELSE 'klientinformation'
@@ -141,6 +141,7 @@ class ImportDialogsCommand extends Command
                 INNER JOIN sagers s
                     ON s.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
                 WHERE d.dialogID IS NOT NULL
+                GROUP BY d.dialogID
             ");
 
             $this->info('Overfører relaterede dialog-beskeder...');
