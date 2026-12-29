@@ -21,7 +21,7 @@ class ImportSystemCommand extends Command
         {--debitor=}
         {--sager=}';
 
-    protected $description = 'Kører komplet system-import inkl. indbygget sagers-deduplikering og pivot-oprydning';
+    protected $description = 'Kører komplet system-import uden dobbelt sager-sync eller automatisk sletning af dublerede sagsnumre';
 
     public function handle(): int
     {
@@ -101,22 +101,6 @@ class ImportSystemCommand extends Command
             }
         }
 
-        // Indbygget oprydning af identiske sagers-dubletter + forældreløse pivot-rækker
-        $this->writeStatus($statusFile, 'running', 82, 'Rydder dublerede sager og pivot-rester...', $outputLog);
-        try {
-            $cleanupLog = $this->cleanupDuplicateSagersAndOrphanPivots();
-            $outputLog[] = $cleanupLog;
-            $this->info($cleanupLog);
-        } catch (Throwable $e) {
-            $failedTasks[] = 'Sager oprydning';
-            $msg = '❌ Sager oprydning fejl: ' . $e->getMessage();
-            $outputLog[] = $msg;
-            $this->error($msg);
-            Log::error('ImportSystemCommand: Sager oprydning fejlede', [
-                'error' => $e->getMessage(),
-            ]);
-        }
-
         // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
@@ -168,57 +152,6 @@ class ImportSystemCommand extends Command
         );
 
         return 0;
-    }
-
-    private function cleanupDuplicateSagersAndOrphanPivots(): string
-    {
-        if (! Schema::hasTable('sagers')) {
-            return '⚠️ Sager oprydning sprunget over: sagers findes ikke.';
-        }
-
-        $deletedSagers = DB::affectingStatement("
-            DELETE s1 FROM sagers s1
-            INNER JOIN sagers s2
-                ON s1.sagsnr COLLATE utf8mb4_unicode_ci = s2.sagsnr COLLATE utf8mb4_unicode_ci
-               AND COALESCE(s1.fakturanr, '') = COALESCE(s2.fakturanr, '')
-               AND COALESCE(s1.hovedstol, '') = COALESCE(s2.hovedstol, '')
-               AND COALESCE(s1.fakturadato, '') = COALESCE(s2.fakturadato, '')
-               AND s1.id > s2.id
-        ");
-
-        $pivotTables = [
-            'sager_kreditor',
-            'sager_debitor',
-            'sager_konsulent',
-            'sager_sagsbehandler',
-            'sager_status',
-            'sager_afslutning',
-            'sager_bemaerkning',
-            'sager_ktr',
-            'sager_udlaeg',
-        ];
-
-        $deletedOrphans = 0;
-
-        foreach ($pivotTables as $table) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'sag_id')) {
-                continue;
-            }
-
-            $deletedOrphans += DB::affectingStatement("
-                DELETE p FROM `{$table}` p
-                LEFT JOIN sagers s ON s.id = p.sag_id
-                WHERE s.id IS NULL
-            ");
-        }
-
-        $msg = "🧹 Sager oprydning: {$deletedSagers} identiske dubletter fjernet, {$deletedOrphans} forældreløse pivot-rækker ryddet.";
-        Log::info('ImportSystemCommand: Oprydning fuldført', [
-            'deleted_sagers'  => $deletedSagers,
-            'deleted_orphans' => $deletedOrphans,
-        ]);
-
-        return $msg;
     }
 
     private function resolveImportFile(string $file): ?string
