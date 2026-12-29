@@ -13,9 +13,6 @@
     </div>
 
     {{-- FÆRDIGGJORTE IMPORTERINGER (STEP X AF Y) --}}
-    @php
-        $checklist = $this->systemImportChecklist;
-    @endphp
     <div class="bg-white rounded-3xl border {{ $checklist['is_complete'] ? 'border-emerald-200' : 'border-slate-200/80' }} p-5 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
@@ -60,14 +57,14 @@
                 <button
                     type="button"
                     @click="activeTab = '{{ $item['tab'] }}'"
-                    class="p-3 rounded-2xl border text-left transition cursor-pointer {{ $item['done'] ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950' : 'bg-rose-50/60 border-rose-200 text-rose-950 hover:bg-rose-50' }}"
+                    class="p-3 rounded-2xl border text-left transition cursor-pointer {{ ($item['done'] ?? false) ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950' : 'bg-rose-50/60 border-rose-200 text-rose-950 hover:bg-rose-50' }}"
                 >
                     <div class="flex items-center justify-between text-[11px] font-bold">
                         <span>{{ $item['label'] }}</span>
-                        <span>{{ $item['done'] ? '✔' : '!' }}</span>
+                        <span>{{ ($item['done'] ?? false) ? '✔' : '!' }}</span>
                     </div>
-                    <div class="mt-1 text-[10px] font-mono {{ $item['done'] ? 'text-emerald-700' : 'text-rose-700 font-bold' }}">
-                        {{ $item['done'] ? number_format($item['count']) . ' rækker' : 'Mangler (0)' }}
+                    <div class="mt-1 text-[10px] font-mono {{ ($item['done'] ?? false) ? 'text-emerald-700' : 'text-rose-700 font-bold' }}">
+                        {{ ($item['done'] ?? false) ? number_format($item['count']) . ' rækker' : 'Mangler (0)' }}
                     </div>
                 </button>
             @endforeach

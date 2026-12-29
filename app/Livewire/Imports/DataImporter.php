@@ -979,6 +979,7 @@ class DataImporter extends Component
     {
         return view('imports.data-importer', [
             'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
+            'checklist' => $this->getSystemImportChecklistProperty(),
         ]);
     }
 
@@ -1170,16 +1171,18 @@ class DataImporter extends Component
         $completedSteps = [];
         $missingSteps   = [];
 
-        foreach ($steps as $step) {
-            $isDone = $step['count'] > 0;
-            $step['done'] = $isDone;
+        foreach ($steps as &$step) {
+            $count = (int) ($step['count'] ?? 0);
+            $step['count'] = $count;
+            $step['done'] = $count > 0;
 
-            if ($isDone) {
+            if ($step['done']) {
                 $completedSteps[] = $step;
             } else {
                 $missingSteps[] = $step;
             }
         }
+        unset($step);
 
         $total      = count($steps);
         $completed  = count($completedSteps);
