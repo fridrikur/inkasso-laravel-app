@@ -12,6 +12,66 @@
         </div>
     </div>
 
+    {{-- FÆRDIGGJORTE IMPORTERINGER (STEP X AF Y) --}}
+    @php($checklist = $this->systemImportChecklist)
+    <div class="bg-white rounded-3xl border {{ $checklist['is_complete'] ? 'border-emerald-200' : 'border-slate-200/80' }} p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h2 class="text-sm font-bold text-slate-900">Færdiggjorte importeringer</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold {{ $checklist['is_complete'] ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800' }}">
+                        Step {{ $checklist['completed_count'] }} af {{ $checklist['total_count'] }}
+                    </span>
+                    <span class="text-xs font-mono font-bold {{ $checklist['is_complete'] ? 'text-emerald-700' : 'text-slate-700' }}">
+                        {{ $checklist['percentage'] }}%
+                    </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    @if($checklist['is_complete'])
+                        Alt systemdata er importeret (100%).
+                    @else
+                        Mangler: {{ collect($checklist['missing_steps'])->pluck('label')->implode(', ') }}.
+                    @endif
+                </p>
+            </div>
+
+            @if(!empty($checklist['missing_pivots']))
+                <button
+                    type="button"
+                    @click="activeTab = 'sync'"
+                    class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer shrink-0"
+                >
+                    Mangler pivot-sync ({{ count($checklist['missing_pivots']) }}) →
+                </button>
+            @endif
+        </div>
+
+        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+            <div
+                class="h-full transition-all duration-500 {{ $checklist['is_complete'] ? 'bg-emerald-600' : 'bg-indigo-600' }}"
+                style="width: {{ $checklist['percentage'] }}%"
+            ></div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            @foreach($checklist['steps'] as $item)
+                <button
+                    type="button"
+                    @click="activeTab = '{{ $item['tab'] }}'"
+                    class="p-3 rounded-2xl border text-left transition cursor-pointer {{ $item['done'] ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950' : 'bg-rose-50/60 border-rose-200 text-rose-950 hover:bg-rose-50' }}"
+                >
+                    <div class="flex items-center justify-between text-[11px] font-bold">
+                        <span>{{ $item['label'] }}</span>
+                        <span>{{ $item['done'] ? '✔' : '!' }}</span>
+                    </div>
+                    <div class="mt-1 text-[10px] font-mono {{ $item['done'] ? 'text-emerald-700' : 'text-rose-700 font-bold' }}">
+                        {{ $item['done'] ? number_format($item['count']) . ' rækker' : 'Mangler (0)' }}
+                    </div>
+                </button>
+            @endforeach
+        </div>
+    </div>
+
     {{-- TOAST-BESKEDER --}}
     {{-- KUN TIL BAGGRUNDSIMPORT (checkSystemImportStatus) --}}
     @if (!empty($systemFlashMessage))

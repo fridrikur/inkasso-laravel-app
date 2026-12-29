@@ -1119,4 +1119,103 @@ class DataImporter extends Component
 
         return null;
     }
+
+    public function getSystemImportChecklistProperty(): array
+    {
+        $steps = [
+            [
+                'key'      => 'users',
+                'label'    => 'Brugere',
+                'tab'      => 'system-import',
+                'count'    => $this->safeTableCount('users'),
+                'required' => true,
+            ],
+            [
+                'key'      => 'kreditors',
+                'label'    => 'Kreditorer',
+                'tab'      => 'kreditorer',
+                'count'    => $this->safeTableCount('kreditors'),
+                'required' => true,
+            ],
+            [
+                'key'      => 'konsulenters',
+                'label'    => 'Konsulenter',
+                'tab'      => 'konsulenter',
+                'count'    => $this->safeTableCount('konsulenters'),
+                'required' => true,
+            ],
+            [
+                'key'      => 'sagsbehandlers',
+                'label'    => 'Sagsbehandlere',
+                'tab'      => 'sagsbehandlere',
+                'count'    => $this->safeTableCount('sagsbehandlers'),
+                'required' => true,
+            ],
+            [
+                'key'      => 'debitors',
+                'label'    => 'Debitorer',
+                'tab'      => 'debitorer',
+                'count'    => $this->safeTableCount('debitors'),
+                'required' => true,
+            ],
+            [
+                'key'      => 'sagers',
+                'label'    => 'Sager',
+                'tab'      => 'csv-import',
+                'count'    => $this->safeTableCount('sagers'),
+                'required' => true,
+            ],
+        ];
+
+        $completedSteps = [];
+        $missingSteps   = [];
+
+        foreach ($steps as $step) {
+            $isDone = $step['count'] > 0;
+            $step['done'] = $isDone;
+
+            if ($isDone) {
+                $completedSteps[] = $step;
+            } else {
+                $missingSteps[] = $step;
+            }
+        }
+
+        $total      = count($steps);
+        $completed  = count($completedSteps);
+        $percentage = $total > 0 ? (int) round(($completed / $total) * 100) : 0;
+
+        $pivotTables = [
+            'sager_kreditor'      => $this->safeTableCount('sager_kreditor'),
+            'sager_debitor'       => $this->safeTableCount('sager_debitor'),
+            'sager_konsulent'     => $this->safeTableCount('sager_konsulent'),
+            'sager_sagsbehandler' => $this->safeTableCount('sager_sagsbehandler'),
+        ];
+
+        $missingPivots = collect($pivotTables)
+            ->filter(fn ($cnt) => $cnt === 0)
+            ->keys()
+            ->values()
+            ->all();
+
+        return [
+            'steps'            => $steps,
+            'completed_count'  => $completed,
+            'total_count'      => $total,
+            'percentage'       => $percentage,
+            'is_complete'      => $completed === $total,
+            'missing_steps'    => $missingSteps,
+            'pivot_tables'     => $pivotTables,
+            'missing_pivots'   => $missingPivots,
+        ];
+    }
+
+    private function safeTableCount(string $table): int
+    {
+        try {
+            return Schema::hasTable($table) ? (int) DB::table($table)->count() : 0;
+        } catch (Throwable) {
+            return 0;
+        }
+    }
 }
