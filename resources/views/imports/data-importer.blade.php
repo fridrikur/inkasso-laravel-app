@@ -146,10 +146,10 @@
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-4" @if($isImportingSystem) wire:poll.1s="checkSystemImportStatus" @endif>
             <div>
                 <h3 class="text-xs font-bold text-slate-800 mb-1">Lynfast system-import (Direkte SQL)</h3>
-                <p class="text-[11px] text-slate-500">Kør komplet system-import direkte fra serverens <code>storage/</code> mappe.</p>
+                <p class="text-[11px] text-slate-500">Kør komplet system-import direkte fra serverens <code>storage/</code> mappe — inkl. synkron dialog- og dokument-import ved lynfast kørsel.</p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-[10px] font-bold text-slate-600 mb-1">Bruger SQL</label>
                     <input type="text" wire:model="userFile" @if($isImportingSystem) disabled @endif class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none">
@@ -174,6 +174,14 @@
                     <label class="block text-[10px] font-bold text-slate-600 mb-1">Sager SQL</label>
                     <input type="text" wire:model="sagerFile" @if($isImportingSystem) disabled @endif class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none">
                 </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1">Dialog SQL (synkron)</label>
+                    <input type="text" wire:model="dialogFile" @if($isImportingSystem) disabled @endif class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1">Dokumenter SQL (synkron)</label>
+                    <input type="text" wire:model="dokumenterFile" @if($isImportingSystem) disabled @endif class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-slate-50/50 outline-none">
+                </div>
             </div>
 
             <div class="pt-2 flex items-center justify-between gap-4 flex-wrap">
@@ -184,7 +192,7 @@
                         @if($isImportingSystem) disabled @endif
                         class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
                     >
-                    <span>Kør synkront (vent på svar i browseren i stedet for baggrundsjob)</span>
+                    <span>Kør synkront (vent på svar i browseren + kør dialoger &amp; dokumenter)</span>
                 </label>
 
                 <button
@@ -194,7 +202,7 @@
                     class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
                 >
                     <span @if($isImportingSystem) style="display:none;" @endif>Start komplet system-import 🚀</span>
-                    <span @unless($isImportingSystem) style="display:none;" @endunless>Importerer data i baggrunden... ⏳</span>
+                    <span @unless($isImportingSystem) style="display:none;" @endunless>Importerer data... ⏳</span>
                 </button>
             </div>
 
