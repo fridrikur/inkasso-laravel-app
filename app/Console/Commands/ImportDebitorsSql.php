@@ -12,21 +12,25 @@ class ImportDebitorsSql extends Command
     protected $signature = 'import:debitorer
         {file : Stien til SQL filen med debitorer}
         {--sync-pivot : Kør idempotent sager_debitor-sync efter import (hvis Sager/sager findes)}
-        {--drop-ref : Slet kun backup-referencetabellen efter import (rører aldrig Sager)}';
+        {--drop-ref : Slet kun backup-referencetabellen efter import (rører aldrig Sager)}
+        {--only-linked : Importér kun debitorer der er tilknyttet en sag i legacy Sager/sager}';
 
     protected $description = 'Importerer debitorer via RENAME-backup og MySQL rå-import til debitors';
 
     public function handle(): int
     {
-        $filePath =$this->argument('file');
+        $filePath = $this->argument('file');
 
-        if (! is_file($filePath)) {$this->error("Filen blev ikke fundet: {$filePath}");
+        if (! is_file($filePath)) {
+            $this->error("Filen blev ikke fundet: {$filePath}");
             return self::FAILURE;
         }
 
         $database = config('database.connections.mysql.database');
-        $username = config('database.connections.mysql.username');$password = config('database.connections.mysql.password');
-        $host     = config('database.connections.mysql.host');$port     = config('database.connections.mysql.port', 3306);
+        $username = config('database.connections.mysql.username');
+        $password = config('database.connections.mysql.password');
+        $host     = config('database.connections.mysql.host');
+        $port     = config('database.connections.mysql.port', 3306);
 
         $backupTable = 'debitor_bak_' . date('YmdHis') . '_' . getmypid();
         $hadExistingDebitor = false;
@@ -54,9 +58,10 @@ class ImportDebitorsSql extends Command
                 escapeshellarg((string) $filePath)
             );
 
-            system($command,$resultCode);
+            system($command, $resultCode);
 
-            if ($resultCode !== 0) {$this->error('Fejl under rå SQL-import af debitorer via terminal.');
+            if ($resultCode !== 0) {
+                $this->error('Fejl under rå SQL-import af debitorer via terminal.');
                 return self::FAILURE;
             }
 
@@ -67,9 +72,45 @@ class ImportDebitorsSql extends Command
 
             $this->info("Trin 2: Overfører debitorer fra 'debitor' til 'debitors'...");
 
-            $idSelect = Schema::hasColumn('debitor', 'debitorid')
-                ? 'debitorid AS id'
-                : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID AS id' : 'id');
+            $idCol = Schema::hasColumn('debitor', 'debitorid')
+                ? 'debitorid'
+                : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : 'id');
+
+            $idSelect = $idCol === 'id' ? 'd.id' : "d.`{$idCol}` AS id";
+
+            $legacySager = $this->resolveLegacySagerTable();
+            $sagerDebitorCol = null;
+
+            if ($legacySager) {
+                $sagerDebitorCol = DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorID'")
+                    ? 'debitorID'
+                    : (DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorid'") ? 'debitorid' : null);
+            }
+
+            $useLinkedFilter = (bool) $this->option('only-linked');
+
+            if ($useLinkedFilter && (! $legacySager || ! $sagerDebitorCol || ! Schema::hasTable('sagers'))) {
+                $this->warn('Kan ikke anvende --only-linked (legacy Sager/sager, debitorID/debitorid eller sagers mangler) — importerer alle debitorer.');
+                $useLinkedFilter = false;
+            }
+
+            $joinSql = '';
+
+            if ($useLinkedFilter) {
+                $this->info("Filtrerer til kun debitorer koblet til sager via {$legacySager}.`{$sagerDebitorCol}`...");
+
+                $joinSql = "
+                    INNER JOIN (
+                        SELECT DISTINCT old_s.`{$sagerDebitorCol}` AS deb_id
+                        FROM {$legacySager} old_s
+                        INNER JOIN sagers s
+                            ON CONVERT(s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                             = CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                        WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
+                          AND old_s.`{$sagerDebitorCol}` != 0
+                    ) linked ON linked.deb_id = d.`{$idCol}`
+                ";
+            }
 
             DB::statement("
                 INSERT IGNORE INTO debitors (
@@ -77,24 +118,27 @@ class ImportDebitorsSql extends Command
                 )
                 SELECT
                     {$idSelect},
-                    navn,
-                    co,
-                    adresse,
-                    postnr,
-                    email,
-                    tlf,
-                    mobil,
-                    adropl,
-                    pnr,
+                    d.navn,
+                    d.co,
+                    d.adresse,
+                    d.postnr,
+                    d.email,
+                    d.tlf,
+                    d.mobil,
+                    d.adropl,
+                    d.pnr,
                     NOW(),
                     NOW()
-                FROM `debitor`
+                FROM `debitor` d
+                {$joinSql}
             ");
 
-            if ($this->option('sync-pivot')) {$this->syncSagerDebitorIfPossible();
+            if ($this->option('sync-pivot')) {
+                $this->syncSagerDebitorIfPossible();
             }
 
-            if ($this->option('drop-ref')) {$this->warn("Trin 3: Sletter backup-referencetabellen (--drop-ref angivet)...");
+            if ($this->option('drop-ref')) {
+                $this->warn('Trin 3: Sletter backup-referencetabellen (--drop-ref angivet)...');
                 if ($hadExistingDebitor && Schema::hasTable($backupTable)) {
                     DB::statement("DROP TABLE IF EXISTS `{$backupTable}`");
                 }
@@ -106,7 +150,7 @@ class ImportDebitorsSql extends Command
             $this->info('Debitor import fuldført!');
             return self::SUCCESS;
         } catch (Throwable $e) {
-            $this->error('Fejl ved import af debitorer: ' .$e->getMessage());
+            $this->error('Fejl ved import af debitorer: ' . $e->getMessage());
             return self::FAILURE;
         } finally {
             try {
@@ -114,7 +158,8 @@ class ImportDebitorsSql extends Command
                     DB::statement('DROP TABLE IF EXISTS `debitor`');
                     DB::statement("RENAME TABLE `{$backupTable}` TO `debitor`");
                 }
-            } catch (Throwable $restoreError) {$this->error("Kunne ikke gendanne {$backupTable} til debitor: " . $restoreError->getMessage());
+            } catch (Throwable $restoreError) {
+                $this->error("Kunne ikke gendanne {$backupTable} til debitor: " . $restoreError->getMessage());
             }
 
             if ($fkDisabled) {
@@ -131,7 +176,8 @@ class ImportDebitorsSql extends Command
     {
         $database = DB::getDatabaseName();
 
-        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {$exists = DB::table('information_schema.TABLES')
+        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {
+            $exists = DB::table('information_schema.TABLES')
                 ->where('TABLE_SCHEMA', $database)
                 ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
                 ->exists();
@@ -146,7 +192,7 @@ class ImportDebitorsSql extends Command
 
     private function syncSagerDebitorIfPossible(): void
     {
-        $legacySager =$this->resolveLegacySagerTable();
+        $legacySager = $this->resolveLegacySagerTable();
 
         if (
             ! $legacySager
@@ -168,7 +214,8 @@ class ImportDebitorsSql extends Command
             ? 'debitorid'
             : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
 
-        if (! $sagerDebitorCol || ! $refCol) {$this->warn("Springer sager_debitor-sync over (ingen debitorid/debitorID i {$legacySager} eller debitor).");
+        if (! $sagerDebitorCol || ! $refCol) {
+            $this->warn("Springer sager_debitor-sync over (ingen debitorid/debitorID i {$legacySager} eller debitor).");
             return;
         }
 
@@ -181,7 +228,8 @@ class ImportDebitorsSql extends Command
                 NOW()
             FROM sagers s
             INNER JOIN {$legacySager} old_s
-                ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+                ON CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                 = CONVERT(s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
             INNER JOIN `debitor` old_d
                 ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
             INNER JOIN debitors d
