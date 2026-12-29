@@ -660,36 +660,56 @@ class DataImporter extends Component
         app(ToastService::class)->error($message);
     }
 
-    private function pruneUnlinkedDebitors(): int
+    private function pruneUnlinkedDebitorsAfterSync(): string
     {
         if (! Schema::hasTable('debitors') || ! Schema::hasTable('sager_debitor')) {
-            $this->warn('Springer orphan-oprydning over (debitors eller sager_debitor mangler).');
-            return 0;
+            return '⚠️ Orphan-oprydning: sprunget over (debitors eller sager_debitor mangler).';
         }
 
         $pivotCount = (int) DB::table('sager_debitor')->count();
         if ($pivotCount === 0) {
-            $this->warn('Springer orphan-oprydning over (sager_debitor er tom — forhindrer utilsigtet sletning).');
-            return 0;
+            return '⚠️ Orphan-oprydning: sprunget over (sager_debitor er tom).';
         }
 
+        $fkDisabled = false;
         $deleted = 0;
 
-        do {
-            $batch = DB::affectingStatement("
-                DELETE d
-                FROM debitors d
-                LEFT JOIN sager_debitor sd ON sd.debitor_id = d.id
-                WHERE sd.debitor_id IS NULL
-                LIMIT 2000
-            ");
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
 
-            $deleted += (int) $batch;
-        } while ($batch > 0);
+            do {
+                $ids = DB::table('debitors as d')
+                    ->leftJoin('sager_debitor as sd', 'sd.debitor_id', '=', 'd.id')
+                    ->whereNull('sd.debitor_id')
+                    ->orderBy('d.id')
+                    ->limit(2000)
+                    ->pluck('d.id');
 
-        $this->info("Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.");
+                if ($ids->isEmpty()) {
+                    break;
+                }
 
-        return $deleted;
+                $batch = DB::table('debitors')
+                    ->whereIn('id', $ids->all())
+                    ->delete();
+
+                $deleted += (int) $batch;
+            } while ($ids->count() === 2000);
+        } catch (Throwable $e) {
+            Log::error('pruneUnlinkedDebitorsAfterSync fejlede: ' . $e->getMessage());
+            return '❌ Orphan-oprydning fejlede: ' . $e->getMessage();
+        } finally {
+            if ($fkDisabled) {
+                try {
+                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+                } catch (Throwable) {
+                    // Ignorér oprydningsfejl ved lukning
+                }
+            }
+        }
+
+        return "🧹 Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.";
     }
 
     private function syncAfterSystemImport(string $runKey): void
@@ -782,7 +802,7 @@ class DataImporter extends Component
 
         return "🧹 Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.";
     }
-    
+
     public function render()
     {
         return view('imports.data-importer', [
