@@ -790,8 +790,7 @@ UBRUGTE / UDGÅEDE FELTER:
                     wire:loading.attr="disabled"
                     class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-50"
                 >
-                    <span wire:loading.remove wire:target="runDropdownSync">🔄 Synkroniser KTR, Status, Bemærkning, Afslutning, Udlæg, Debitor, Kreditor, Konsulent &amp; Sagsbehandler</span>
-                    <span wire:loading wire:target="runDropdownSync">Synkroniserer... ⏳</span>
+                    <span wire:loading.remove wire:target="runDropdownSync">🔄 Synkroniser relationer (KTR, Status, Bemærkning, Afslutning, Udlæg, Kreditor, Konsulent &amp; Sagsbehandler)</span>
                 </button>
             </div>
 

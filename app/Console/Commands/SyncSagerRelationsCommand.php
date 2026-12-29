@@ -12,7 +12,7 @@ use Throwable;
 class SyncSagerRelationsCommand extends Command
 {
     protected $signature = 'import:sync-sager-relations';
-    protected $description = 'Synkroniserer sager_kreditor, sager_konsulent, sager_sagsbehandler, sager_debitor og sager_status idempotent fra legacy sager';
+    protected $description = 'Synkroniserer sager_kreditor, sager_konsulent, sager_sagsbehandler, sager_debitor, sager_status, sager_afslutning, sager_bemaerkning, sager_ktr og sager_udlaeg idempotent fra legacy sager';
 
     public function handle(): int
     {
@@ -35,6 +35,10 @@ class SyncSagerRelationsCommand extends Command
             $kn = 0;
             $db = 0;
             $st = 0;
+            $af = 0;
+            $bm = 0;
+            $ktr = 0;
+            $ud = 0;
 
             if (Schema::hasTable('sager_kreditor') && Schema::hasTable('kreditors') && Schema::hasColumn($legacyName, 'kreditorID')) {
                 $lookupCol = Schema::hasColumn('kreditors', 'lotusID') ? 'lotusID' : 'id';
@@ -206,12 +210,129 @@ class SyncSagerRelationsCommand extends Command
                 ");
             }
 
-            $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}, debitor: {$db}, status: {$st}");
+            // 6. sager_afslutning (via afleveret -> forkortelse eller id)
+            $afleveretCol = $this->resolveColumn($legacyName, ['afleveret', 'afslutning']);
+            $afFkCol = $this->resolveColumn('sager_afslutning', ['afslutning_id', 'afslutnings_id']);
+            if ($afleveretCol && $afFkCol && Schema::hasTable('sager_afslutning') && Schema::hasTable('afslutning')) {
+                $af = $this->syncLookupPivot(
+                    legacyTable: $legacySager,
+                    pivotTable: 'sager_afslutning',
+                    pivotFkCol: $afFkCol,
+                    lookupTable: 'afslutning',
+                    legacyCol: $afleveretCol,
+                    alias: 'sa'
+                );
+            }
+
+            // 7. sager_bemaerkning (via bemærkning/bemaerkning -> forkortelse eller id)
+            $bemCol = $this->resolveColumn($legacyName, ['bemaerkning', 'bemærkning']);
+            $bmFkCol = $this->resolveColumn('sager_bemaerkning', ['bemaerkning_id', 'bemærkning_id', 'bemaerkninger_id']);
+            if ($bemCol && $bmFkCol && Schema::hasTable('sager_bemaerkning') && Schema::hasTable('bemaerkning')) {
+                $bm = $this->syncLookupPivot(
+                    legacyTable: $legacySager,
+                    pivotTable: 'sager_bemaerkning',
+                    pivotFkCol: $bmFkCol,
+                    lookupTable: 'bemaerkning',
+                    legacyCol: $bemCol,
+                    alias: 'sb'
+                );
+            }
+
+            // 8. sager_ktr (via ktr -> forkortelse eller id)
+            $ktrCol = $this->resolveColumn($legacyName, ['ktr']);
+            $ktrFkCol = $this->resolveColumn('sager_ktr', ['ktr_id']);
+            if ($ktrCol && $ktrFkCol && Schema::hasTable('sager_ktr') && Schema::hasTable('ktr')) {
+                $ktr = $this->syncLookupPivot(
+                    legacyTable: $legacySager,
+                    pivotTable: 'sager_ktr',
+                    pivotFkCol: $ktrFkCol,
+                    lookupTable: 'ktr',
+                    legacyCol: $ktrCol,
+                    alias: 'sktr'
+                );
+            }
+
+            // 9. sager_udlaeg (via finanseringstypeID/udlaeg -> forkortelse eller id)
+            $udCol = $this->resolveColumn($legacyName, ['finanseringstypeID', 'finanseringstypeid', 'udlaeg', 'udlæg']);
+            $udFkCol = $this->resolveColumn('sager_udlaeg', ['udlaeg_id', 'udlæg_id']);
+            if ($udCol && $udFkCol && Schema::hasTable('sager_udlaeg') && Schema::hasTable('udlaeg')) {
+                $ud = $this->syncLookupPivot(
+                    legacyTable: $legacySager,
+                    pivotTable: 'sager_udlaeg',
+                    pivotFkCol: $udFkCol,
+                    lookupTable: 'udlaeg',
+                    legacyCol: $udCol,
+                    alias: 'su'
+                );
+            }
+
+            $this->info("kreditor: {$k}, sagsbehandler: {$sb}, konsulent: {$kn}, debitor: {$db}, status: {$st}, afslutning: {$af}, bemaerkning: {$bm}, ktr: {$ktr}, udlaeg: {$ud}");
             return self::SUCCESS;
         } catch (Throwable $e) {
             $this->error('Sync fejlede: ' . $e->getMessage());
             return self::FAILURE;
         }
+    }
+
+    private function syncLookupPivot(
+        string $legacyTable,
+        string $pivotTable,
+        string $pivotFkCol,
+        string $lookupTable,
+        string $legacyCol,
+        string $alias
+    ): int {
+        $hasForkortelse = Schema::hasColumn($lookupTable, 'forkortelse');
+        $forkortelseCondition = $hasForkortelse
+            ? "LOWER(TRIM(CAST(ref.`forkortelse` AS CHAR))) COLLATE utf8mb4_unicode_ci
+               = LOWER(TRIM(CAST(old_s.`{$legacyCol}` AS CHAR))) COLLATE utf8mb4_unicode_ci"
+            : '1 = 0';
+
+        $hasUpdatedAt = Schema::hasColumn($pivotTable, 'updated_at');
+        $cols = $hasUpdatedAt
+            ? 'sag_id, `' . $pivotFkCol . '`, created_at, updated_at'
+            : 'sag_id, `' . $pivotFkCol . '`, created_at';
+        $selectCols = $hasUpdatedAt
+            ? 'DISTINCT s.id, ref.id, NOW(), NOW()'
+            : 'DISTINCT s.id, ref.id, NOW()';
+
+        return DB::affectingStatement("
+            INSERT INTO `{$pivotTable}` ({$cols})
+            SELECT {$selectCols}
+            FROM sagers s
+            JOIN {$legacyTable} old_s
+                ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
+            JOIN `{$lookupTable}` ref
+                ON (
+                    ({$forkortelseCondition})
+                    OR (
+                        TRIM(CAST(old_s.`{$legacyCol}` AS CHAR)) REGEXP '^[0-9]+$'
+                        AND ref.id = CAST(TRIM(CAST(old_s.`{$legacyCol}` AS CHAR)) AS UNSIGNED)
+                    )
+                )
+            WHERE old_s.`{$legacyCol}` IS NOT NULL
+              AND TRIM(CAST(old_s.`{$legacyCol}` AS CHAR)) != ''
+              AND NOT EXISTS (
+                  SELECT 1 FROM `{$pivotTable}` {$alias}
+                  WHERE {$alias}.sag_id = s.id AND {$alias}.`{$pivotFkCol}` = ref.id
+              )
+        ");
+    }
+
+    private function resolveColumn(string $table, array $candidates): ?string
+    {
+        $cleanTable = trim($table, '`');
+        if (! Schema::hasTable($cleanTable)) {
+            return null;
+        }
+
+        foreach ($candidates as $col) {
+            if (Schema::hasColumn($cleanTable, $col)) {
+                return $col;
+            }
+        }
+
+        return null;
     }
 
     private function statusMissingSeed(): bool
