@@ -28,7 +28,7 @@
         <button 
             type="button" 
             @click="open = !open" 
-            class="flex items-center justify-between w-full text-left font-semibold text-slate-800 text-sm"
+            class="flex items-center justify-between w-full text-left font-semibold text-slate-800 text-sm cursor-pointer"
         >
             <div class="flex items-center gap-2">
                 <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -69,7 +69,7 @@
                     <span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>
                     <span>🔒 GDPR Sager</span>
                 </div>
-                <p class="text-rose-700 leading-relaxed">Sager omfattet af GDPR-opbevaring/sletning. Låst for automatisk konsolidering.</p>
+                <p class="text-rose-700 leading-relaxed">Sager omfattet af GDPR-opbevaring/sletning. Låst for automatisk konsolidering og almindelig åbning.</p>
             </div>
 
             <div class="p-3 rounded-xl bg-purple-50 border border-purple-100 space-y-1">
@@ -241,14 +241,34 @@
 
             <div class="divide-y divide-slate-100">
                 @forelse($results as $sag)
+                    @php($isGdprLocked = method_exists($sag, 'isEligibleForGdprDeletion') && $sag->isEligibleForGdprDeletion())
                     <div class="p-4 flex items-center justify-between hover:bg-slate-50/50 transition">
                         <div>
-                            <div class="font-bold text-slate-900 text-sm">Sagsnr: {{ $sag->sagsnr }} <span class="text-xs text-slate-400 font-normal">(Sag #{{ $sag->id }})</span></div>
+                            <div class="font-bold text-slate-900 text-sm">
+                                Sagsnr: {{ $sag->sagsnr }}
+                                <span class="text-xs text-slate-400 font-normal">(Sag #{{ $sag->id }})</span>
+                            </div>
                             <div class="text-xs text-slate-500">Debitor: {{ $sag->debitor->first()?->navn ?? 'Ingen tilknyttet' }}</div>
                         </div>
-                        <a href="{{ route('sager.edit', $sag->id) }}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                            Åbn sag
-                        </a>
+
+                        @if($isGdprLocked)
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl">
+                                    🔒 GDPR Låst
+                                </span>
+                                <button
+                                    type="button"
+                                    wire:click="openGdprInfo({{ $sag->id }})"
+                                    class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold transition cursor-pointer"
+                                >
+                                    ℹ️ GDPR-detaljer
+                                </button>
+                            </div>
+                        @else
+                            <a href="{{ route('sager.edit', $sag->id) }}" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                Åbn sag
+                            </a>
+                        @endif
                     </div>
                 @empty
                     <div class="p-8 text-center text-slate-500 text-sm">Ingen duplikerede sagsnumre fundet.</div>
@@ -276,50 +296,51 @@
                         </div>
 
                         <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-slate-500">Health Score: <strong>{{ $result->score }}%</strong></span>
+                            <span class="text-xs font-semibold text-slate-500">Health Score: <strong>{{ $result->score }}%</strong></span>
 
-                        @if($result->gdpr_locked ?? false)
-                            <span
-                                class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
-                                title="GDPR-låst sag: må ikke konsolideres eller åbnes i almindelig sagsredigering"
-                            >
-                                🔒 GDPR Låst
-                            </span>
-
-                            @if(\Illuminate\Support\Facades\Route::has('admin.gdpr.retention'))
-                                <a
-                                    href="{{ route('admin.gdpr.retention', ['sag' => $result->sag->id]) }}"
-                                    class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5"
+                            @if($result->gdpr_locked ?? false)
+                                <span
+                                    class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
+                                    title="GDPR-låst sag: må ikke konsolideres eller åbnes i almindelig sagsredigering"
                                 >
-                                    <span>⚖️ GDPR Retention</span>
-                                </a>
+                                    🔒 GDPR Låst
+                                </span>
+
+                                @if(\Illuminate\Support\Facades\Route::has('admin.gdpr.retention'))
+                                    <a
+                                        href="{{ route('admin.gdpr.retention', ['sag' => $result->sag->id]) }}"
+                                        class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5"
+                                    >
+                                        <span>⚖️ GDPR Retention</span>
+                                    </a>
+                                @else
+                                    <button
+                                        type="button"
+                                        wire:click="openGdprInfo({{ $result->sag->id }})"
+                                        class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold transition cursor-pointer"
+                                    >
+                                        ℹ️ GDPR-detaljer
+                                    </button>
+                                @endif
                             @else
                                 <button
                                     type="button"
-                                    wire:click="openGdprInfo({{ $result->sag->id }})"
-                                    class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold transition cursor-pointer"
+                                    wire:click="repairSag({{ $result->sag->id }})"
+                                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer"
                                 >
-                                    ℹ️ GDPR-detaljer
+                                    🔧 Konsolider
                                 </button>
-                            @endif
-                        @else
-                            <button
-                                type="button"
-                                wire:click="repairSag({{ $result->sag->id }})"
-                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer"
-                            >
-                                🔧 Konsolider
-                            </button>
 
-                            <a 
-                                href="{{ route('sager.edit', $result->sag->id) }}" 
-                                target="_blank"
-                                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5"
-                                title="Åbn sag i ny fane"
-                            >
-                                <span>🔗 Åbn sag</span>
-                            </a>
-                        @endif
+                                <a 
+                                    href="{{ route('sager.edit', $result->sag->id) }}" 
+                                    target="_blank"
+                                    class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5"
+                                    title="Åbn sag i ny fane"
+                                >
+                                    <span>🔗 Åbn sag</span>
+                                </a>
+                            @endif
+                        </div>
                     </div>
 
                     @if(count($result->issues) > 0)
@@ -352,6 +373,45 @@
         </div>
     @endif
 
+    {{-- GDPR DETALJE MODAL --}}
+    @if($gdprInfo ?? null)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4">
+            <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="text-base font-bold text-slate-900">🔒 GDPR-låst Sag #{{ $gdprInfo['id'] }}</h3>
+                    <button type="button" wire:click="$set('gdprInfo', null)" class="rounded-xl p-1 text-slate-400 hover:bg-slate-100 cursor-pointer">
+                        &times;
+                    </button>
+                </div>
+
+                <dl class="space-y-2 text-xs text-slate-700">
+                    <div class="flex justify-between">
+                        <dt class="font-semibold text-slate-500">Sagsnr</dt>
+                        <dd class="font-mono">{{ $gdprInfo['sagsnr'] ?? '-' }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="font-semibold text-slate-500">Afsluttet</dt>
+                        <dd>{{ $gdprInfo['afsluttet'] }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                        <dt class="font-semibold text-slate-500">Papirkurv</dt>
+                        <dd>{{ $gdprInfo['deleted_at'] }}</dd>
+                    </div>
+                </dl>
+
+                <p class="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl p-3">
+                    Sagen er låst mod almindelig redigering og automatisk konsolidering. Behandling skal ske via GDPR-retention.
+                </p>
+
+                <div class="flex justify-end pt-2">
+                    <button type="button" wire:click="$set('gdprInfo', null)" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                        Luk
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     {{-- ANIMATED REPAIR PROGRESS MODAL --}}
     @if($showRepairModal)
         <div 
@@ -375,7 +435,7 @@
                             clearInterval(interval);
                             this.isCompleted = true;
                         }
-                    }, 450); // 450ms pr. trin for en naturlig følelse
+                    }, 450);
                 }
             }"
             class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4"
@@ -400,7 +460,7 @@
                         </div>
                     </div>
 
-                    <button type="button" wire:click="closeRepairModal" class="rounded-xl p-1 text-slate-400 hover:bg-slate-100 transition">
+                    <button type="button" wire:click="closeRepairModal" class="rounded-xl p-1 text-slate-400 hover:bg-slate-100 transition cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
@@ -432,7 +492,6 @@
                             :class="item.status === 'repaired' ? 'bg-amber-50/60 border-amber-200/60' : 'bg-slate-50/80 border-slate-100'"
                         >
                             <div class="flex items-start gap-2.5">
-                                {{-- STATUS IKON --}}
                                 <div class="mt-0.5">
                                     <template x-if="item.status === 'repaired'">
                                         <span class="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-white font-bold text-[10px]">✓</span>
@@ -448,7 +507,6 @@
                                 </div>
                             </div>
 
-                            {{-- STATUS BADGE --}}
                             <span 
                                 class="px-2 py-0.5 rounded-md font-bold text-[10px] whitespace-nowrap uppercase"
                                 :class="item.status === 'repaired' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'"
@@ -458,7 +516,7 @@
                     </template>
                 </div>
 
-                {{-- FOOTER / AVSLUTNINGSKNAP --}}
+                {{-- FOOTER / AFSLUTNINGSKNAP --}}
                 <div class="pt-4 border-t border-slate-100 flex justify-end">
                     <button
                         type="button"
@@ -470,7 +528,6 @@
                         <span x-text="isCompleted ? 'Færdig / Luk rapport' : 'Konsoliderer...'"></span>
                     </button>
                 </div>
-
             </div>
         </div>
     @endif
