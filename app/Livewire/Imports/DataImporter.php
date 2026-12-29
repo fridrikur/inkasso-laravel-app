@@ -1011,79 +1011,36 @@ class DataImporter extends Component
 
     public function runDropdownSync(): void
     {
+        $this->importError = null;
+
         try {
-            $legacySager = $this->resolveLegacySagerTable();
-            if (! $legacySager) {
-                $this->importError = 'Kunne ikke finde legacy-tabellen `sager` til synkronisering.';
-                $this->flashImportError($this->importError);
-                return;
-            }
-
-            $legacyName = trim($legacySager, '`');
-            $counts = [];
-
-            // Ryd evt. dubletter i pivot-tabeller med id-kolonne før indsættelse
-            foreach (['sager_debitor', 'sager_kreditor', 'sager_konsulent', 'sager_sagsbehandler'] as $pivot) {
-                if (Schema::hasTable($pivot) && Schema::hasColumn($pivot, 'id')) {
-                    DB::statement("
-                        DELETE t1 FROM `{$pivot}` t1
-                        JOIN `{$pivot}` t2
-                          ON t1.id > t2.id
-                         AND t1.sag_id = t2.sag_id
-                    ");
-                }
-            }
-
-            // 1. Debitorer (pivot-tabel: sager_debitor)
-            if (Schema::hasTable('sager_debitor') && Schema::hasTable('debitors') && Schema::hasColumn($legacyName, 'debitorID')) {
-                $before = DB::table('sager_debitor')->count();
-                DB::affectingStatement("
-                    INSERT INTO sager_debitor (sag_id, debitor_id, created_at, updated_at)
-                    SELECT DISTINCT
-                        sagers.id,
-                        debitors.id,
-                        NOW(),
-                        NOW()
-                    FROM sagers
-                    INNER JOIN {$legacySager} old_s
-                        ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = sagers.sagsnr COLLATE utf8mb4_unicode_ci
-                    INNER JOIN debitors
-                        ON CAST(debitors.id AS CHAR) COLLATE utf8mb4_unicode_ci
-                         = CAST(old_s.debitorID AS CHAR) COLLATE utf8mb4_unicode_ci
-                    WHERE old_s.debitorID IS NOT NULL
-                      AND TRIM(CAST(old_s.debitorID AS CHAR)) != ''
-                      AND NOT EXISTS (
-                          SELECT 1 FROM sager_debitor sd
-                          WHERE sd.sag_id = sagers.id
-                            AND sd.debitor_id = debitors.id
-                      )
-                ");
-                $after = DB::table('sager_debitor')->count();
-                $counts['sager_debitor'] = ['new' => max(0, $after - $before), 'total' => $after];
-            }
-
-            // 2. Kreditor, sagsbehandler og konsulent via Artisan-kommandoen
             $exitCode = Artisan::call('import:sync-sager-relations');
             $artisanOutput = trim(Artisan::output());
 
-            if ($exitCode !== 0) {
-                $this->importError = $artisanOutput !== '' ? $artisanOutput : 'Pivot-synkronisering fejlede.';
-                $this->flashImportError('Synkronisering fejlede: ' . $this->importError);
+            if ($exitCode !== 0 || str_contains($artisanOutput, 'Sync fejlede:')) {
+                $message = $artisanOutput !== ''
+                    ? $artisanOutput
+                    : "Synkronisering fejlede (kode {$exitCode}).";
+
+                $this->importError = $message;
+                $this->flashImportError($message);
                 return;
             }
 
             $parsed = $this->parseRelationSyncOutput($artisanOutput);
+            $counts = [];
+
             foreach ([
                 'sager_kreditor'      => $parsed['kreditor'] ?? 0,
                 'sager_sagsbehandler' => $parsed['sagsbehandler'] ?? 0,
                 'sager_konsulent'     => $parsed['konsulent'] ?? 0,
+                'sager_debitor'       => $parsed['debitor'] ?? 0,
             ] as $table => $newCount) {
                 $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
                 $counts[$table] = ['new' => $newCount, 'total' => $total];
             }
 
             $this->syncCounts = $counts;
-            $this->importError = null;
 
             $summary = 'Synkronisering fuldført: ' . collect($counts)
                 ->map(fn ($row, $t) => "{$t}: +{$row['new']} (total {$row['total']})")
@@ -1091,9 +1048,28 @@ class DataImporter extends Component
 
             $this->flashImportSuccess($summary);
         } catch (Throwable $e) {
-            $this->importError = $e->getMessage();
-            $this->flashImportError('Synkronisering fejlede: ' . $e->getMessage());
+            $message = 'Fejl ved synkronisering af relationer: ' . $e->getMessage();
+            $this->importError = $message;
+            $this->flashImportError($message);
         }
+    }
+
+    private function parseRelationSyncOutput(string $output): array
+    {
+        $result = [
+            'kreditor'      => 0,
+            'sagsbehandler' => 0,
+            'konsulent'     => 0,
+            'debitor'       => 0,
+        ];
+
+        foreach (array_keys($result) as $key) {
+            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
+                $result[$key] = (int) $matches[1];
+            }
+        }
+
+        return $result;
     }
 
     private function parseRelationSyncOutput(string $output): array
