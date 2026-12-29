@@ -2,218 +2,216 @@
 
 namespace App\Console\Commands;
 
-use Database\Seeders\DropdownDataSeeder;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
-class ImportSystemCommand extends Command
+class ImportSagersSql extends Command
 {
-    protected $signature = 'import:system
-        {--user=}
-        {--kreditor=}
-        {--konsulent=}
-        {--sagsbehandler=}
-        {--debitor=}
-        {--sager=}';
+    protected $signature = 'import:sager
+        {file : Stien til SQL filen med sager}
+        {--sync-pivot : Kør idempotent sager_debitor-sync efter import}
+        {--drop-ref : Slet kun backup-referencetabellen efter import (rører aldrig sager_bak)}';
 
-    protected $description = 'Kører komplet system-import uden dobbelt sager-sync eller automatisk sletning af dublerede sagsnumre';
+    protected $description = 'Importerer sager via RENAME-backup og MySQL rå-import til sagers';
 
     public function handle(): int
     {
-        $statusFile = storage_path('app/system_import_status.json');
-        File::ensureDirectoryExists(dirname($statusFile));
+        $filePath = $this->argument('file');
 
-        $this->writeStatus($statusFile, 'running', 5, 'Starter system-import...');
-
-        $tasks = [
-            'Kreditorer'     => ['cmd' => 'import:kreditorer',     'opt' => $this->option('kreditor')],
-            'Brugere'        => ['cmd' => 'import:users',         'opt' => $this->option('user')],
-            'Konsulenter'    => ['cmd' => 'import:konsulenter',   'opt' => $this->option('konsulent')],
-            'Sagsbehandlere' => ['cmd' => 'import:sagsbehandlere', 'opt' => $this->option('sagsbehandler')],
-            'Debitorer'      => ['cmd' => 'import:debitorer',      'opt' => $this->option('debitor')],
-            'Sager'          => ['cmd' => 'import:sager',          'opt' => $this->option('sager')],
-        ];
-
-        $outputLog = [];
-        $failedTasks = [];
-        $total = count($tasks);
-        $current = 0;
-
-        foreach ($tasks as $name => $task) {
-            $current++;
-            $progress = 5 + (int) (($current / $total) * 75);
-            $optionValue = trim((string) ($task['opt'] ?? ''));
-
-            if ($optionValue === '') {
-                continue;
-            }
-
-            $filePath = $this->resolveImportFile($optionValue);
-            $this->writeStatus($statusFile, 'running', $progress, "Importerer {$name}...", $outputLog);
-
-            if (! $filePath) {
-                $msg = "⚠️ {$name}: Fil ikke fundet i storage/ eller storage/app/ ({$optionValue})";
-                $outputLog[] = $msg;
-                $this->warn($msg);
-                Log::warning('ImportSystemCommand: Fil ikke fundet', [
-                    'task'   => $name,
-                    'option' => $optionValue,
-                ]);
-                $failedTasks[] = $name;
-                continue;
-            }
-
-            try {
-                $exitCode = Artisan::call($task['cmd'], ['file' => $filePath]);
-                $artisanOutput = trim(Artisan::output());
-
-                if ($exitCode === 0) {
-                    $outputLog[] = "✅ {$name}: Fuldført ({$optionValue})";
-                    $this->info("{$name}: Fuldført");
-                } else {
-                    $failedTasks[] = $name;
-                    $msg = "❌ {$name}: Fejlede med kode {$exitCode}";
-                    $outputLog[] = $msg;
-                    $this->error($msg);
-                    Log::error('ImportSystemCommand: Underkommando fejlede', [
-                        'task'      => $name,
-                        'cmd'       => $task['cmd'],
-                        'exit_code' => $exitCode,
-                        'output'    => $artisanOutput,
-                    ]);
-                }
-            } catch (Throwable $e) {
-                $failedTasks[] = $name;
-                $msg = "❌ {$name} exception: " . $e->getMessage();
-                $outputLog[] = $msg;
-                $this->error("Fejl i {$name}: " . $e->getMessage());
-                $this->line($e->getTraceAsString());
-                Log::error('ImportSystemCommand: Exception i underkommando', [
-                    'task'  => $name,
-                    'cmd'   => $task['cmd'],
-                    'error' => $e->getMessage(),
-                ]);
-            }
+        if (! is_file($filePath)) {
+            $this->error("Filen blev ikke fundet: {$filePath}");
+            return self::FAILURE;
         }
 
-        // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
-        $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
+        $database = config('database.connections.mysql.database');
+        $username = config('database.connections.mysql.username');
+        $password = config('database.connections.mysql.password');
+        $host     = config('database.connections.mysql.host');
+        $port     = config('database.connections.mysql.port', 3306);
+
+        $backupTable = 'sager_bak_' . date('YmdHis') . '_' . getmypid();
+        $hadExistingSager = false;
+        $fkDisabled = false;
+
         try {
-            $syncLog = $this->syncSagerDebitorPivot($failedTasks);
-            if ($syncLog !== null) {
-                $outputLog[] = $syncLog;
-                $this->info($syncLog);
+            $this->info('Trin 1: Forbereder rå SQL-import af sager...');
+
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            if (Schema::hasTable('sager')) {
+                $hadExistingSager = true;
+                DB::statement("DROP TABLE IF EXISTS `{$backupTable}`");
+                DB::statement("RENAME TABLE `sager` TO `{$backupTable}`");
             }
-        } catch (Throwable $e) {
-            $failedTasks[] = 'sager_debitor';
-            $msg = '❌ sager_debitor sync fejl: ' . $e->getMessage();
-            $outputLog[] = $msg;
-            $this->error($msg);
-            Log::error('ImportSystemCommand: sager_debitor sync fejlede', [
-                'error' => $e->getMessage(),
-            ]);
-        }
 
-        // Dropdown seeder
-        $this->writeStatus($statusFile, 'running', 92, 'Kører dropdown seeder...', $outputLog);
-        try {
-            (new DropdownDataSeeder())->run();
-            $outputLog[] = '✅ Dropdown data: Fuldført';
-        } catch (Throwable $e) {
-            $failedTasks[] = 'Dropdown data';
-            $msg = '❌ Dropdown data fejl: ' . $e->getMessage();
-            $outputLog[] = $msg;
-            Log::error('System import Dropdown seeder fejl: ' . $e->getMessage());
-        }
-
-        if (! empty($failedTasks)) {
-            $this->writeStatus(
-                $statusFile,
-                'error',
-                100,
-                'System-import afsluttede med fejl eller advarsler (' . implode(', ', array_unique($failedTasks)) . ').',
-                $outputLog
+            $command = sprintf(
+                'mysql -h %s -P %s -u %s %s %s < %s',
+                escapeshellarg((string) $host),
+                escapeshellarg((string) $port),
+                escapeshellarg((string) $username),
+                $password ? '-p' . escapeshellarg((string) $password) : '',
+                escapeshellarg((string) $database),
+                escapeshellarg((string) $filePath)
             );
 
-            return 1;
+            system($command, $resultCode);
+
+            if ($resultCode !== 0) {
+                $this->error('Fejl under rå SQL-import af sager via terminal.');
+                return self::FAILURE;
+            }
+
+            if (! Schema::hasTable('sager') || ! Schema::hasTable('sagers')) {
+                $this->error("Manglende tabel: 'sager' eller 'sagers' findes ikke.");
+                return self::FAILURE;
+            }
+
+            $this->info("Trin 2: Overfører sager fra 'sager' til 'sagers'...");
+            $this->syncSagersFromLegacyTable();
+
+            if ($this->option('sync-pivot')) {
+                $this->syncSagerDebitorIfPossible();
+            }
+
+            if ($this->option('drop-ref')) {
+                $this->warn('Trin 3: Sletter backup-referencetabellen (--drop-ref angivet)...');
+                if ($hadExistingSager && Schema::hasTable($backupTable)) {
+                    DB::statement("DROP TABLE IF EXISTS `{$backupTable}`");
+                }
+                $hadExistingSager = false;
+            } else {
+                $this->info('Trin 3: Gendanner oprindelig sager-referencetabel i finally.');
+            }
+
+            $this->info('Sager import fuldført!');
+            return self::SUCCESS;
+        } catch (Throwable $e) {
+            $this->error('Fejl ved import af sager: ' . $e->getMessage());
+            return self::FAILURE;
+        } finally {
+            try {
+                if ($hadExistingSager && Schema::hasTable($backupTable)) {
+                    DB::statement('DROP TABLE IF EXISTS `sager`');
+                    DB::statement("RENAME TABLE `{$backupTable}` TO `sager`");
+                }
+            } catch (Throwable $restoreError) {
+                $this->error("Kunne ikke gendanne {$backupTable} til sager: " . $restoreError->getMessage());
+            }
+
+            if ($fkDisabled) {
+                try {
+                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+                } catch (Throwable) {
+                    // Ignorér oprydningsfejl ved lukning
+                }
+            }
+        }
+    }
+
+    private function syncSagersFromLegacyTable(): void
+    {
+        $targetCols = Schema::getColumnListing('sagers');
+        $sourceCols = Schema::getColumnListing('sager');
+
+        $hasUnique = collect(DB::select("SHOW INDEX FROM `sagers` WHERE Column_name = 'sagsnr' AND Non_unique = 0"))->isNotEmpty();
+        if (! $hasUnique) {
+            $this->warn('Bemærk: `sagers.sagsnr` har intet UNIQUE-indeks (forretningskrav) — ON DUPLICATE KEY UPDATE vil ikke fange dubletter.');
         }
 
-        $this->writeStatus(
-            $statusFile,
-            'completed',
-            100,
-            'System-import fuldført succesfuldt!',
-            $outputLog
+        $candidates = [
+            'sagsnr'             => ['sagsnr'],
+            'afsluttet'          => ['afsluttet'],
+            'faktureret'         => ['faktureret'],
+            'betalt'             => ['betalt'],
+            'fakturadato'        => ['fakturadato'],
+            'modtaget'           => ['modtaget'],
+            'senesterapport'     => ['senesterapport'],
+            'opgivet'            => ['opgivet'],
+            'fakturanr'          => ['fakturanr'],
+            'hovedstol'          => ['hovedstol'],
+            'renter'             => ['renter'],
+            'gebyr'              => ['gebyr'],
+            'ialt'               => ['ialt'],
+            'startgebyr'         => ['startgebyr'],
+            'restgaeld_kreditor' => ['restgaeld', 'restgaeld_kreditor'],
+            'restgaeld_dkg'      => ['statistik', 'restgaeld_dkg'],
+            'indbetalt'          => ['indbetalt'],
+            'n_mdlydelse'        => ['n_mdlydelse'],
+            'stelnr'             => ['stelnr'],
+            'aktiv'              => ['aktiv'],
+            'kode'               => ['kode'],
+        ];
+
+        $insertCols = [];
+        $selectExprs = [];
+        $updateExprs = [];
+
+        foreach ($candidates as $targetCol => $sourceOptions) {
+            if (! in_array($targetCol, $targetCols, true)) {
+                continue;
+            }
+
+            foreach ($sourceOptions as $srcCol) {
+                if (in_array($srcCol, $sourceCols, true)) {
+                    $insertCols[] = "`{$targetCol}`";
+                    $selectExprs[] = "old_s.`{$srcCol}`";
+                    if ($targetCol !== 'sagsnr') {
+                        $updateExprs[] = "`{$targetCol}` = VALUES(`{$targetCol}`)";
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (empty($insertCols) || ! in_array('`sagsnr`', $insertCols, true)) {
+            $this->warn('Springer sager-overførsel over: mangler sagsnr eller fælles kolonner.');
+            return;
+        }
+
+        $insertCols[] = '`created_at`';
+        $insertCols[] = '`updated_at`';
+        $selectExprs[] = 'NOW()';
+        $selectExprs[] = 'NOW()';
+        $updateExprs[] = '`updated_at` = NOW()';
+
+        $affected = DB::affectingStatement(
+            'INSERT INTO `sagers` (' . implode(', ', $insertCols) . ') ' .
+            'SELECT ' . implode(', ', $selectExprs) . ' FROM `sager` old_s ' .
+            "WHERE old_s.sagsnr IS NOT NULL AND old_s.sagsnr != '' " .
+            'ON DUPLICATE KEY UPDATE ' . implode(', ', $updateExprs)
         );
 
-        return 0;
+        $this->info("sagers sync: {$affected} rækker indsat/opdateret.");
     }
 
-    private function resolveImportFile(string $file): ?string
+    private function syncSagerDebitorIfPossible(): void
     {
-        $relative = ltrim($file, '/\\');
-        if ($relative === '') {
-            return null;
-        }
-
-        foreach ([storage_path($relative), storage_path('app/' . $relative)] as $candidate) {
-            if (is_file($candidate)) {
-                return $candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private function writeStatus(string $statusFile, string $status, int $progress, string $message, array $log = []): void
-    {
-        $existing = [];
-        if (is_file($statusFile)) {
-            $decoded = json_decode((string) file_get_contents($statusFile), true);
-            if (is_array($decoded)) {
-                $existing = $decoded;
-            }
-        }
-
-        File::put($statusFile, json_encode(array_merge($existing, [
-            'status'     => $status,
-            'progress'   => $progress,
-            'message'    => $message,
-            'log'        => $log,
-            'updated_at' => now()->toIso8601String(),
-        ])));
-    }
-
-    private function syncSagerDebitorPivot(array &$failedTasks): ?string
-    {
-        $legacySager = $this->resolveLegacySagerTable();
-
         if (
-            ! $legacySager
+            ! Schema::hasTable('sager')
             || ! Schema::hasTable('sagers')
             || ! Schema::hasTable('debitor')
             || ! Schema::hasTable('debitors')
             || ! Schema::hasTable('sager_debitor')
             || ! Schema::hasColumn('sagers', 'sagsnr')
         ) {
-            return '⚠️ sager_debitor sync sprunget over (manglende tabel eller kolonne).';
+            $this->warn('Springer sager_debitor-sync over (manglende tabel eller kolonne).');
+            return;
         }
 
-        $sagerDebitorCol = Schema::hasColumn($this->stripBackticks($legacySager), 'debitorID')
+        $sagerDebitorCol = Schema::hasColumn('sager', 'debitorID')
             ? 'debitorID'
-            : (Schema::hasColumn($this->stripBackticks($legacySager), 'debitorid') ? 'debitorid' : null);
+            : (Schema::hasColumn('sager', 'debitorid') ? 'debitorid' : null);
 
         $refCol = Schema::hasColumn('debitor', 'debitorid')
             ? 'debitorid'
             : (Schema::hasColumn('debitor', 'debitorID') ? 'debitorID' : null);
 
         if (! $sagerDebitorCol || ! $refCol) {
-            return '⚠️ sager_debitor sync sprunget over (ingen debitorid/debitorID).';
+            $this->warn('Springer sager_debitor-sync over (ingen debitorid/debitorID).');
+            return;
         }
 
         $inserted = DB::affectingStatement("
@@ -224,9 +222,9 @@ class ImportSystemCommand extends Command
                 NOW(),
                 NOW()
             FROM sagers s
-            INNER JOIN {$legacySager} old_s
+            INNER JOIN `sager` old_s
                 ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
-            INNER JOIN debitor old_d
+            INNER JOIN `debitor` old_d
                 ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
             INNER JOIN debitors d
                 ON d.id = old_d.`{$refCol}`
@@ -240,29 +238,6 @@ class ImportSystemCommand extends Command
               )
         ");
 
-        return "✅ sager_debitor sync: {$inserted} nye koblinger.";
-    }
-
-    private function resolveLegacySagerTable(): ?string
-    {
-        $database = DB::getDatabaseName();
-
-        foreach (['Sager', 'sager', 'Sagers'] as $candidate) {
-            $exists = DB::table('information_schema.TABLES')
-                ->where('TABLE_SCHEMA', $database)
-                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
-                ->exists();
-
-            if ($exists) {
-                return "`{$candidate}`";
-            }
-        }
-
-        return null;
-    }
-
-    private function stripBackticks(string $identifier): string
-    {
-        return trim($identifier, '`');
+        $this->info("sager_debitor sync: {$inserted} nye koblinger.");
     }
 }
