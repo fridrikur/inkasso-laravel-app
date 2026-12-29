@@ -69,20 +69,45 @@ class SagTabs extends Component
             return;
         }
 
-        if (! auth()->check() || ! $this->sag?->exists) {
+        $userId = auth()->id();
+        if (! $userId || ! $this->sag?->exists) {
             return;
         }
 
-        DialogMessage::whereHas('dialog', function ($q) use ($tab) {
-            $q->where('sag_id', $this->sag->id)
-                ->where('type', $tab);
-        })
-            ->whereNull('read_at')
-            ->where(function ($q) {
-                $q->whereNull('sender_id')
-                    ->orWhere('sender_id', '!=', auth()->id());
+        $sagId = $this->sag->id;
+
+        $messageIds = DialogMessage::query()
+            ->whereHas('dialog', function ($q) use ($sagId, $tab) {
+                $q->where('sag_id', $sagId)
+                    ->where('type', $tab);
             })
-            ->update(['read_at' => now()]);
+            ->whereNull('read_at')
+            ->where(function ($q) use ($userId) {
+                $q->whereNull('sender_id')
+                    ->orWhere('sender_id', '!=', $userId);
+            })
+            ->orderBy('id')
+            ->pluck('id');
+
+        if ($messageIds->isEmpty()) {
+            return;
+        }
+
+        $now = now();
+
+        foreach ($messageIds->chunk(200) as $chunk) {
+            retry(3, function () use ($chunk, $now) {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($chunk, $now) {
+                    DialogMessage::query()
+                        ->whereIn('id', $chunk->all())
+                        ->whereNull('read_at')
+                        ->update([
+                            'read_at'    => $now,
+                            'updated_at' => $now,
+                        ]);
+                });
+            }, 100);
+        }
     }
 
     public function refreshBadges(): void
