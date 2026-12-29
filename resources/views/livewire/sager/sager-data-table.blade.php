@@ -66,7 +66,6 @@
     </div>
 
     @if($sag_smidt_i_papirkurven)
-
         <div
             x-data="{ show: true }"
             x-init="setTimeout(() => show = false, 5000)"
@@ -75,18 +74,8 @@
             class="mb-6 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-800 shadow-sm"
         >
             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
-                <svg
-                    class="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                    />
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                 </svg>
             </div>
 
@@ -94,7 +83,6 @@
                 <p class="text-sm font-bold">
                     Sagen er flyttet til papirkurven
                 </p>
-
                 <p class="mt-0.5 text-xs text-emerald-700">
                     Sagen er ikke længere aktiv, men kan findes under papirkurven.
                 </p>
@@ -106,27 +94,14 @@
                 class="shrink-0 rounded-lg p-1.5 text-emerald-500 transition hover:bg-emerald-100 hover:text-emerald-700"
                 title="Luk"
             >
-                <svg
-                    class="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 18L18 6M6 6l12 12"
-                    />
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
             </button>
         </div>
-
     @endif
 
-
     @if($sag_permanent_slettet)
-
         <div
             x-data="{ show: true }"
             x-init="setTimeout(() => show = false, 5000)"
@@ -135,18 +110,8 @@
             class="mb-6 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-emerald-800 shadow-sm"
         >
             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
-                <svg
-                    class="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 13l4 4L19 7"
-                    />
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                 </svg>
             </div>
 
@@ -154,7 +119,6 @@
                 <p class="text-sm font-bold">
                     Sagen er permanent slettet
                 </p>
-
             </div>
 
             <button
@@ -163,24 +127,12 @@
                 class="shrink-0 rounded-lg p-1.5 text-emerald-500 transition hover:bg-emerald-100 hover:text-emerald-700"
                 title="Luk"
             >
-                <svg
-                    class="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 18L18 6M6 6l12 12"
-                    />
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
             </button>
         </div>
-
     @endif
-
 
     {{-- STATUS / TILSTAND FANER --}}
     <div class="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3">
@@ -396,14 +348,14 @@
                             {{ $sag->sagsbehandler->pluck('navn')->implode(', ') ?: ($sag->sagsbehandler_navn ?? '-') }}
                         </td>
 
-                        {{-- 3. Debitor --}}
+                        {{-- 3. Debitor (Prioriterer relationen over tomme/gamle flade kolonner) --}}
                         <td class="px-6 py-4 font-medium text-slate-800">
-                            {{ $sag->debitor_navn ?? $sag->debitor->first()?->navn ?? '-' }}
+                            {{ $sag->debitor->pluck('navn')->filter()->implode(', ') ?: (filled($sag->debitor_navn) ? $sag->debitor_navn : '-') }}
                         </td>
 
-                        {{-- 4. Post nr --}}
+                        {{-- 4. Post nr (Prioriterer relationen over tomme/gamle flade kolonner) --}}
                         <td class="px-6 py-4 font-mono text-slate-600">
-                            {{ $sag->postnr ?? $sag->debitor->first()?->postnr ?? '-' }}
+                            {{ $sag->debitor->pluck('postnr')->filter()->unique()->implode(', ') ?: (filled($sag->postnr) ? $sag->postnr : '-') }}
                         </td>
 
                         {{-- 5. Kontrakttype (Henter fra ktr() relationen) --}}
@@ -464,7 +416,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-16 text-center text-slate-400">
+                        <td colspan="8" class="px-6 py-16 text-center text-slate-400">
                             <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-8 w-8 text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0a2 2 0 01-2 2H6a2 2 0 01-2-2m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m9-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
