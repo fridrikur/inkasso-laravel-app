@@ -94,6 +94,22 @@ class ImportSystemCommand extends Command
             }
         }
 
+        // Indbygget oprydning af identiske sagers-dubletter + forældreløse pivot-rækker
+        $this->writeStatus($statusFile, 'running', 82, 'Rydder dublerede sager og pivot-rester...', $outputLog);
+        try {
+            $cleanupLog = $this->cleanupDuplicateSagersAndOrphanPivots();
+            $outputLog[] = $cleanupLog;
+            $this->info($cleanupLog);
+        } catch (Throwable $e) {
+            $failedTasks[] = 'Sager oprydning';
+            $msg = '❌ Sager oprydning fejl: ' . $e->getMessage();
+            $outputLog[] = $msg;
+            $this->error($msg);
+            Log::error('ImportSystemCommand: Sager oprydning fejlede', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         // Idempotent sync af sager_debitor via legacy Sager og debitor-referencen (debitorid -> debitors.id)
         $this->writeStatus($statusFile, 'running', 85, 'Synkroniserer sager_debitor...', $outputLog);
         try {
