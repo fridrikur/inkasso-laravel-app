@@ -276,23 +276,41 @@
                         </div>
 
                         <div class="flex items-center gap-2">
-                            <span class="text-xs font-semibold text-slate-500">Health Score: <strong>{{ $result->score }}%</strong></span>
-                            @if($result->gdpr_locked ?? false)
-                                <span
-                                    class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
-                                    title="Skal behandles i GDPR retention dashboardet"
+                        <span class="text-xs font-semibold text-slate-500">Health Score: <strong>{{ $result->score }}%</strong></span>
+
+                        @if($result->gdpr_locked ?? false)
+                            <span
+                                class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
+                                title="GDPR-låst sag: må ikke konsolideres eller åbnes i almindelig sagsredigering"
+                            >
+                                🔒 GDPR Låst
+                            </span>
+
+                            @if(\Illuminate\Support\Facades\Route::has('admin.gdpr.retention'))
+                                <a
+                                    href="{{ route('admin.gdpr.retention', ['sag' => $result->sag->id]) }}"
+                                    class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5"
                                 >
-                                    🔒 GDPR Låst
-                                </span>
+                                    <span>⚖️ GDPR Retention</span>
+                                </a>
                             @else
                                 <button
                                     type="button"
-                                    wire:click="repairSag({{ $result->sag->id }})"
-                                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer"
+                                    wire:click="openGdprInfo({{ $result->sag->id }})"
+                                    class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold transition cursor-pointer"
                                 >
-                                    🔧 Konsolider
+                                    ℹ️ GDPR-detaljer
                                 </button>
                             @endif
+                        @else
+                            <button
+                                type="button"
+                                wire:click="repairSag({{ $result->sag->id }})"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer"
+                            >
+                                🔧 Konsolider
+                            </button>
+
                             <a 
                                 href="{{ route('sager.edit', $result->sag->id) }}" 
                                 target="_blank"
@@ -301,7 +319,7 @@
                             >
                                 <span>🔗 Åbn sag</span>
                             </a>
-                        </div>
+                        @endif
                     </div>
 
                     @if(count($result->issues) > 0)
