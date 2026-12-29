@@ -974,15 +974,6 @@ class DataImporter extends Component
             session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
         }
     }
-
-    public function render()
-    {
-        return view('imports.data-importer', [
-            'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
-            'checklist' => $this->getSystemImportChecklistProperty(),
-        ]);
-    }
-
     public function runDropdownSync(): void
     {
         $this->importError = null;
@@ -1004,13 +995,21 @@ class DataImporter extends Component
             $parsed = $this->parseRelationSyncOutput($artisanOutput);
             $counts = [];
 
-            foreach ([
-                'sager_kreditor'      => $parsed['kreditor'] ?? 0,
-                'sager_sagsbehandler' => $parsed['sagsbehandler'] ?? 0,
-                'sager_konsulent'     => $parsed['konsulent'] ?? 0,
-                'sager_debitor'       => $parsed['debitor'] ?? 0,
-            ] as $table => $newCount) {
-                $total = Schema::hasTable($table) ? DB::table($table)->count() : 0;
+            $pivotMap = [
+                'sager_kreditor'      => 'kreditor',
+                'sager_debitor'       => 'debitor',
+                'sager_konsulent'     => 'konsulent',
+                'sager_sagsbehandler' => 'sagsbehandler',
+                'sager_status'        => 'status',
+                'sager_afslutning'    => 'afslutning',
+                'sager_bemaerkning'   => 'bemaerkning',
+                'sager_ktr'           => 'ktr',
+                'sager_udlaeg'        => 'udlaeg',
+            ];
+
+            foreach ($pivotMap as $table => $outputKey) {
+                $newCount = $parsed[$outputKey] ?? 0;
+                $total = Schema::hasTable($table) ? (int) DB::table($table)->count() : 0;
                 $counts[$table] = ['new' => $newCount, 'total' => $total];
             }
 
@@ -1021,11 +1020,37 @@ class DataImporter extends Component
                 ->implode(' · ');
 
             $this->flashImportSuccess($summary);
+
+            $checklist = $this->getSystemImportChecklistProperty();
+            $this->dropLegacyTablesIfComplete($checklist);
         } catch (Throwable $e) {
             $message = 'Fejl ved synkronisering af relationer: ' . $e->getMessage();
             $this->importError = $message;
             $this->flashImportError($message);
         }
+    }
+
+    private function parseRelationSyncOutput(string $output): array
+    {
+        $result = [
+            'kreditor'      => 0,
+            'sagsbehandler' => 0,
+            'konsulent'     => 0,
+            'debitor'       => 0,
+            'status'        => 0,
+            'afslutning'    => 0,
+            'bemaerkning'   => 0,
+            'ktr'           => 0,
+            'udlaeg'        => 0,
+        ];
+
+        foreach (array_keys($result) as $key) {
+            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
+                $result[$key] = (int) $matches[1];
+            }
+        }
+
+        return $result;
     }
 
     private function syncAfterSystemImport(string $runKey): void
@@ -1051,24 +1076,6 @@ class DataImporter extends Component
             $this->systemFlashMessage = trim($previousFlash . ($summary ? '<br>' . $summary : ''));
             $this->systemFlashType = $previousType ?: 'success';
         }
-    }
-
-    private function parseRelationSyncOutput(string $output): array
-    {
-        $result = [
-            'kreditor'      => 0,
-            'sagsbehandler' => 0,
-            'konsulent'     => 0,
-            'debitor'       => 0,
-        ];
-
-        foreach (array_keys($result) as $key) {
-            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
-                $result[$key] = (int) $matches[1];
-            }
-        }
-
-        return $result;
     }
 
     private function resolveStorageFile(?string $file): ?string
@@ -1193,6 +1200,11 @@ class DataImporter extends Component
             'sager_debitor'       => $this->safeTableCount('sager_debitor'),
             'sager_konsulent'     => $this->safeTableCount('sager_konsulent'),
             'sager_sagsbehandler' => $this->safeTableCount('sager_sagsbehandler'),
+            'sager_status'        => $this->safeTableCount('sager_status'),
+            'sager_bemaerkning'   => $this->safeTableCount('sager_bemaerkning'),
+            'sager_afslutning'    => $this->safeTableCount('sager_afslutning'),
+            'sager_ktr'           => $this->safeTableCount('sager_ktr'),
+            'sager_udlaeg'        => $this->safeTableCount('sager_udlaeg'),
         ];
 
         $missingPivots = collect($pivotTables)
@@ -1201,12 +1213,19 @@ class DataImporter extends Component
             ->values()
             ->all();
 
+        $totalPivots     = count($pivotTables);
+        $completedPivots = $totalPivots - count($missingPivots);
+
+        $totalAll     = $total + $totalPivots;
+        $completedAll = $completed + $completedPivots;
+        $percentage   = $totalAll > 0 ? (int) round(($completedAll / $totalAll) * 100) : 0;
+
         return [
             'steps'            => $steps,
             'completed_count'  => $completed,
             'total_count'      => $total,
             'percentage'       => $percentage,
-            'is_complete'      => $completed === $total,
+            'is_complete'      => ($completed === $total) && ($missingPivots === []),
             'missing_steps'    => $missingSteps,
             'pivot_tables'     => $pivotTables,
             'missing_pivots'   => $missingPivots,
@@ -1220,5 +1239,55 @@ class DataImporter extends Component
         } catch (Throwable) {
             return 0;
         }
+    }
+
+    private function dropLegacyTablesIfComplete(array $checklist): void
+    {
+        $stepsComplete  = ($checklist['completed_count'] ?? 0) === ($checklist['total_count'] ?? 0);
+        $pivotsComplete = empty($checklist['missing_pivots'] ?? []);
+
+        if (! ($checklist['is_complete'] ?? false) || ! $stepsComplete || ! $pivotsComplete) {
+            return;
+        }
+
+        $database = DB::getDatabaseName();
+        $dropped  = [];
+
+        $legacyCandidates = [
+            'Sager', 'sager', 'Sagers',
+            'debitor', 'Debitor',
+        ];
+
+        foreach ($legacyCandidates as $candidate) {
+            $exists = DB::table('information_schema.TABLES')
+                ->where('TABLE_SCHEMA', $database)
+                ->whereRaw('BINARY TABLE_NAME = ?', [$candidate])
+                ->exists();
+
+            if ($exists) {
+                $rowCount = (int) DB::table($candidate)->count();
+                Schema::dropIfExists($candidate);
+                $dropped[] = "{$candidate} ({$rowCount} rækker)";
+            }
+        }
+
+        if ($dropped !== []) {
+            Log::info('Legacy-tabeller slettet efter 100% import og alle 9 pivot-tabeller', [
+                'tables' => $dropped,
+            ]);
+
+            $msg = '🧹 Legacy-tabeller slettet (' . implode(', ', $dropped) . '), da import og alle 9 pivot-tabeller er på 100%.';
+            $this->systemFlashMessage = trim(
+                ($this->systemFlashMessage ? $this->systemFlashMessage . '<br>' : '') . $msg
+            );
+        }
+    }
+
+    public function render()
+    {
+        return view('imports.data-importer', [
+            'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
+            'checklist' => $this->getSystemImportChecklistProperty(),
+        ]);
     }
 }

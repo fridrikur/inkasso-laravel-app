@@ -795,19 +795,27 @@ UBRUGTE / UDGÅEDE FELTER:
             </div>
 
             @if(!empty($syncCounts))
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
                     @foreach([
-                        'sager_debitor'       => 'Debitorer (sager_debitor)',
                         'sager_kreditor'      => 'Kreditorer (sager_kreditor)',
+                        'sager_debitor'       => 'Debitorer (sager_debitor)',
                         'sager_konsulent'     => 'Konsulenter (sager_konsulent)',
                         'sager_sagsbehandler' => 'Sagsbehandlere (sager_sagsbehandler)',
+                        'sager_status'        => 'Status (sager_status)',
+                        'sager_afslutning'    => 'Afslutning (sager_afslutning)',
+                        'sager_bemaerkning'   => 'Bemærkning (sager_bemaerkning)',
+                        'sager_ktr'           => 'KTR (sager_ktr)',
+                        'sager_udlaeg'        => 'Udlæg (sager_udlaeg)',
                     ] as $table => $label)
-                        @php $row = $syncCounts[$table] ?? ['new' => 0, 'total' => 0]; @endphp
                         <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
                             <div class="text-[11px] font-bold text-slate-700">{{ $label }}</div>
                             <div class="mt-1 flex items-baseline justify-between">
-                                <span class="text-xs font-mono text-emerald-700 font-bold">+{{ number_format($row['new']) }} nye</span>
-                                <span class="text-[11px] font-mono text-slate-500">Total: {{ number_format($row['total']) }}</span>
+                                <span class="text-xs font-mono text-emerald-700 font-bold">
+                                    +{{ number_format((int) ($syncCounts[$table]['new'] ?? 0)) }} nye
+                                </span>
+                                <span class="text-[11px] font-mono text-slate-500">
+                                    Total: {{ number_format((int) ($syncCounts[$table]['total'] ?? 0)) }}
+                                </span>
                             </div>
                         </div>
                     @endforeach
