@@ -1303,76 +1303,13 @@ class DataImporter extends Component
 
     private function importDokumenterSync(): string
     {
-        if (! Schema::hasTable('file_records') || ! Schema::hasTable('dokumenter')) {
-            return '⚠️ Dokumenter: `file_records` eller `dokumenter` mangler — sprunget over.';
+        $res = $this->importDokumenterWithLegacyFallback();
+
+        if ($res['ok']) {
+            return "✅ Dokumenter (synkron): {$res['inserted']} nye rækker.";
         }
 
-        $legacySager = $this->resolveLegacySagerTable();
-        $fkDisabled = false;
-
-        try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            $fkDisabled = true;
-
-            if ($legacySager) {
-                $inserted = DB::affectingStatement("
-                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
-                    SELECT DISTINCT
-                        sagers.id AS sag_id,
-                        file_records.file_name,
-                        CONCAT('/storage/', file_records.file_name) AS file_path,
-                        file_records.file_size,
-                        file_records.uploaded_date,
-                        NOW() AS created_at,
-                        NOW() AS updated_at
-                    FROM file_records
-                    INNER JOIN {$legacySager} old_s
-                        ON CONVERT(old_s.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                        = CONVERT(file_records.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                    INNER JOIN sagers
-                        ON CONVERT(sagers.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                        = CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
-                    WHERE NOT EXISTS (
-                        SELECT 1
-                        FROM dokumenter d
-                        WHERE d.sag_id = sagers.id
-                        AND d.file_name = file_records.file_name
-                    )
-                ");
-            } elseif (Schema::hasColumn('sagers', 'pnummer')) {
-                $inserted = DB::affectingStatement("
-                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
-                    SELECT DISTINCT
-                        sagers.id AS sag_id,
-                        file_records.file_name,
-                        CONCAT('/storage/', file_records.file_name) AS file_path,
-                        file_records.file_size,
-                        file_records.uploaded_date,
-                        NOW() AS created_at,
-                        NOW() AS updated_at
-                    FROM file_records
-                    INNER JOIN sagers
-                        ON sagers.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
-                    WHERE NOT EXISTS (
-                        SELECT 1
-                        FROM dokumenter d
-                        WHERE d.sag_id = sagers.id
-                          AND d.file_name = file_records.file_name
-                    )
-                ");
-            } else {
-                return '⚠️ Dokumenter: Legacy `sager` mangler og `sagers.pnummer` findes ikke — sprunget over.';
-            }
-
-            return "✅ Dokumenter (synkron): {$inserted} nye rækker.";
-        } catch (Throwable $e) {
-            Log::error('importDokumenterSync fejlede: ' . $e->getMessage());
-            return '❌ Dokumenter (synkron) fejl: ' . $e->getMessage();
-        } finally {
-            if ($fkDisabled) {
-                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            }
-        }
+        return "⚠️ Dokumenter: {$res['message']} — sprunget over.";
     }
 
     private function importDokumenterWithLegacyFallback(): array
@@ -1437,14 +1374,17 @@ class DataImporter extends Component
                         NOW() AS updated_at
                     FROM file_records
                     INNER JOIN {$legacySager} old_s
-                        ON old_s.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                        ON CONVERT(old_s.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                         = CONVERT(file_records.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     INNER JOIN sagers
-                        ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
+                        ON CONVERT(sagers.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                         = CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     WHERE NOT EXISTS (
                         SELECT 1
                         FROM dokumenter d
                         WHERE d.sag_id = sagers.id
-                        AND d.file_name = file_records.file_name
+                          AND CONVERT(d.file_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                             = CONVERT(file_records.file_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     )
                 ");
             } else {
@@ -1460,12 +1400,14 @@ class DataImporter extends Component
                         NOW() AS updated_at
                     FROM file_records
                     INNER JOIN sagers
-                        ON sagers.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                        ON CONVERT(sagers.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                         = CONVERT(file_records.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     WHERE NOT EXISTS (
                         SELECT 1
                         FROM dokumenter d
                         WHERE d.sag_id = sagers.id
-                        AND d.file_name = file_records.file_name
+                          AND CONVERT(d.file_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                             = CONVERT(file_records.file_name USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     )
                 ");
             }
