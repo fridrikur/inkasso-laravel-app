@@ -13,7 +13,8 @@ class ImportDebitorsSql extends Command
         {file : Stien til SQL filen med debitorer}
         {--sync-pivot : Kør idempotent sager_debitor-sync efter import (hvis Sager/sager findes)}
         {--drop-ref : Slet kun backup-referencetabellen efter import (rører aldrig Sager)}
-        {--include-orphans : Importér også debitorer der ikke er tilknyttet nogen sag}';
+        {--include-orphans : Importér også debitorer der ikke er tilknyttet nogen sag}
+        {--prune-orphans : Slet debitorer fra debitors der ikke findes i sager_debitor (efter sync)}';
 
     protected $description = 'Importerer debitorer via RENAME-backup og MySQL rå-import til debitors (som standard kun sags-tilknyttede)';
 
@@ -144,6 +145,10 @@ class ImportDebitorsSql extends Command
                 $this->syncSagerDebitorIfPossible();
             }
 
+            if ($this->option('prune-orphans')) {
+                $this->pruneUnlinkedDebitors();
+            }
+
             if ($this->option('drop-ref')) {
                 $this->warn('Trin 3: Sletter backup-referencetabellen (--drop-ref angivet)...');
                 if ($hadExistingDebitor && Schema::hasTable($backupTable)) {
@@ -252,5 +257,51 @@ class ImportDebitorsSql extends Command
         ");
 
         $this->info("sager_debitor sync: {$inserted} nye koblinger.");
+    }
+
+    private function pruneUnlinkedDebitors(): int
+    {
+        if (! Schema::hasTable('debitors') || ! Schema::hasTable('sager_debitor')) {
+            $this->warn('Springer --prune-orphans over (debitors eller sager_debitor mangler).');
+            return 0;
+        }
+
+        $pivotCount = (int) DB::table('sager_debitor')->count();
+        if ($pivotCount === 0) {
+            $this->warn('Springer --prune-orphans over (sager_debitor er tom — forhindrer utilsigtet sletning).');
+            return 0;
+        }
+
+        $fkDisabled = false;
+        $deleted = 0;
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            do {
+                $batch = DB::affectingStatement("
+                    DELETE d
+                    FROM debitors d
+                    LEFT JOIN sager_debitor sd ON sd.debitor_id = d.id
+                    WHERE sd.debitor_id IS NULL
+                    LIMIT 2000
+                ");
+
+                $deleted += (int) $batch;
+            } while ($batch > 0);
+        } finally {
+            if ($fkDisabled) {
+                try {
+                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+                } catch (Throwable) {
+                    // Ignorér oprydningsfejl ved lukning
+                }
+            }
+        }
+
+        $this->info("Orphan-oprydning (--prune-orphans): slettede {$deleted} debitorer uden kobling i sager_debitor.");
+
+        return $deleted;
     }
 }

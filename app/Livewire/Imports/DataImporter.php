@@ -221,43 +221,6 @@ class DataImporter extends Component
         }
     }
 
-    private function syncAfterSystemImport(string $runKey): void
-    {
-        $previousFlash = $this->systemFlashMessage;
-        $previousType  = $this->systemFlashType;
-
-        $this->systemImportProgress = 88;
-        $this->systemImportMessage  = 'Importerer dialoger...';
-        $dialogMsg = $this->importDialogerSync();
-        $this->systemImportLog[] = $dialogMsg;
-
-        $this->systemImportProgress = 92;
-        $this->systemImportMessage  = 'Importerer dokumenter...';
-        $dokMsg = $this->importDokumenterSync();
-        $this->systemImportLog[] = $dokMsg;
-
-        $lockKey = "data_importer_synced_{$runKey}";
-        if (Cache::add($lockKey, true, now()->addMinutes(30))) {
-            $this->systemImportProgress = 96;
-            $this->systemImportMessage  = 'Synkroniserer relationer...';
-            $this->runDropdownSync();
-        }
-
-        $checklist = $this->getSystemImportChecklistProperty();
-        $this->dropLegacyTablesIfComplete($checklist);
-
-        $summary = session('success') ?? '';
-        $parts = array_filter([$previousFlash, $dialogMsg, $dokMsg, $summary]);
-        $this->systemFlashMessage = implode('<br>', array_map('e', $parts));
-        $this->systemFlashType = $this->importError ? 'error' : ($previousType ?: 'success');
-        $this->systemImportProgress = 100;
-        $this->systemImportMessage  = 'System-import fuldført!';
-
-        if (! $this->importError) {
-            SystemSetting::markSystemImportCompleted();
-        }
-    }
-
     public function runDropdownSync(): void
     {
         $this->importError = null;
@@ -697,6 +660,129 @@ class DataImporter extends Component
         app(ToastService::class)->error($message);
     }
 
+    private function pruneUnlinkedDebitors(): int
+    {
+        if (! Schema::hasTable('debitors') || ! Schema::hasTable('sager_debitor')) {
+            $this->warn('Springer orphan-oprydning over (debitors eller sager_debitor mangler).');
+            return 0;
+        }
+
+        $pivotCount = (int) DB::table('sager_debitor')->count();
+        if ($pivotCount === 0) {
+            $this->warn('Springer orphan-oprydning over (sager_debitor er tom — forhindrer utilsigtet sletning).');
+            return 0;
+        }
+
+        $deleted = 0;
+
+        do {
+            $batch = DB::affectingStatement("
+                DELETE d
+                FROM debitors d
+                LEFT JOIN sager_debitor sd ON sd.debitor_id = d.id
+                WHERE sd.debitor_id IS NULL
+                LIMIT 2000
+            ");
+
+            $deleted += (int) $batch;
+        } while ($batch > 0);
+
+        $this->info("Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.");
+
+        return $deleted;
+    }
+
+    private function syncAfterSystemImport(string $runKey): void
+    {
+        $previousFlash = $this->systemFlashMessage;
+        $previousType  = $this->systemFlashType;
+
+        $this->systemImportProgress = 88;
+        $this->systemImportMessage  = 'Importerer dialoger...';
+        $dialogMsg = $this->importDialogerSync();
+        $this->systemImportLog[] = $dialogMsg;
+
+        $this->systemImportProgress = 92;
+        $this->systemImportMessage  = 'Importerer dokumenter...';
+        $dokMsg = $this->importDokumenterSync();
+        $this->systemImportLog[] = $dokMsg;
+
+        $lockKey = "data_importer_synced_{$runKey}";
+        if (Cache::add($lockKey, true, now()->addMinutes(30))) {
+            $this->systemImportProgress = 96;
+            $this->systemImportMessage  = 'Synkroniserer relationer...';
+            $this->runDropdownSync();
+        }
+
+        // HÉR: efter import:sync-sager-relations (runDropdownSync), før tjekliste & dropLegacyTablesIfComplete
+        $pruneMsg = null;
+        if (! $this->importError) {
+            $this->systemImportProgress = 98;
+            $this->systemImportMessage  = 'Rydder ulinkede debitorer...';
+            $pruneMsg = $this->pruneUnlinkedDebitorsAfterSync();
+            $this->systemImportLog[] = $pruneMsg;
+        }
+
+        $checklist = $this->getSystemImportChecklistProperty();
+        $this->dropLegacyTablesIfComplete($checklist);
+
+        $summary = session('success') ?? '';
+        $parts = array_filter([$previousFlash, $dialogMsg, $dokMsg, $pruneMsg, $summary]);
+        $this->systemFlashMessage = implode('<br>', array_map('e', $parts));
+        $this->systemFlashType = $this->importError ? 'error' : ($previousType ?: 'success');
+        $this->systemImportProgress = 100;
+        $this->systemImportMessage  = 'System-import fuldført!';
+
+        if (! $this->importError) {
+            SystemSetting::markSystemImportCompleted();
+        }
+    }
+
+    private function pruneUnlinkedDebitorsAfterSync(): string
+    {
+        if (! Schema::hasTable('debitors') || ! Schema::hasTable('sager_debitor')) {
+            return '⚠️ Orphan-oprydning: sprunget over (debitors eller sager_debitor mangler).';
+        }
+
+        $pivotCount = (int) DB::table('sager_debitor')->count();
+        if ($pivotCount === 0) {
+            return '⚠️ Orphan-oprydning: sprunget over (sager_debitor er tom).';
+        }
+
+        $fkDisabled = false;
+        $deleted = 0;
+
+        try {
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            do {
+                $batch = DB::affectingStatement("
+                    DELETE d
+                    FROM debitors d
+                    LEFT JOIN sager_debitor sd ON sd.debitor_id = d.id
+                    WHERE sd.debitor_id IS NULL
+                    LIMIT 2000
+                ");
+
+                $deleted += (int) $batch;
+            } while ($batch > 0);
+        } catch (Throwable $e) {
+            Log::error('pruneUnlinkedDebitorsAfterSync fejlede: ' . $e->getMessage());
+            return '❌ Orphan-oprydning fejlede: ' . $e->getMessage();
+        } finally {
+            if ($fkDisabled) {
+                try {
+                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
+                } catch (Throwable) {
+                    // Ignorér oprydningsfejl ved lukning
+                }
+            }
+        }
+
+        return "🧹 Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.";
+    }
+    
     public function render()
     {
         return view('imports.data-importer', [
