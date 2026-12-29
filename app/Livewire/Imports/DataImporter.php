@@ -1327,14 +1327,16 @@ class DataImporter extends Component
                         NOW() AS updated_at
                     FROM file_records
                     INNER JOIN {$legacySager} old_s
-                        ON old_s.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                        ON CONVERT(old_s.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                        = CONVERT(file_records.pnummer USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     INNER JOIN sagers
-                        ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
+                        ON CONVERT(sagers.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
+                        = CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
                     WHERE NOT EXISTS (
                         SELECT 1
                         FROM dokumenter d
                         WHERE d.sag_id = sagers.id
-                          AND d.file_name = file_records.file_name
+                        AND d.file_name = file_records.file_name
                     )
                 ");
             } elseif (Schema::hasColumn('sagers', 'pnummer')) {
