@@ -1072,23 +1072,7 @@ class DataImporter extends Component
         return $result;
     }
 
-    private function parseRelationSyncOutput(string $output): array
-    {
-        $result = [
-            'kreditor'      => 0,
-            'sagsbehandler' => 0,
-            'konsulent'     => 0,
-        ];
-
-        foreach (['kreditor', 'sagsbehandler', 'konsulent'] as $key) {
-            if (preg_match('/\b' . $key . ':\s*(\d+)/i', $output, $matches)) {
-                $result[$key] = (int) $matches[1];
-            }
-        }
-
-        return $result;
-    }
-
+    
     private function syncSagerRelationPivots(string $legacySager): array
     {
         $legacyName = trim($legacySager, '`');
