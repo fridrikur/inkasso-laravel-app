@@ -1061,54 +1061,35 @@ class DataImporter extends Component
 
     private function syncAfterSystemImport(string $runKey): void
     {
-        $lockKey = "data_importer_synced_{$runKey}";
-        if (! Cache::add($lockKey, true, now()->addMinutes(30))) {
-            return;
-        }
-
         $previousFlash = $this->systemFlashMessage;
-        $previousType = $this->systemFlashType;
+        $previousType  = $this->systemFlashType;
 
-        // 1. Kør dialoger og dokumenter MENS legacy `sager` stadig findes
         $this->systemImportProgress = 88;
-        $this->systemImportMessage = 'Importerer dialoger...';
+        $this->systemImportMessage  = 'Importerer dialoger...';
         $dialogMsg = $this->importDialogerSync();
         $this->systemImportLog[] = $dialogMsg;
 
         $this->systemImportProgress = 92;
-        $this->systemImportMessage = 'Importerer dokumenter...';
+        $this->systemImportMessage  = 'Importerer dokumenter...';
         $dokMsg = $this->importDokumenterSync();
         $this->systemImportLog[] = $dokMsg;
 
-        // 2. Kør pivot-sync
-        $this->systemImportProgress = 96;
-        $this->systemImportMessage = 'Synkroniserer relationer...';
-        $this->runDropdownSync();
+        $lockKey = "data_importer_synced_{$runKey}";
+        if (Cache::add($lockKey, true, now()->addMinutes(30))) {
+            $this->systemImportProgress = 96;
+            $this->systemImportMessage  = 'Synkroniserer relationer...';
+            $this->runDropdownSync();
+        }
 
-        // 3. Ryd kun legacy-tabeller op til allersidst
         $checklist = $this->getSystemImportChecklistProperty();
         $this->dropLegacyTablesIfComplete($checklist);
 
-        if ($this->importError) {
-            $this->systemFlashMessage = trim(
-                ($previousFlash ? $previousFlash . '<br>' : '')
-                . e($dialogMsg) . '<br>' . e($dokMsg) . '<br>'
-                . 'Pivot-synkronisering fejlede: ' . e($this->importError)
-            );
-            $this->systemFlashType = 'error';
-        } elseif ($previousFlash) {
-            $summary = session('success') ?? '';
-            $this->systemFlashMessage = trim(
-                $previousFlash . '<br>'
-                . e($dialogMsg) . '<br>'
-                . e($dokMsg)
-                . ($summary ? '<br>' . $summary : '')
-            );
-            $this->systemFlashType = $previousType ?: 'success';
-        }
-
+        $summary = session('success') ?? '';
+        $parts = array_filter([$previousFlash, $dialogMsg, $dokMsg, $summary]);
+        $this->systemFlashMessage = implode('<br>', array_map('e', $parts));
+        $this->systemFlashType = $this->importError ? 'error' : ($previousType ?: 'success');
         $this->systemImportProgress = 100;
-        $this->systemImportMessage = 'System-import fuldført!';
+        $this->systemImportMessage  = 'System-import fuldført!';
     }
 
     private function resolveStorageFile(?string $file): ?string
@@ -1323,19 +1304,14 @@ class DataImporter extends Component
             return "⚠️ Dialoger: Fil ikke fundet ({$this->dialogFile}) — sprunget over.";
         }
 
-        $sagerFilePath = $this->resolveStorageFile($this->sagerFile);
-        if (! $this->resolveLegacySagerTable() && ! $sagerFilePath && ! Schema::hasColumn('sagers', 'pnummer')) {
-            return '⚠️ Dialoger: Legacy `sager` mangler, `sagers.pnummer` findes ikke, og sager-filen blev ikke fundet — sprunget over.';
+        $params = ['--file' => $filePath];
+        if ($sagerFilePath = $this->resolveStorageFile($this->sagerFile)) {
+            $params['--sager-file'] = $sagerFilePath;
         }
 
         try {
-            $params = ['--file' => $filePath];
-            if ($sagerFilePath) {
-                $params['--sager-file'] = $sagerFilePath;
-            }
-
             $exitCode = Artisan::call('import:dialoger', $params);
-            $output = trim(Artisan::output());
+            $output   = trim(Artisan::output());
 
             if ($exitCode === 0) {
                 return '✅ Dialoger (synkron): Fuldført' . ($output !== '' ? " ({$output})" : '');
