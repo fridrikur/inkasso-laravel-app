@@ -47,7 +47,7 @@ class ImportDialogsCommand extends Command
                 return 1;
             }
 
-            DB::statement('DROP TABLE IF EXISTS `dialog`;');
+            $this->dropTableOrView('dialog');
 
             if (! $this->importSqlFile($filePath, $dbConfig, $err)) {
                 $this->error($err);
@@ -69,6 +69,10 @@ class ImportDialogsCommand extends Command
         $legacySager = $this->resolveLegacySagerTable();
         $createdTempLegacySager = false;
 
+        if (! $legacySager && Schema::hasTable('sager')) {
+            $legacySager = '`sager`';
+        }
+
         if (! $legacySager) {
             $sagerSqlPath = $this->resolveStorageFile((string) $this->option('sager-file'));
             if (! $sagerSqlPath) {
@@ -81,13 +85,16 @@ class ImportDialogsCommand extends Command
             $this->info("Legacy sager-tabel mangler. Indlæser midlertidigt {$sagerSqlPath}...");
             $this->writeStatus($statusFile, 'running', 30, 'Indlæser dkgsager.sql til pnummer-match...');
 
+            // Sikrer mod 1050 hvis der ligger en rest eller et view fra et tidligere run
+            $this->dropTableOrView('sager');
+
             if (! $this->importSqlFile($sagerSqlPath, $dbConfig, $err)) {
                 $this->error($err);
                 $this->writeStatus($statusFile, 'error', 0, $err);
                 return 1;
             }
 
-            $legacySager = $this->resolveLegacySagerTable();
+            $legacySager = $this->resolveLegacySagerTable() ?? (Schema::hasTable('sager') ? '`sager`' : null);
             $createdTempLegacySager = (bool) $legacySager;
 
             if (! $legacySager) {
@@ -99,13 +106,14 @@ class ImportDialogsCommand extends Command
         }
 
         // 3. Opret nødvendige indekser for hurtige joins
-        $this->info('Opretter indekser på rå dialog- og sager-tabel...');
+        $this->info('Opretter indekser på rå dialog-, sager- og sagers-tabel...');
         $this->writeStatus($statusFile, 'running', 40, 'Opretter indekser...');
 
         try { DB::statement('ALTER TABLE `dialog` ADD INDEX idx_dialog_token (token(50))'); } catch (Throwable) {}
         try { DB::statement('ALTER TABLE `dialog` ADD INDEX idx_dialog_dialogid (dialogID)'); } catch (Throwable) {}
         try { DB::statement("ALTER TABLE {$legacySager} ADD INDEX idx_legacy_sager_pnummer (pnummer(50))"); } catch (Throwable) {}
         try { DB::statement("ALTER TABLE {$legacySager} ADD INDEX idx_legacy_sager_sagsnr (sagsnr(50))"); } catch (Throwable) {}
+        try { DB::statement('ALTER TABLE `sagers` ADD INDEX idx_sagers_sagsnr (sagsnr(50))'); } catch (Throwable) {}
 
         // 4. Nulstil produktionstabeller og overfør dialoger
         $this->info('Nulstiller eksisterende dialog-tabeller...');
@@ -188,8 +196,9 @@ class ImportDialogsCommand extends Command
             return 1;
         } finally {
             if ($createdTempLegacySager && $legacySager) {
+                $tableName = $this->stripBackticks($legacySager);
                 try {
-                    Schema::dropIfExists($this->stripBackticks($legacySager));
+                    $this->dropTableOrView($tableName);
                     $this->info("Ryddede midlertidig legacy-tabel {$legacySager} op.");
                 } catch (Throwable $e) {
                     $this->warn("Kunne ikke slette midlertidig {$legacySager}: " . $e->getMessage());
@@ -207,6 +216,16 @@ class ImportDialogsCommand extends Command
         $this->info('Dialoger blev importeret og mappet succesfuldt!');
         $this->writeStatus($statusFile, 'completed', 100, 'Dialoger blev importeret succesfuldt!');
         return 0;
+    }
+
+    private function dropTableOrView(string $identifier): void
+    {
+        $clean = $this->stripBackticks($identifier);
+        try {
+            DB::statement("DROP TABLE IF EXISTS `{$clean}`");
+        } catch (Throwable) {
+            DB::statement("DROP VIEW IF EXISTS `{$clean}`");
+        }
     }
 
     private function importSqlFile(string $filePath, array $dbConfig, ?string &$error): bool
