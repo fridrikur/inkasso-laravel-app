@@ -100,12 +100,18 @@
         </div>
     </div>
 
-    {{-- TOAST-BESKEDER --}}
-    {{-- KUN TIL BAGGRUNDSIMPORT (checkSystemImportStatus) --}}
-    @if (!empty($systemFlashMessage))
-        <div class="p-4 {{ $systemFlashType === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900' }} border rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
-            <span class="text-base">{{ $systemFlashType === 'success' ? '✅' : '⚠️' }}</span>
+    {{-- KUN GRØN SUCCES-BESKED FOROVEN (FEJL/ADVARSLER VISES I MODAL) --}}
+    @if (!empty($systemFlashMessage) && $systemFlashType === 'success')
+        <div class="p-4 bg-emerald-50 border-emerald-300 text-emerald-900 border rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
+            <span class="text-base">✅</span>
             <div class="flex-1">{!! $systemFlashMessage !!}</div>
+        </div>
+    @endif
+
+    @if (session()->has('success'))
+        <div class="p-4 bg-emerald-50 border-emerald-300 text-emerald-900 border rounded-2xl text-xs font-bold shadow-sm flex items-center gap-3">
+            <span class="text-base">✅</span>
+            <div class="flex-1">{!! session('success') !!}</div>
         </div>
     @endif
 
@@ -222,6 +228,10 @@
                 </div>
             </div>
 
+            @php
+                $activeBlockers = $importBlockers ?? [];
+            @endphp
+
             <div class="pt-2 flex items-center justify-between gap-4 flex-wrap">
                 <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
                     <input
@@ -236,8 +246,8 @@
                 <button
                     type="button"
                     wire:click="runSystemImport"
-                    @if($isImportingSystem) disabled @endif
-                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    @if($isImportingSystem || !empty($activeBlockers)) disabled @endif
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <span @if($isImportingSystem) style="display:none;" @endif>Start komplet system-import 🚀</span>
                     <span @unless($isImportingSystem) style="display:none;" @endunless>Importerer data... ⏳</span>
@@ -857,20 +867,75 @@ UBRUGTE / UDGÅEDE FELTER:
         </div>
     </div>
 
-    @if (session()->has('success') || session()->has('error'))
-        @php $isErr = session()->has('error'); @endphp
-        <div class="p-4 {{ $isErr ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-emerald-50 border-emerald-300 text-emerald-900' }} border rounded-2xl text-xs font-bold shadow-sm">
-            {!! session($isErr ? 'error' : 'success') !!}
-        </div>
-    @endif
+    {{-- ========================================== --}}
+    {{-- SAMLET FEJL / ADVARSEL MODAL               --}}
+    {{-- ========================================== --}}
+    @php
+        $modalErrorText = null;
+        if (!empty($importError)) {
+            $modalErrorText = $importError;
+        } elseif (!empty($systemFlashMessage) && $systemFlashType !== 'success') {
+            $modalErrorText = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", $systemFlashMessage));
+        } elseif (session()->has('error')) {
+            $modalErrorText = strip_tags(str_replace(['<br>', '<br/>', '<br />'], "\n", (string) session('error')));
+        }
+        $hasModalError = !empty($modalErrorText);
+    @endphp
 
-    @if($importError)
-        <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800 space-y-2">
-            <div class="flex items-center justify-between">
-                <span class="font-bold">Import fejlede</span>
-                <button type="button" wire:click="$set('importError', null)" class="underline cursor-pointer">Luk</button>
+    @if($hasModalError)
+        <div
+            x-data="{ open: true }"
+            x-show="open"
+            x-cloak
+            @keydown.escape.window="open = false; $wire.set('importError', null); $wire.set('systemFlashMessage', '');"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+        >
+            <div
+                @click.outside="open = false; $wire.set('importError', null); $wire.set('systemFlashMessage', '');"
+                class="bg-white rounded-3xl shadow-2xl w-full max-w-lg border border-rose-200 overflow-hidden"
+            >
+                <div class="px-6 py-4 bg-rose-50 border-b border-rose-100 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0">
+                            ⚠️
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-rose-950">Import blokeret eller fejlede</h3>
+                            <p class="text-[11px] text-rose-700/90">Se detaljerne nedenfor før du fortsætter.</p>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="open = false; $wire.set('importError', null); $wire.set('systemFlashMessage', '');"
+                        class="text-rose-400 hover:text-rose-700 text-xl leading-none px-1 cursor-pointer transition"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="rounded-2xl bg-slate-900 border border-slate-700 p-4 max-h-72 overflow-y-auto">
+                        <pre class="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words text-slate-100">{{ trim($modalErrorText) }}</pre>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="button"
+                            @click="open = false; $wire.set('importError', null); $wire.set('systemFlashMessage', '');"
+                            class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer"
+                        >
+                            Forstået, luk
+                        </button>
+                    </div>
+                </div>
             </div>
-            <pre class="font-mono text-[11px] whitespace-pre-wrap break-all text-rose-900">{{ $importError }}</pre>
         </div>
     @endif
 

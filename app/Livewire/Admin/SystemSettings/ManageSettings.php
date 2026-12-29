@@ -2,46 +2,49 @@
 
 namespace App\Livewire\Admin\SystemSettings;
 
+use App\Models\SystemSetting;
+use App\Services\SettingsService;
+use App\Services\ToastService;
+use Database\Seeders\DemoDataSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-
 use Livewire\Component;
-use App\Services\SettingsService;
 use Spatie\Permission\Models\Role;
-use App\Services\ToastService; 
-use Database\Seeders\DemoDataSeeder;
-use App\Models\SystemSetting;
-use Illuminate\Support\Facades\Hash;
 
 class ManageSettings extends Component
 {
     public bool $showDbInfo = false;
     public string $dbUnlockInput = '';
     public string $dbUnlockError = '';
-    
+
     public string $dbName = '';
     public string $dbHost = '';
     public string $dbDriver = '';
     public string $dbUser = '';
-    
-    //låse kode
+
+    // Låsekode
     public string $unlock_code = '';
     public string $unlock_code_confirmation = '';
     public bool $hasUnlockCode = false;
 
-    // 🟢 Rolleri bestemte login URL / endpoints
+    // Nulstilling af system-import lås (kun sandkasse)
+    public string $importLockUnlockInput = '';
+    public string $importLockUnlockError = '';
+
+    // Rollebestemte login URL / endpoints
     public string $login_url_admin = '';
     public string $login_url_medarbejder = '';
     public string $login_url_kreditor = '';
 
     // Default farver (Indigo / Slate)
-    public const DEFAULT_PRIMARY           = '#4f46e5';
-    public const DEFAULT_SIDEBAR_BG        = '#0f172a';
-    public const DEFAULT_SAG_EDITOR_BG     = '#ffffff';
-    public const DEFAULT_SAG_EDITOR_WRAPPER= '#f1f5f9';
-    public const DEFAULT_SAG_EDITOR_HEADER = '#4f46e5';
+    public const DEFAULT_PRIMARY            = '#4f46e5';
+    public const DEFAULT_SIDEBAR_BG         = '#0f172a';
+    public const DEFAULT_SAG_EDITOR_BG      = '#ffffff';
+    public const DEFAULT_SAG_EDITOR_WRAPPER = '#f1f5f9';
+    public const DEFAULT_SAG_EDITOR_HEADER  = '#4f46e5';
 
     // Legacy farver (Klassisk DKG Blå)
     public const LEGACY_PRIMARY            = '#1e3a8a';
@@ -86,7 +89,7 @@ class ManageSettings extends Component
         // Hent database connection information
         $connectionName = config('database.default');
         $connectionConfig = config("database.connections.{$connectionName}");
-        
+
         $this->dbName   = $connectionConfig['database'] ?? 'Ukendt';
         $this->dbHost   = $connectionConfig['host'] ?? 'Ukendt';
         $this->dbDriver = $connectionConfig['driver'] ?? 'mysql';
@@ -95,23 +98,23 @@ class ManageSettings extends Component
         $settings = app(SettingsService::class);
         $currentRequestUrl = request()->getSchemeAndHttpHost();
 
-        //twilio
+        // Twilio
         $this->twilio_sid         = (string) $settings->get('twilio_sid', config('services.twilio.sid', ''));
         $this->twilio_token       = (string) $settings->get('twilio_token', config('services.twilio.token', ''));
         $this->twilio_from_number = (string) $settings->get('twilio_from_number', config('services.twilio.from', '+17406796883'));
         $this->twilio_verify_sid  = (string) $settings->get('twilio_verify_sid', config('services.twilio.verify_sid', ''));
 
-        $this->allowed_ips = $settings->get('allowed_ips', '');
+        $this->allowed_ips = (string) $settings->get('allowed_ips', '');
 
-        // 🟢 Hent gemte login URL'er (eller sæt fornuftige standarder)
-        $this->login_url_admin       = $settings->get('login_url_admin', '/login/admin');
-        $this->login_url_medarbejder = $settings->get('login_url_medarbejder', '/login/medarbejder');
-        $this->login_url_kreditor    = $settings->get('login_url_kreditor', '/login/kreditor');
+        // Gemte login URL'er
+        $this->login_url_admin       = (string) $settings->get('login_url_admin', '/login/admin');
+        $this->login_url_medarbejder = (string) $settings->get('login_url_medarbejder', '/login/medarbejder');
+        $this->login_url_kreditor    = (string) $settings->get('login_url_kreditor', '/login/kreditor');
 
         // Systemets basisidentitet
-        $this->app_name   = $settings->get('app_name', 'Sagsbehandling');
-        $this->app_slogan = $settings->get('app_slogan', 'Sagsadministration');
-        $this->app_url    = $settings->get('app_url', $currentRequestUrl);
+        $this->app_name   = (string) $settings->get('app_name', 'Sagsbehandling');
+        $this->app_slogan = (string) $settings->get('app_slogan', 'Sagsadministration');
+        $this->app_url    = (string) $settings->get('app_url', $currentRequestUrl);
 
         // Miljø og låse-logik
         $savedEnv = $settings->get('environment', null);
@@ -128,21 +131,17 @@ class ManageSettings extends Component
         $this->hasUnlockCode = SystemSetting::where('key', 'global_unlock_code')->value('value') !== null;
 
         // Farver & Temaer
-        $this->theme_preset                = $settings->get('theme_preset', 'default');
-        $this->theme_primary               = $settings->get('theme_primary', self::DEFAULT_PRIMARY);
-        $this->theme_sidebar_bg            = $settings->get('theme_sidebar_bg', self::DEFAULT_SIDEBAR_BG);
-        $this->theme_sag_editor_bg         = $settings->get('theme_sag_editor_bg', self::DEFAULT_SAG_EDITOR_BG);
-        $this->theme_sag_editor_wrapper_bg = $settings->get('theme_sag_editor_wrapper_bg', self::DEFAULT_SAG_EDITOR_WRAPPER);
-        $this->theme_sag_editor_header     = $settings->get('theme_sag_editor_header', self::DEFAULT_SAG_EDITOR_HEADER);
+        $this->theme_preset                = (string) $settings->get('theme_preset', 'default');
+        $this->theme_primary               = (string) $settings->get('theme_primary', self::DEFAULT_PRIMARY);
+        $this->theme_sidebar_bg            = (string) $settings->get('theme_sidebar_bg', self::DEFAULT_SIDEBAR_BG);
+        $this->theme_sag_editor_bg         = (string) $settings->get('theme_sag_editor_bg', self::DEFAULT_SAG_EDITOR_BG);
+        $this->theme_sag_editor_wrapper_bg = (string) $settings->get('theme_sag_editor_wrapper_bg', self::DEFAULT_SAG_EDITOR_WRAPPER);
+        $this->theme_sag_editor_header     = (string) $settings->get('theme_sag_editor_header', self::DEFAULT_SAG_EDITOR_HEADER);
 
         // 2FA & Twilio
-        $this->twilio_sid           = $settings->get('twilio_sid', '');
-        $this->twilio_token         = $settings->get('twilio_token', '');
-        $this->twilio_verify_sid    = $settings->get('twilio_verify_sid', '');
-        $this->twilio_enabled       = (bool) $settings->get('twilio_enabled', false);
-
-        $this->enable_2fa           = (bool) $settings->get('enable_2fa', true);
-        $this->two_factor_provider  = $settings->get('two_factor_provider', 'totp');
+        $this->twilio_enabled      = (bool) $settings->get('twilio_enabled', false);
+        $this->enable_2fa          = (bool) $settings->get('enable_2fa', true);
+        $this->two_factor_provider = (string) $settings->get('two_factor_provider', 'totp');
 
         $roles = Role::all();
         foreach ($roles as $role) {
@@ -152,17 +151,15 @@ class ManageSettings extends Component
 
     public function updatedEnvironment($value): void
     {
-        // Hvis sitet allerede ER markeret som LIVE i DB, tillades ændring overhovedet ikke
         if ($this->is_live_locked) {
             $this->environment = 'live';
             $this->dispatch('toast', [
                 'message' => 'LÅST: Et LIVE-site kan ikke fravælges eller sættes tilbage i Sandkasse!',
-                'type'    => 'error'
+                'type'    => 'error',
             ]);
             return;
         }
 
-        // Tjek om man prøver at vælge Live på en ikke-live URL
         $currentRequestUrl = request()->getSchemeAndHttpHost();
         $isLiveDomain = str_contains($currentRequestUrl, 'd1k2g3db.com');
 
@@ -170,7 +167,7 @@ class ManageSettings extends Component
             $this->environment = 'sandbox';
             $this->dispatch('toast', [
                 'message' => 'Kan ikke sætte til Live! Browserens URL skal være https://d1k2g3db.com/',
-                'type'    => 'error'
+                'type'    => 'error',
             ]);
         }
     }
@@ -180,17 +177,17 @@ class ManageSettings extends Component
         $this->theme_preset = $preset;
 
         if ($preset === 'default') {
-            $this->theme_primary                = self::DEFAULT_PRIMARY;
-            $this->theme_sidebar_bg             = self::DEFAULT_SIDEBAR_BG;
-            $this->theme_sag_editor_bg          = self::DEFAULT_SAG_EDITOR_BG;
-            $this->theme_sag_editor_wrapper_bg  = self::DEFAULT_SAG_EDITOR_WRAPPER;
-            $this->theme_sag_editor_header      = self::DEFAULT_SAG_EDITOR_HEADER;
+            $this->theme_primary               = self::DEFAULT_PRIMARY;
+            $this->theme_sidebar_bg            = self::DEFAULT_SIDEBAR_BG;
+            $this->theme_sag_editor_bg         = self::DEFAULT_SAG_EDITOR_BG;
+            $this->theme_sag_editor_wrapper_bg = self::DEFAULT_SAG_EDITOR_WRAPPER;
+            $this->theme_sag_editor_header     = self::DEFAULT_SAG_EDITOR_HEADER;
         } elseif ($preset === 'legacy') {
-            $this->theme_primary                = self::LEGACY_PRIMARY;
-            $this->theme_sidebar_bg             = self::LEGACY_SIDEBAR_BG;
-            $this->theme_sag_editor_bg          = self::LEGACY_SAG_EDITOR_BG;
-            $this->theme_sag_editor_wrapper_bg  = self::LEGACY_SAG_EDITOR_WRAPPER;
-            $this->theme_sag_editor_header      = self::LEGACY_SAG_EDITOR_HEADER;
+            $this->theme_primary               = self::LEGACY_PRIMARY;
+            $this->theme_sidebar_bg            = self::LEGACY_SIDEBAR_BG;
+            $this->theme_sag_editor_bg         = self::LEGACY_SAG_EDITOR_BG;
+            $this->theme_sag_editor_wrapper_bg = self::LEGACY_SAG_EDITOR_WRAPPER;
+            $this->theme_sag_editor_header     = self::LEGACY_SAG_EDITOR_HEADER;
         }
     }
 
@@ -198,7 +195,6 @@ class ManageSettings extends Component
     {
         $settings = app(SettingsService::class);
 
-        // 🟢 Gem rollelogin URL'er
         $settings->set('login_url_admin', trim($this->login_url_admin));
         $settings->set('login_url_medarbejder', trim($this->login_url_medarbejder));
         $settings->set('login_url_kreditor', trim($this->login_url_kreditor));
@@ -208,7 +204,6 @@ class ManageSettings extends Component
         $settings->set('app_url', $this->app_url);
         $settings->set('environment', $this->environment);
 
-        // Hvis det blev gemt som live, låser vi det også med det samme i denne session
         if ($this->environment === 'live') {
             $this->is_live_locked = true;
         }
@@ -234,7 +229,7 @@ class ManageSettings extends Component
             ]);
         }
 
-        if (!empty($this->unlock_code)) {
+        if (! empty($this->unlock_code)) {
             $this->validate([
                 'unlock_code' => 'min:4|same:unlock_code_confirmation',
             ]);
@@ -248,18 +243,60 @@ class ManageSettings extends Component
             $this->reset(['unlock_code', 'unlock_code_confirmation']);
         }
 
+        $settings->set('allowed_ips', trim($this->allowed_ips));
+
         $this->dispatch('toast', [
             'message' => 'Systemindstillingerne blev gemt!',
-            'type'    => 'success'
+            'type'    => 'success',
+        ]);
+    }
+
+    public function resetImportLock(): void
+    {
+        $this->importLockUnlockError = '';
+
+        if ($this->environment === 'live' || $this->is_live_locked || ! SystemSetting::isTestEnvironment()) {
+            $this->importLockUnlockError = 'Import-låsen kan kun nulstilles i sandkasse/testmiljø — aldrig på live.';
+            $this->dispatch('toast', [
+                'message' => $this->importLockUnlockError,
+                'type'    => 'error',
+            ]);
+            return;
+        }
+
+        $storedHash = SystemSetting::where('key', 'global_unlock_code')->value('value');
+        if (! is_string($storedHash) || $storedHash === '' || ! Hash::check($this->importLockUnlockInput, $storedHash)) {
+            $this->importLockUnlockError = 'Forkert eller manglende global unlock kode.';
+            $this->dispatch('toast', [
+                'message' => $this->importLockUnlockError,
+                'type'    => 'error',
+            ]);
+            return;
+        }
+
+        SystemSetting::whereIn('key', [
+            'system_import_completed',
+            'system_import_completed_at',
+        ])->delete();
+
+        $this->reset('importLockUnlockInput');
+
+        Log::warning('System import-lås nulstillet i sandkasse', [
+            'user_id'     => auth()->id(),
+            'environment' => $this->environment,
+            'database'    => $this->dbName,
         ]);
 
-        $settings->set('allowed_ips', trim($this->allowed_ips));
+        $this->dispatch('toast', [
+            'message' => 'Import-låsen er nulstillet. Fuld import kræver stadig tom database (maks. 1 bruger).',
+            'type'    => 'success',
+        ]);
     }
 
     // Nulstil DB og kør demo fra SystemSettings (Kun i Sandkasse)
     public function runDemoFromSettings()
     {
-        if ($this->environment === 'live') {
+        if ($this->environment === 'live' || $this->is_live_locked || ! SystemSetting::isTestEnvironment()) {
             return;
         }
 
@@ -273,7 +310,7 @@ class ManageSettings extends Component
             'skjult_konsulent' => Schema::hasTable('skjult_konsulent') ? DB::table('skjult_konsulent')->count() : null,
         ];
 
-        \Illuminate\Support\Facades\Log::info('DemoDataSeeder reset startet', [
+        Log::info('DemoDataSeeder reset startet', [
             'connection' => $connectionName,
             'database'   => $databaseName,
             'before'     => $beforeCounts,
@@ -285,7 +322,6 @@ class ManageSettings extends Component
 
             Schema::disableForeignKeyConstraints();
 
-            // Eksplicit oprydning i sandkasse før seeder, så gamle test-rækker (fx "Test") ikke overlever
             $sandboxTables = [
                 'sager_kreditor',
                 'sager_debitor',
@@ -318,7 +354,7 @@ class ManageSettings extends Component
                 }
             }
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('DemoDataSeeder reset fejlede', [
+            Log::error('DemoDataSeeder reset fejlede', [
                 'connection' => $connectionName,
                 'database'   => $databaseName,
                 'error'      => $e->getMessage(),
@@ -333,33 +369,15 @@ class ManageSettings extends Component
             Schema::enableForeignKeyConstraints();
         }
 
-        $afterCounts = [
-            'konsulenters'     => DB::table('konsulenters')->count(),
-            'sagers'           => DB::table('sagers')->count(),
-            'hoved_konsulent'  => Schema::hasTable('hoved_konsulent') ? DB::table('hoved_konsulent')->count() : null,
-            'skjult_konsulent' => Schema::hasTable('skjult_konsulent') ? DB::table('skjult_konsulent')->count() : null,
-        ];
-
-        \Illuminate\Support\Facades\Log::info('DemoDataSeeder reset fuldført', [
-            'connection' => $connectionName,
-            'database'   => $databaseName,
-            'after'      => $afterCounts,
-            'konsulenter'=> DB::table('konsulenters')->pluck('navn', 'id')->toArray(),
-        ]);
-
-        // Ryd alt cache
         Artisan::call('cache:clear');
         Artisan::call('config:clear');
         Artisan::call('view:clear');
 
-        // Generér succes-toast via ToastService og flash til session
         $toastData = app(ToastService::class)->success(
             'Systemet er nulstillet med friske demo-data!',
             'Succes!'
         );
         session()->flash('toast', $toastData);
-
-        // Sæt session flag for velkomstmodalen og redirect til dashboard via Livewire
         session(['show_welcome_modal' => true]);
 
         return redirect()->route('dashboard');
@@ -369,7 +387,7 @@ class ManageSettings extends Component
     {
         $setting = SystemSetting::where('key', 'global_unlock_code')->first();
 
-        if (!$setting || !Hash::check($this->dbUnlockInput, $setting->value)) {
+        if (! $setting || ! Hash::check($this->dbUnlockInput, $setting->value)) {
             $this->dbUnlockError = 'Forkert unlock kode.';
             return;
         }
@@ -384,7 +402,7 @@ class ManageSettings extends Component
         $this->showDbInfo = false;
         $this->reset(['dbUnlockInput', 'dbUnlockError']);
     }
-    
+
     public function testTwilioConnection(): void
     {
         $sid   = trim($this->twilio_sid) ?: (string) config('services.twilio.sid', '');
@@ -413,7 +431,7 @@ class ManageSettings extends Component
     public function render()
     {
         return view('livewire.admin.system-settings.manage-settings', [
-            'allRoles' => Role::all()
+            'allRoles' => Role::all(),
         ]);
     }
 }

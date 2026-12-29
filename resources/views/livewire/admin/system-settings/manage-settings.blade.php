@@ -208,8 +208,44 @@
                 <span>🧪</span> Sandkasse-Værktøjer (Testmiljø)
             </h3>
             <p class="text-xs text-amber-700">
-                Disse muligheder er kun synlige i Sandkasse-tilstand og kan **ikke** benyttes på et LIVE site.
+                Disse muligheder er kun synlige i Sandkasse-tilstand og kan <strong>ikke</strong> benyttes på et LIVE site.
             </p>
+
+            <div class="pt-3 border-t border-amber-200/80 space-y-2.5 max-w-lg">
+                <div class="text-xs font-bold text-amber-950 flex items-center gap-2">
+                    <span>🔓</span> Nulstil system-import lås (kræver global unlock kode)
+                    @if(\App\Models\SystemSetting::isSystemImportCompleted())
+                        <span class="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-mono">
+                            Låst (flag aktivt)
+                        </span>
+                    @else
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-mono">
+                            Flag ikke sat
+                        </span>
+                    @endif
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input
+                        type="password"
+                        wire:model="importLockUnlockInput"
+                        placeholder="Indtast global unlock kode"
+                        class="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-amber-600 outline-none"
+                    >
+                    <button
+                        type="button"
+                        wire:click="resetImportLock"
+                        wire:loading.attr="disabled"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shrink-0 transition cursor-pointer disabled:opacity-50"
+                    >
+                        Nulstil lås
+                    </button>
+                </div>
+
+                @if($importLockUnlockError)
+                    <p class="text-[11px] text-rose-700 font-semibold">{{ $importLockUnlockError }}</p>
+                @endif
+            </div>
 
             <div class="flex items-center gap-3 pt-2">
                 {{-- Knap til Genindlæs Demo-Data --}}
