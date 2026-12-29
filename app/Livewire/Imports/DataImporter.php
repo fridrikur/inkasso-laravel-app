@@ -517,12 +517,18 @@ class DataImporter extends Component
         }
 
         try {
-            $exitCode = Artisan::call('import:dialoger', ['--file' => $filePath]);
+            $params = ['--file' => $filePath];
+            if ($sagerFilePath = $this->resolveStorageFile($this->sagerFile)) {
+                $params['--sager-file'] = $sagerFilePath;
+            }
+
+            $exitCode = Artisan::call('import:dialoger', $params);
 
             if ($exitCode === 0) {
                 session()->flash('success', '🎉 Dialoger blev importeret succesfuldt!');
             } else {
-                session()->flash('error', 'Fejl under import af dialoger.');
+                $output = trim(Artisan::output());
+                session()->flash('error', 'Fejl under import af dialoger.' . ($output !== '' ? " ({$output})" : ''));
             }
         } catch (Throwable $e) {
             session()->flash('error', 'Databasefejl under import: ' . $e->getMessage());
@@ -1300,19 +1306,25 @@ class DataImporter extends Component
             return "⚠️ Dialoger: Fil ikke fundet ({$this->dialogFile}) — sprunget over.";
         }
 
-        if (! $this->resolveLegacySagerTable() && ! Schema::hasColumn('sagers', 'pnummer')) {
-            return '⚠️ Dialoger: Legacy `sager` mangler og `sagers.pnummer` findes ikke — sprunget over.';
+        $sagerFilePath = $this->resolveStorageFile($this->sagerFile);
+        if (! $this->resolveLegacySagerTable() && ! $sagerFilePath && ! Schema::hasColumn('sagers', 'pnummer')) {
+            return '⚠️ Dialoger: Legacy `sager` mangler, `sagers.pnummer` findes ikke, og sager-filen blev ikke fundet — sprunget over.';
         }
 
         try {
-            $exitCode = Artisan::call('import:dialoger', ['--file' => $filePath]);
+            $params = ['--file' => $filePath];
+            if ($sagerFilePath) {
+                $params['--sager-file'] = $sagerFilePath;
+            }
+
+            $exitCode = Artisan::call('import:dialoger', $params);
             $output = trim(Artisan::output());
 
             if ($exitCode === 0) {
                 return '✅ Dialoger (synkron): Fuldført' . ($output !== '' ? " ({$output})" : '');
             }
 
-            return "❌ Dialoger (synkron): Fejlede med kode {$exitCode}";
+            return "❌ Dialoger (synkron): Fejlede med kode {$exitCode}" . ($output !== '' ? " ({$output})" : '');
         } catch (Throwable $e) {
             Log::error('importDialogerSync fejlede: ' . $e->getMessage());
             return '❌ Dialoger (synkron) fejl: ' . $e->getMessage();
