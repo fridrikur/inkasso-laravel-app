@@ -25,7 +25,8 @@ class SagDiagnosisService
         }
 
         // Missing Debitor Relation (null-safe)
-        if ($sag->debitor?->isEmpty() ?? true) {
+        $debitorRelation = $sag->relationLoaded('debitor') ? $sag->debitor : $sag->debitor()->get();
+        if ($debitorRelation?->isEmpty() ?? true) {
             $issues[] = [
                 'type' => 'critical',
                 'message' => 'Sagen er ikke tilknyttet nogen debitor.',
@@ -34,7 +35,8 @@ class SagDiagnosisService
         }
 
         // Missing Kreditor Relation (null-safe)
-        if ($sag->kreditor?->isEmpty() ?? true) {
+        $kreditorRelation = $sag->relationLoaded('kreditor') ? $sag->kreditor : $sag->kreditor()->get();
+        if ($kreditorRelation?->isEmpty() ?? true) {
             $issues[] = [
                 'type' => 'critical',
                 'message' => 'Sagen er ikke tilknyttet nogen kreditor.',
@@ -43,28 +45,46 @@ class SagDiagnosisService
         }
 
         /* =========================================================================
-         * 2. OPERATIONAL & RELATIONSHIP WARNINGS (-10% each)
+         * 2. OPERATIONAL & RELATIONSHIP WARNINGS
          * ========================================================================= */
 
-        // Status Relation Checks (null-safe)
-        $statusCollection = $sag->status;
-        // Status Check (håndterer accessor/relation forskel)
-        if (!$sag->status) {
-            $issues[] = [
-                'type' => 'warning',
-                'message' => 'Sagen har ingen aktiv status-markering.',
-            ];
-            $score -= 10;
-        } elseif ($sag->status()->count() > 1) {
-            $issues[] = [
-                'type' => 'warning',
-                'message' => 'Sagen har flere samtidige statusser tilknyttet (skal konsolideres).',
-            ];
-            $score -= 10;
+        $isAfsluttet = $this->isAfsluttet($sag);
+
+        // Status Relation Checks (kun for aktive sager)
+        if (! $isAfsluttet) {
+            $statusRelation = $sag->relationLoaded('status') ? $sag->status : $sag->status()->get();
+
+            if ($statusRelation instanceof \Illuminate\Support\Collection) {
+                $statusCount = $statusRelation->count();
+
+                if ($statusCount === 0) {
+                    $issues[] = [
+                        'type' => 'warning',
+                        'message' => 'Sagen har ingen aktiv status-markering.',
+                    ];
+                    $score -= 10;
+                } elseif ($statusCount > 1) {
+                    $issues[] = [
+                        'type' => 'warning',
+                        'message' => 'Sagen har flere samtidige statusser tilknyttet (skal konsolideres).',
+                    ];
+                    $score -= 10;
+                }
+            } elseif (! $statusRelation) {
+                $issues[] = [
+                    'type' => 'warning',
+                    'message' => 'Sagen har ingen aktiv status-markering.',
+                ];
+                $score -= 10;
+            }
         }
 
         // Missing Sagsbehandler (null-safe)
-        if ($sag->sagsbehandler?->isEmpty() ?? true) {
+        $sagsbehandlerRelation = $sag->relationLoaded('sagsbehandler')
+            ? $sag->sagsbehandler
+            : $sag->sagsbehandler()->get();
+
+        if ($sagsbehandlerRelation?->isEmpty() ?? true) {
             $issues[] = [
                 'type' => 'warning',
                 'message' => 'Sagen mangler en tildelt sagsbehandler.',
@@ -73,7 +93,11 @@ class SagDiagnosisService
         }
 
         // Closure Consistency Check (afslutning vs. $sag->afsluttet) (null-safe)
-        if ($sag->afsluttet && ($sag->afslutning?->isEmpty() ?? true)) {
+        $afslutningRelation = $sag->relationLoaded('afslutning')
+            ? $sag->afslutning
+            : $sag->afslutning()->get();
+
+        if ($this->hasValidClosureDate($sag) && ($afslutningRelation?->isEmpty() ?? true)) {
             $issues[] = [
                 'type' => 'warning',
                 'message' => 'Sagen er markeret som afsluttet, men mangler en afslutningsårsag.',
@@ -82,10 +106,13 @@ class SagDiagnosisService
         }
 
         // Inactive/Stale Case Check (null-safe)
-        $hasNoDialogs = $sag->dialogs?->isEmpty() ?? true;
-        $hasNoDokumenter = $sag->dokumenter?->isEmpty() ?? true;
+        $dialogsRelation = $sag->relationLoaded('dialogs') ? $sag->dialogs : $sag->dialogs()->get();
+        $dokumenterRelation = $sag->relationLoaded('dokumenter') ? $sag->dokumenter : $sag->dokumenter()->get();
 
-        if (!$sag->afsluttet && $hasNoDialogs && $hasNoDokumenter) {
+        $hasNoDialogs = $dialogsRelation?->isEmpty() ?? true;
+        $hasNoDokumenter = $dokumenterRelation?->isEmpty() ?? true;
+
+        if (! $isAfsluttet && $hasNoDialogs && $hasNoDokumenter) {
             $issues[] = [
                 'type' => 'warning',
                 'message' => 'Aktiv sag uden registrerede dialoger eller dokumenter.',
@@ -94,7 +121,7 @@ class SagDiagnosisService
         }
 
         // Ensure score doesn't drop below 0
-        $score = max(0, $score);
+        $score = max(0, min(100, $score));
 
         return [
             'sag' => $sag,
@@ -112,11 +139,36 @@ class SagDiagnosisService
             'sagsbehandler',
             'status',
             'afslutning',
-            'dialogs',  
+            'dialogs',
             'dokumenter',
         ])
         ->get()
         ->map(fn ($sag) => $this->diagnose($sag))
         ->toArray();
+    }
+
+    protected function hasValidClosureDate(Sager $sag): bool
+    {
+        if (empty($sag->afsluttet)) {
+            return false;
+        }
+
+        $dateStr = (string) $sag->afsluttet;
+
+        return ! str_starts_with($dateStr, '1970-01-01')
+            && ! str_starts_with($dateStr, '0000-00-00');
+    }
+
+    protected function isAfsluttet(Sager $sag): bool
+    {
+        if ($this->hasValidClosureDate($sag)) {
+            return true;
+        }
+
+        $afslutningRelation = $sag->relationLoaded('afslutning')
+            ? $sag->afslutning
+            : $sag->afslutning()->get();
+
+        return (bool) ($afslutningRelation?->isNotEmpty() ?? false);
     }
 }

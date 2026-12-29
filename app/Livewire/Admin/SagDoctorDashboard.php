@@ -25,6 +25,8 @@ class SagDoctorDashboard extends Component
     public array $activeRepairLog = [];
     public ?int $repairedSagId = null;
 
+    public ?array $gdprInfo = null;
+
     public array $stats = [
         'critical' => 0,
         'missing_handler' => 0,
@@ -63,10 +65,11 @@ class SagDoctorDashboard extends Component
                     ->orWhereDoesntHave('konsulent');
             })->count(),
 
-            'missing_status' => Sager::query()->where(function ($q) {
-                $q->whereDoesntHave('status')
-                    ->orWhereHas('status', null, '>', 1);
-            })->count(),
+            'missing_status' => $this->scopeActiveSager(Sager::query())
+                ->where(function ($q) {
+                    $q->whereDoesntHave('status')
+                        ->orWhereHas('status', null, '>', 1);
+                })->count(),
 
             'invalid_closure' => $hasClosurePivot
                 ? Sager::query()
@@ -78,22 +81,7 @@ class SagDoctorDashboard extends Component
 
             'gdpr' => $this->countGdprEligibleSager(),
 
-            'healthy' => Sager::query()
-                ->whereNotNull('sagsnr')
-                ->where('sagsnr', '!=', '')
-                ->whereHas('debitor')
-                ->whereHas('kreditor')
-                ->whereHas('sagsbehandler')
-                ->whereHas('konsulent')
-                ->whereHas('status', null, '=', 1)
-                ->when($hasClosurePivot, function ($q) {
-                    $q->where(function ($sub) {
-                        $sub->whereNull('afsluttet')
-                            ->orWhereDate('afsluttet', '1970-01-01')
-                            ->orWhereHas('afslutning');
-                    });
-                })
-                ->count(),
+            'healthy' => $this->scopeHealthySager(Sager::query(), $hasClosurePivot)->count(),
         ];
     }
 
@@ -230,10 +218,11 @@ class SagDoctorDashboard extends Component
         });
 
         $query->when($this->activeTab === 'missing_status', function ($q) {
-            $q->where(function ($sub) {
-                $sub->whereDoesntHave('status')
-                    ->orWhereHas('status', null, '>', 1);
-            });
+            $this->scopeActiveSager($q)
+                ->where(function ($sub) {
+                    $sub->whereDoesntHave('status')
+                        ->orWhereHas('status', null, '>', 1);
+                });
         });
 
         $query->when($this->activeTab === 'invalid_closure', function ($q) use ($hasClosurePivot) {
@@ -257,20 +246,7 @@ class SagDoctorDashboard extends Component
         });
 
         $query->when($this->activeTab === 'healthy', function ($q) use ($hasClosurePivot) {
-            $q->whereNotNull('sagsnr')
-                ->where('sagsnr', '!=', '')
-                ->whereHas('debitor')
-                ->whereHas('kreditor')
-                ->whereHas('sagsbehandler')
-                ->whereHas('konsulent')
-                ->whereHas('status', null, '=', 1)
-                ->when($hasClosurePivot, function ($sub) {
-                    $sub->where(function ($closure) {
-                        $closure->whereNull('afsluttet')
-                            ->orWhereDate('afsluttet', '1970-01-01')
-                            ->orWhereHas('afslutning');
-                    });
-                });
+            $this->scopeHealthySager($q, $hasClosurePivot);
         });
 
         // Paginér FØR diagnosekørslen, så vi kun analyserer de 10 sager der vises på siden
@@ -294,6 +270,22 @@ class SagDoctorDashboard extends Component
             $paginatedSager->currentPage(),
             ['path' => request()->url(), 'query' => request()->query()]
         );
+    }
+
+    public function openGdprInfo(int $sagId): void
+    {
+        $sag = Sager::withTrashed()->find($sagId);
+
+        if (! $sag || ! $sag->isEligibleForGdprDeletion()) {
+            return;
+        }
+
+        $this->gdprInfo = [
+            'id' => $sag->id,
+            'sagsnr' => $sag->sagsnr,
+            'afsluttet' => optional($sag->afsluttet)->format('d-m-Y') ?? 'Ukendt',
+            'deleted_at' => optional($sag->deleted_at)->format('d-m-Y') ?? 'Ikke i papirkurv',
+        ];
     }
 
     private function countGdprEligibleSager(): int
@@ -336,22 +328,39 @@ class SagDoctorDashboard extends Component
             && DB::table('sager_afslutning')->exists();
     }
 
-    public ?array $gdprInfo = null;
-
-    public function openGdprInfo(int $sagId): void
+    private function scopeActiveSager($query)
     {
-        $sag = Sager::withTrashed()->find($sagId);
+        return $query->where(function ($q) {
+            $q->whereNull('afsluttet')
+                ->orWhereDate('afsluttet', '1970-01-01');
+        })->whereDoesntHave('afslutning');
+    }
 
-        if (! $sag || ! $sag->isEligibleForGdprDeletion()) {
-            return;
-        }
+    private function scopeHealthySager($query, bool $hasClosurePivot)
+    {
+        return $query
+            ->whereNotNull('sagsnr')
+            ->where('sagsnr', '!=', '')
+            ->whereHas('debitor')
+            ->whereHas('kreditor')
+            ->whereHas('sagsbehandler')
+            ->whereHas('konsulent')
+            ->where(function ($q) use ($hasClosurePivot) {
+                // Enten aktiv med præcis 1 status...
+                $q->where(function ($active) {
+                    $this->scopeActiveSager($active)
+                        ->whereHas('status', null, '=', 1);
+                })
+                // ...eller afsluttet (med gyldig afslutningsårsag, uden krav om status)
+                ->orWhere(function ($closed) use ($hasClosurePivot) {
+                    $closed->whereNotNull('afsluttet')
+                        ->whereDate('afsluttet', '!=', '1970-01-01');
 
-        $this->gdprInfo = [
-            'id' => $sag->id,
-            'sagsnr' => $sag->sagsnr,
-            'afsluttet' => optional($sag->afsluttet)->format('d-m-Y') ?? 'Ukendt',
-            'deleted_at' => optional($sag->deleted_at)->format('d-m-Y') ?? 'Ikke i papirkurv',
-        ];
+                    if ($hasClosurePivot) {
+                        $closed->whereHas('afslutning');
+                    }
+                });
+            });
     }
 
     public function render()
