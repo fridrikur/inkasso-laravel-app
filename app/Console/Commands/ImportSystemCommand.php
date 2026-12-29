@@ -219,74 +219,42 @@ class ImportSystemCommand extends Command
             return '⚠️ Sager -> sagers sync sprunget over: legacy Sager eller sagers mangler.';
         }
 
-        $legacyTableName = trim($legacySager, '`');
-        $targetCols = Schema::getColumnListing('sagers');
-        $sourceCols = Schema::hasTable($legacyTableName) ? Schema::getColumnListing($legacyTableName) : [];
-
-        $candidates = [
-            'sagsnr'           => ['sagsnr'],
-            'afsluttet'        => ['afsluttet'],
-            'faktureret'       => ['faktureret'],
-            'betalt'           => ['betalt'],
-            'fakturadato'      => ['fakturadato'],
-            'modtaget'         => ['modtaget'],
-            'senesterapport'   => ['senesterapport'],
-            'opgivet'          => ['opgivet'],
-            'fakturanr'        => ['fakturanr'],
-            'hovedstol'        => ['hovedstol'],
-            'renter'           => ['renter'],
-            'gebyr'            => ['gebyr'],
-            'ialt'             => ['ialt'],
-            'startgebyr'       => ['startgebyr'],
-            'restgaeld_kreditor' => ['restgaeld', 'restgaeld_kreditor'],
-            'restgaeld_dkg'    => ['statistik', 'restgaeld_dkg'],
-            'indbetalt'        => ['indbetalt'],
-            'n_mdlydelse'      => ['n_mdlydelse'],
-            'stelnr'           => ['stelnr'],
-            'aktiv'            => ['aktiv'],
-            'kode'             => ['kode'],
-        ];
-
-        $insertCols = [];
-        $selectExprs = [];
-        $updateExprs = [];
-
-        foreach ($candidates as $targetCol => $sourceOptions) {
-            if (! in_array($targetCol, $targetCols, true)) {
-                continue;
-            }
-
-            foreach ($sourceOptions as $srcCol) {
-                if (in_array($srcCol, $sourceCols, true)) {
-                    $insertCols[] = "`{$targetCol}`";
-                    $selectExprs[] = "old_s.`{$srcCol}`";
-                    if ($targetCol !== 'sagsnr') {
-                        $updateExprs[] = "`{$targetCol}` = VALUES(`{$targetCol}`)";
-                    }
-                    break;
-                }
-            }
-        }
-
-        if (empty($insertCols) || ! in_array('`sagsnr`', $insertCols, true)) {
-            return '⚠️ Sager -> sagers sync sprunget over: mangler sagsnr eller fælles kolonner.';
-        }
-
-        $insertCols[] = '`created_at`';
-        $insertCols[] = '`updated_at`';
-        $selectExprs[] = 'NOW()';
-        $selectExprs[] = 'NOW()';
-        $updateExprs[] = '`updated_at` = NOW()';
-
-        $affected = DB::affectingStatement(
-            'INSERT INTO `sagers` (' . implode(', ', $insertCols) . ') ' .
-            'SELECT ' . implode(', ', $selectExprs) . " FROM {$legacySager} old_s " .
-            "WHERE old_s.sagsnr IS NOT NULL AND old_s.sagsnr != '' " .
-            'ON DUPLICATE KEY UPDATE ' . implode(', ', $updateExprs)
-        );
+        $affected = DB::affectingStatement("
+            INSERT INTO sagers (
+                sagsnr, hovedstol, renter, gebyr, ialt, restgaeld,
+                fakturadato, fakturanr, modtaget, afsluttet, faktureret, betalt,
+                created_at, updated_at
+            )
+            SELECT
+                old_s.sagsnr,
+                old_s.hovedstol,
+                old_s.renter,
+                old_s.gebyr,
+                old_s.ialt,
+                old_s.restgaeld,
+                old_s.fakturadato,
+                old_s.fakturanr,
+                old_s.modtaget,
+                old_s.afsluttet,
+                old_s.faktureret,
+                old_s.betalt,
+                NOW(),
+                NOW()
+            FROM {$legacySager} old_s
+            WHERE old_s.sagsnr IS NOT NULL
+              AND old_s.sagsnr != ''
+            ON DUPLICATE KEY UPDATE
+                hovedstol  = VALUES(hovedstol),
+                renter     = VALUES(renter),
+                gebyr      = VALUES(gebyr),
+                ialt       = VALUES(ialt),
+                restgaeld  = VALUES(restgaeld),
+                updated_at = NOW()
+        ");
 
         return "✅ Sager -> sagers sync: {$affected} rækker indsat/opdateret (kilde: {$legacySager})";
     }
+
     private function syncSagerDebitorPivot(array $failedTasks): ?string
     {
         $legacySager = $this->resolveLegacySagerTable();
