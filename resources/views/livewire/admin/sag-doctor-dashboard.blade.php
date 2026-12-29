@@ -64,6 +64,14 @@
                 <p class="text-amber-700 leading-relaxed">Sagen har ingen aktiv status eller har ved en fejl flere samtidige statusser.</p>
             </div>
 
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-100 space-y-1">
+                <div class="font-bold text-rose-900 flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>
+                    <span>🔒 GDPR Sager</span>
+                </div>
+                <p class="text-rose-700 leading-relaxed">Sager omfattet af GDPR-opbevaring/sletning. Låst for automatisk konsolidering.</p>
+            </div>
+
             <div class="p-3 rounded-xl bg-purple-50 border border-purple-100 space-y-1">
                 <div class="font-bold text-purple-900 flex items-center gap-1.5">
                     <span class="h-2.5 w-2.5 rounded-full bg-purple-500"></span>
@@ -94,11 +102,11 @@
     <div class="space-y-3">
         <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Målrettet Relations-Audit</h2>
         
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
             <button
                 type="button"
                 wire:click="setTab('critical')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'critical' ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'critical' ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-rose-800 uppercase">Kritiske</span>
@@ -110,7 +118,7 @@
             <button
                 type="button"
                 wire:click="setTab('missing_handler')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'missing_handler' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'missing_handler' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-amber-800 uppercase">Behandlere</span>
@@ -122,7 +130,7 @@
             <button
                 type="button"
                 wire:click="setTab('missing_status')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'missing_status' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'missing_status' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-amber-800 uppercase">Status</span>
@@ -133,8 +141,20 @@
 
             <button
                 type="button"
+                wire:click="setTab('gdpr')"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'gdpr' ? 'border-rose-700 bg-rose-50 ring-2 ring-rose-700/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+            >
+                <div class="flex items-center justify-between w-full">
+                    <span class="text-[11px] font-bold text-rose-800 uppercase">GDPR sager</span>
+                    <span class="rounded-full bg-rose-200 px-2 py-0.5 text-xs font-bold text-rose-900">{{ $stats['gdpr'] ?? 0 }}</span>
+                </div>
+                <span class="text-sm font-bold text-slate-800 mt-3">🔒 GDPR Låst</span>
+            </button>
+
+            <button
+                type="button"
                 wire:click="setTab('invalid_closure')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'invalid_closure' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'invalid_closure' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-amber-800 uppercase">Afslutning</span>
@@ -146,7 +166,7 @@
             <button
                 type="button"
                 wire:click="setTab('orphans')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'orphans' ? 'border-purple-500 bg-purple-50 ring-2 ring-purple-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'orphans' ? 'border-purple-500 bg-purple-50 ring-2 ring-purple-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-purple-800 uppercase">Orphans</span>
@@ -158,7 +178,7 @@
             <button
                 type="button"
                 wire:click="setTab('duplicates')"
-                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between {{ $activeTab === 'duplicates' ? 'border-orange-500 bg-orange-50 ring-2 ring-orange-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+                class="p-4 rounded-2xl border transition text-left flex flex-col justify-between cursor-pointer {{ $activeTab === 'duplicates' ? 'border-orange-500 bg-orange-50 ring-2 ring-orange-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
             >
                 <div class="flex items-center justify-between w-full">
                     <span class="text-[11px] font-bold text-orange-800 uppercase">Duplikater</span>
@@ -174,7 +194,7 @@
         <button
             type="button"
             wire:click="setTab('healthy')"
-            class="w-full p-4 rounded-2xl border transition text-left flex items-center justify-between {{ $activeTab === 'healthy' ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
+            class="w-full p-4 rounded-2xl border transition text-left flex items-center justify-between cursor-pointer {{ $activeTab === 'healthy' ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white hover:bg-slate-50' }}"
         >
             <div class="flex items-center gap-3">
                 <span class="h-3 w-3 rounded-full bg-emerald-500"></span>
@@ -237,8 +257,8 @@
         </div>
     @endif
 
-    {{-- FANE 3, 4, 5 & 6: SAGER PÅ TVÆRS AF KATEGORIER --}}
-    @if(in_array($activeTab, ['critical', 'missing_handler', 'missing_status', 'invalid_closure', 'healthy']))
+    {{-- FANE 3–7: SAGER PÅ TVÆRS AF KATEGORIER --}}
+    @if(in_array($activeTab, ['critical', 'missing_handler', 'missing_status', 'gdpr', 'invalid_closure', 'healthy']))
         <div class="space-y-4">
             @forelse($results as $result)
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
@@ -248,17 +268,31 @@
                             <span class="text-xs px-2.5 py-0.5 rounded-full font-mono font-semibold bg-slate-100 text-slate-700">
                                 {{ $result->sag->sagsnr ?? 'Uden sagsnr' }}
                             </span>
+                            @if($result->sag->trashed())
+                                <span class="text-xs px-2 py-0.5 rounded-md font-medium bg-rose-50 text-rose-700 border border-rose-100">
+                                    🗑 Slettet
+                                </span>
+                            @endif
                         </div>
 
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-semibold text-slate-500">Health Score: <strong>{{ $result->score }}%</strong></span>
-                            <button
-                                type="button"
-                                wire:click="repairSag({{ $result->sag->id }})"
-                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm"
-                            >
-                                🔧 Konsolider
-                            </button>
+                            @if($result->gdpr_locked ?? false)
+                                <span
+                                    class="inline-flex items-center gap-1 text-xs text-rose-700 font-semibold px-2.5 py-1.5 bg-rose-50 border border-rose-200 rounded-xl"
+                                    title="Skal behandles i GDPR retention dashboardet"
+                                >
+                                    🔒 GDPR Låst
+                                </span>
+                            @else
+                                <button
+                                    type="button"
+                                    wire:click="repairSag({{ $result->sag->id }})"
+                                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition shadow-sm cursor-pointer"
+                                >
+                                    🔧 Konsolider
+                                </button>
+                            @endif
                             <a 
                                 href="{{ route('sager.edit', $result->sag->id) }}" 
                                 target="_blank"
@@ -417,8 +451,9 @@
                     >
                         <span x-text="isCompleted ? 'Færdig / Luk rapport' : 'Konsoliderer...'"></span>
                     </button>
-                </div>>
+                </div>
 
             </div>
         </div>
     @endif
+</div>

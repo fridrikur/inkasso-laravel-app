@@ -30,6 +30,7 @@ class SagDoctorDashboard extends Component
         'missing_handler' => 0,
         'missing_status' => 0,
         'invalid_closure' => 0,
+        'gdpr' => 0,
         'healthy' => 0,
     ];
 
@@ -75,6 +76,8 @@ class SagDoctorDashboard extends Component
                     ->count()
                 : 0,
 
+            'gdpr' => $this->countGdprEligibleSager(),
+
             'healthy' => Sager::query()
                 ->whereNotNull('sagsnr')
                 ->where('sagsnr', '!=', '')
@@ -96,15 +99,25 @@ class SagDoctorDashboard extends Component
 
     public function repairSag(int $sagId, SagRepairService $repairService): void
     {
-        $sag = Sager::find($sagId);
+        $sag = Sager::withTrashed()->find($sagId);
 
-        if ($sag) {
-            $this->activeRepairLog = $repairService->repair($sag);
-            $this->repairedSagId = $sag->id;
-            $this->showRepairModal = true;
-
-            $this->calculateStats();
+        if (! $sag) {
+            return;
         }
+
+        if ($sag->isEligibleForGdprDeletion()) {
+            $this->dispatch('toast', [
+                'message' => 'Handling afvist: Sagen har overskredet GDPR 5-års grænsen og skal behandles via GDPR Retention.',
+                'type' => 'error',
+            ]);
+            return;
+        }
+
+        $this->activeRepairLog = $repairService->repair($sag);
+        $this->repairedSagId = $sag->id;
+        $this->showRepairModal = true;
+
+        $this->calculateStats();
     }
 
     public function closeRepairModal(): void
@@ -150,6 +163,43 @@ class SagDoctorDashboard extends Component
                 ->with(['debitor', 'kreditor'])
                 ->orderBy('sagsnr')
                 ->paginate(10, ['*'], 'duplicatesPage');
+        }
+
+        // GDPR SAGER
+        if ($this->activeTab === 'gdpr') {
+            $ids = $this->getGdprEligibleIds($this->search);
+
+            $query = Sager::withTrashed()
+                ->whereIn('id', $ids ?: [0])
+                ->with([
+                    'debitor',
+                    'kreditor',
+                    'sagsbehandler',
+                    'konsulent',
+                    'status',
+                    'afslutning',
+                ]);
+
+            $paginatedSager = $query->paginate(10);
+
+            $diagnosedItems = $paginatedSager->getCollection()->map(function ($sag) use ($doctor) {
+                $diag = $doctor->diagnose($sag);
+                return (object) [
+                    'sag' => $sag,
+                    'score' => $diag['score'] ?? 0,
+                    'healthy' => $diag['healthy'] ?? false,
+                    'gdpr_locked' => true,
+                    'issues' => collect($diag['issues'] ?? [])->map(fn ($i) => (object) $i),
+                ];
+            });
+
+            return new LengthAwarePaginator(
+                $diagnosedItems,
+                $paginatedSager->total(),
+                $paginatedSager->perPage(),
+                $paginatedSager->currentPage(),
+                ['path' => request()->url(), 'query' => request()->query()]
+            );
         }
 
         // SAGER DIAGNOSE
@@ -214,13 +264,12 @@ class SagDoctorDashboard extends Component
                 ->whereHas('sagsbehandler')
                 ->whereHas('konsulent')
                 ->whereHas('status', null, '=', 1)
-                ->where(function ($sub) use ($hasClosurePivot) {
-                    $sub->whereNull('afsluttet')
-                        ->orWhereDate('afsluttet', '1970-01-01');
-
-                    if ($hasClosurePivot) {
-                        $sub->orWhereHas('afslutning');
-                    }
+                ->when($hasClosurePivot, function ($sub) {
+                    $sub->where(function ($closure) {
+                        $closure->whereNull('afsluttet')
+                            ->orWhereDate('afsluttet', '1970-01-01')
+                            ->orWhereHas('afslutning');
+                    });
                 });
         });
 
@@ -233,6 +282,7 @@ class SagDoctorDashboard extends Component
                 'sag' => $sag,
                 'score' => $diag['score'] ?? 0,
                 'healthy' => $diag['healthy'] ?? false,
+                'gdpr_locked' => $sag->isEligibleForGdprDeletion(),
                 'issues' => collect($diag['issues'] ?? [])->map(fn ($i) => (object) $i),
             ];
         });
@@ -244,6 +294,40 @@ class SagDoctorDashboard extends Component
             $paginatedSager->currentPage(),
             ['path' => request()->url(), 'query' => request()->query()]
         );
+    }
+
+    private function countGdprEligibleSager(): int
+    {
+        if (Schema::hasColumn('sagers', 'gdpr_eligible')) {
+            return Sager::withTrashed()->where('gdpr_eligible', true)->count();
+        }
+
+        return count($this->getGdprEligibleIds());
+    }
+
+    private function getGdprEligibleIds(string $search = ''): array
+    {
+        $ids = [];
+        $trimmed = trim($search);
+
+        Sager::withTrashed()
+            ->select(['id', 'sagsnr', 'afsluttet', 'updated_at', 'created_at', 'deleted_at'])
+            ->when($trimmed !== '', function ($q) use ($trimmed) {
+                $term = '%' . $trimmed . '%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->where('sagsnr', 'like', $term)
+                        ->orWhere('id', 'like', $term);
+                });
+            })
+            ->chunkById(1000, function ($chunk) use (&$ids) {
+                foreach ($chunk as $sag) {
+                    if ($sag->isEligibleForGdprDeletion()) {
+                        $ids[] = $sag->id;
+                    }
+                }
+            });
+
+        return $ids;
     }
 
     private function hasClosurePivot(): bool
