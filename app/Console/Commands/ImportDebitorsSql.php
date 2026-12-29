@@ -13,9 +13,9 @@ class ImportDebitorsSql extends Command
         {file : Stien til SQL filen med debitorer}
         {--sync-pivot : Kør idempotent sager_debitor-sync efter import (hvis Sager/sager findes)}
         {--drop-ref : Slet kun backup-referencetabellen efter import (rører aldrig Sager)}
-        {--only-linked : Importér kun debitorer der er tilknyttet en sag i legacy Sager/sager}';
+        {--include-orphans : Importér også debitorer der ikke er tilknyttet nogen sag}';
 
-    protected $description = 'Importerer debitorer via RENAME-backup og MySQL rå-import til debitors';
+    protected $description = 'Importerer debitorer via RENAME-backup og MySQL rå-import til debitors (som standard kun sags-tilknyttede)';
 
     public function handle(): int
     {
@@ -87,32 +87,35 @@ class ImportDebitorsSql extends Command
                     : (DB::selectOne("SHOW COLUMNS FROM {$legacySager} LIKE 'debitorid'") ? 'debitorid' : null);
             }
 
-            $useLinkedFilter = (bool) $this->option('only-linked');
+            $includeOrphans = (bool) $this->option('include-orphans');
+            $useLinkedFilter = ! $includeOrphans;
 
             if ($useLinkedFilter && (! $legacySager || ! $sagerDebitorCol || ! Schema::hasTable('sagers'))) {
-                $this->warn('Kan ikke anvende --only-linked (legacy Sager/sager, debitorID/debitorid eller sagers mangler) — importerer alle debitorer.');
+                $this->warn('Kan ikke filtrere til sags-tilknyttede debitorer (legacy Sager/sager, debitorID/debitorid eller sagers mangler) — importerer alle debitorer.');
                 $useLinkedFilter = false;
             }
 
             $joinSql = '';
 
             if ($useLinkedFilter) {
-                $this->info("Filtrerer til kun debitorer koblet til sager via {$legacySager}.`{$sagerDebitorCol}`...");
+                $this->info("Undlader ulinkede debitorer: importerer kun debitorer koblet til sager via {$legacySager}.`{$sagerDebitorCol}`...");
 
                 $joinSql = "
                     INNER JOIN (
-                        SELECT DISTINCT old_s.`{$sagerDebitorCol}` AS deb_id
+                        SELECT DISTINCT CAST(old_s.`{$sagerDebitorCol}` AS UNSIGNED) AS deb_id
                         FROM {$legacySager} old_s
                         INNER JOIN sagers s
                             ON CONVERT(s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
                              = CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
                         WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
-                          AND old_s.`{$sagerDebitorCol}` != 0
-                    ) linked ON linked.deb_id = d.`{$idCol}`
+                          AND CAST(old_s.`{$sagerDebitorCol}` AS UNSIGNED) != 0
+                    ) linked ON linked.deb_id = CAST(d.`{$idCol}` AS UNSIGNED)
                 ";
+            } else {
+                $this->info('Importerer alle debitorer (--include-orphans aktiv eller manglende legacy-grundlag).');
             }
 
-            DB::statement("
+            $inserted = DB::affectingStatement("
                 INSERT IGNORE INTO debitors (
                     id, navn, co, adresse, postnr, email, tlf, mobil, adropl, pnr, created_at, updated_at
                 )
@@ -132,6 +135,10 @@ class ImportDebitorsSql extends Command
                 FROM `debitor` d
                 {$joinSql}
             ");
+
+            $rawCount = (int) DB::table('debitor')->count();
+            $skippedCount = max(0, $rawCount - (int) $inserted);
+            $this->info("Debitor-overførsel: {$inserted} indsat/berørt, {$skippedCount} udeladt/ignoreret (ud af {$rawCount} i rå SQL).");
 
             if ($this->option('sync-pivot')) {
                 $this->syncSagerDebitorIfPossible();
@@ -231,11 +238,11 @@ class ImportDebitorsSql extends Command
                 ON CONVERT(old_s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
                  = CONVERT(s.sagsnr USING utf8mb4) COLLATE utf8mb4_unicode_ci
             INNER JOIN `debitor` old_d
-                ON old_d.`{$refCol}` = old_s.`{$sagerDebitorCol}`
+                ON CAST(old_d.`{$refCol}` AS UNSIGNED) = CAST(old_s.`{$sagerDebitorCol}` AS UNSIGNED)
             INNER JOIN debitors d
-                ON d.id = old_d.`{$refCol}`
+                ON d.id = CAST(old_d.`{$refCol}` AS UNSIGNED)
             WHERE old_s.`{$sagerDebitorCol}` IS NOT NULL
-              AND old_s.`{$sagerDebitorCol}` != 0
+              AND CAST(old_s.`{$sagerDebitorCol}` AS UNSIGNED) != 0
               AND NOT EXISTS (
                   SELECT 1
                   FROM sager_debitor sd
