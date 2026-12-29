@@ -660,58 +660,6 @@ class DataImporter extends Component
         app(ToastService::class)->error($message);
     }
 
-    private function pruneUnlinkedDebitorsAfterSync(): string
-    {
-        if (! Schema::hasTable('debitors') || ! Schema::hasTable('sager_debitor')) {
-            return '⚠️ Orphan-oprydning: sprunget over (debitors eller sager_debitor mangler).';
-        }
-
-        $pivotCount = (int) DB::table('sager_debitor')->count();
-        if ($pivotCount === 0) {
-            return '⚠️ Orphan-oprydning: sprunget over (sager_debitor er tom).';
-        }
-
-        $fkDisabled = false;
-        $deleted = 0;
-
-        try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            $fkDisabled = true;
-
-            do {
-                $ids = DB::table('debitors as d')
-                    ->leftJoin('sager_debitor as sd', 'sd.debitor_id', '=', 'd.id')
-                    ->whereNull('sd.debitor_id')
-                    ->orderBy('d.id')
-                    ->limit(2000)
-                    ->pluck('d.id');
-
-                if ($ids->isEmpty()) {
-                    break;
-                }
-
-                $batch = DB::table('debitors')
-                    ->whereIn('id', $ids->all())
-                    ->delete();
-
-                $deleted += (int) $batch;
-            } while ($ids->count() === 2000);
-        } catch (Throwable $e) {
-            Log::error('pruneUnlinkedDebitorsAfterSync fejlede: ' . $e->getMessage());
-            return '❌ Orphan-oprydning fejlede: ' . $e->getMessage();
-        } finally {
-            if ($fkDisabled) {
-                try {
-                    DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-                } catch (Throwable) {
-                    // Ignorér oprydningsfejl ved lukning
-                }
-            }
-        }
-
-        return "🧹 Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.";
-    }
-
     private function syncAfterSystemImport(string $runKey): void
     {
         $previousFlash = $this->systemFlashMessage;
@@ -777,16 +725,23 @@ class DataImporter extends Component
             $fkDisabled = true;
 
             do {
-                $batch = DB::affectingStatement("
-                    DELETE d
-                    FROM debitors d
-                    LEFT JOIN sager_debitor sd ON sd.debitor_id = d.id
-                    WHERE sd.debitor_id IS NULL
-                    LIMIT 2000
-                ");
+                $ids = DB::table('debitors as d')
+                    ->leftJoin('sager_debitor as sd', 'sd.debitor_id', '=', 'd.id')
+                    ->whereNull('sd.debitor_id')
+                    ->orderBy('d.id')
+                    ->limit(2000)
+                    ->pluck('d.id');
+
+                if ($ids->isEmpty()) {
+                    break;
+                }
+
+                $batch = DB::table('debitors')
+                    ->whereIn('id', $ids->all())
+                    ->delete();
 
                 $deleted += (int) $batch;
-            } while ($batch > 0);
+            } while ($ids->count() === 2000);
         } catch (Throwable $e) {
             Log::error('pruneUnlinkedDebitorsAfterSync fejlede: ' . $e->getMessage());
             return '❌ Orphan-oprydning fejlede: ' . $e->getMessage();
@@ -802,7 +757,7 @@ class DataImporter extends Component
 
         return "🧹 Orphan-oprydning: slettede {$deleted} debitorer uden kobling i sager_debitor.";
     }
-
+    
     public function render()
     {
         return view('imports.data-importer', [
