@@ -2,13 +2,15 @@
 
 namespace App\Livewire\Admin;
 
-use Livewire\Component;
-use Livewire\WithPagination;
-use App\Models\Sager;
 use App\Models\Debitorer;
+use App\Models\Sager;
 use App\Services\Sager\SagDiagnosisService;
 use App\Services\Sager\SagRepairService;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 class SagDoctorDashboard extends Component
 {
@@ -17,7 +19,7 @@ class SagDoctorDashboard extends Component
     protected $paginationTheme = 'tailwind';
 
     public string $search = '';
-    public string $activeTab = 'critical'; 
+    public string $activeTab = 'critical';
 
     public bool $showRepairModal = false;
     public array $activeRepairLog = [];
@@ -31,7 +33,7 @@ class SagDoctorDashboard extends Component
         'healthy' => 0,
     ];
 
-    public function mount(SagDiagnosisService $doctor)
+    public function mount(SagDiagnosisService $doctor): void
     {
         $this->calculateStats();
     }
@@ -44,28 +46,34 @@ class SagDoctorDashboard extends Component
 
     public function calculateStats(): void
     {
-        // 🟢 Hurtige SQL-tællinger i stedet for at loade alle modeller i hukommelsen
+        $hasClosurePivot = $this->hasClosurePivot();
+
+        // Hurtige SQL-tællinger i stedet for at loade alle modeller i hukommelsen
         $this->stats = [
             'critical' => Sager::query()->where(function ($q) {
                 $q->whereNull('sagsnr')
-                  ->orWhere('sagsnr', '')
-                  ->orWhereDoesntHave('debitor')
-                  ->orWhereDoesntHave('kreditor');
+                    ->orWhere('sagsnr', '')
+                    ->orWhereDoesntHave('debitor')
+                    ->orWhereDoesntHave('kreditor');
             })->count(),
 
             'missing_handler' => Sager::query()->where(function ($q) {
                 $q->whereDoesntHave('sagsbehandler')
-                  ->orWhereDoesntHave('konsulent');
+                    ->orWhereDoesntHave('konsulent');
             })->count(),
 
             'missing_status' => Sager::query()->where(function ($q) {
                 $q->whereDoesntHave('status')
-                  ->orWhereHas('status', null, '>', 1);
+                    ->orWhereHas('status', null, '>', 1);
             })->count(),
 
-            'invalid_closure' => Sager::query()->whereNotNull('afsluttet')
-                ->whereDoesntHave('afslutning')
-                ->count(),
+            'invalid_closure' => $hasClosurePivot
+                ? Sager::query()
+                    ->whereNotNull('afsluttet')
+                    ->whereDate('afsluttet', '!=', '1970-01-01')
+                    ->whereDoesntHave('afslutning')
+                    ->count()
+                : 0,
 
             'healthy' => Sager::query()
                 ->whereNotNull('sagsnr')
@@ -75,7 +83,14 @@ class SagDoctorDashboard extends Component
                 ->whereHas('sagsbehandler')
                 ->whereHas('konsulent')
                 ->whereHas('status', null, '=', 1)
-                ->where(fn($q) => $q->whereNull('afsluttet')->orWhereHas('afslutning'))
+                ->where(function ($q) use ($hasClosurePivot) {
+                    $q->whereNull('afsluttet')
+                        ->orWhereDate('afsluttet', '1970-01-01');
+
+                    if ($hasClosurePivot) {
+                        $q->orWhereHas('afslutning');
+                    }
+                })
                 ->count(),
         ];
     }
@@ -111,15 +126,16 @@ class SagDoctorDashboard extends Component
     public function getResultsProperty()
     {
         $doctor = app(SagDiagnosisService::class);
+        $hasClosurePivot = $this->hasClosurePivot();
 
-        // 👻 ORPHANS
+        // ORPHANS
         if ($this->activeTab === 'orphans') {
             return Debitorer::doesntHave('sager')
-                ->when($this->search, fn($q) => $q->where('navn', 'like', "%{$this->search}%"))
+                ->when($this->search, fn ($q) => $q->where('navn', 'like', "%{$this->search}%"))
                 ->paginate(10, ['*'], 'orphansPage');
         }
 
-        // 🧬 DUPLIKATER
+        // DUPLIKATER
         if ($this->activeTab === 'duplicates') {
             $duplicates = Sager::query()
                 ->select('sagsnr')
@@ -131,13 +147,13 @@ class SagDoctorDashboard extends Component
 
             return Sager::query()
                 ->whereIn('sagsnr', $duplicates)
-                ->when($this->search, fn($q) => $q->where('sagsnr', 'like', "%{$this->search}%"))
+                ->when($this->search, fn ($q) => $q->where('sagsnr', 'like', "%{$this->search}%"))
                 ->with(['debitor', 'kreditor'])
                 ->orderBy('sagsnr')
                 ->paginate(10, ['*'], 'duplicatesPage');
         }
 
-        // 🩺 SAGER DIAGNOSE
+        // SAGER DIAGNOSE
         $query = Sager::query()->with([
             'debitor',
             'kreditor',
@@ -147,13 +163,13 @@ class SagDoctorDashboard extends Component
             'afslutning',
         ]);
 
-        if (!empty(trim($this->search))) {
+        if (! empty(trim($this->search))) {
             $searchTerm = '%' . trim($this->search) . '%';
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('sagsnr', 'like', $searchTerm)
-                  ->orWhere('id', 'like', $searchTerm)
-                  ->orWhereHas('debitor', fn($d) => $d->where('navn', 'like', $searchTerm))
-                  ->orWhereHas('kreditor', fn($k) => $k->where('navn', 'like', $searchTerm));
+                    ->orWhere('id', 'like', $searchTerm)
+                    ->orWhereHas('debitor', fn ($d) => $d->where('navn', 'like', $searchTerm))
+                    ->orWhereHas('kreditor', fn ($k) => $k->where('navn', 'like', $searchTerm));
             });
         }
 
@@ -171,9 +187,15 @@ class SagDoctorDashboard extends Component
             });
         });
 
-        $query->when($this->activeTab === 'invalid_closure', function ($q) {
+        $query->when($this->activeTab === 'invalid_closure', function ($q) use ($hasClosurePivot) {
+            if (! $hasClosurePivot) {
+                $q->whereRaw('1 = 0');
+                return;
+            }
+
             $q->whereNotNull('afsluttet')
-              ->whereDoesntHave('afslutning');
+                ->whereDate('afsluttet', '!=', '1970-01-01')
+                ->whereDoesntHave('afslutning');
         });
 
         $query->when($this->activeTab === 'critical', function ($q) {
@@ -185,7 +207,25 @@ class SagDoctorDashboard extends Component
             });
         });
 
-        // 🟢 Paginér FØR diagnosekørslen, så vi KUN analyserer de 10 sager der vises på siden!
+        $query->when($this->activeTab === 'healthy', function ($q) use ($hasClosurePivot) {
+            $q->whereNotNull('sagsnr')
+                ->where('sagsnr', '!=', '')
+                ->whereHas('debitor')
+                ->whereHas('kreditor')
+                ->whereHas('sagsbehandler')
+                ->whereHas('konsulent')
+                ->whereHas('status', null, '=', 1)
+                ->where(function ($sub) use ($hasClosurePivot) {
+                    $sub->whereNull('afsluttet')
+                        ->orWhereDate('afsluttet', '1970-01-01');
+
+                    if ($hasClosurePivot) {
+                        $sub->orWhereHas('afslutning');
+                    }
+                });
+        });
+
+        // Paginér FØR diagnosekørslen, så vi kun analyserer de 10 sager der vises på siden
         $paginatedSager = $query->paginate(10);
 
         $diagnosedItems = $paginatedSager->getCollection()->map(function ($sag) use ($doctor) {
@@ -194,15 +234,10 @@ class SagDoctorDashboard extends Component
                 'sag' => $sag,
                 'score' => $diag['score'] ?? 0,
                 'healthy' => $diag['healthy'] ?? false,
-                'issues' => collect($diag['issues'] ?? [])->map(fn($i) => (object) $i),
+                'issues' => collect($diag['issues'] ?? [])->map(fn ($i) => (object) $i),
             ];
         });
 
-        if ($this->activeTab === 'healthy') {
-            $diagnosedItems = $diagnosedItems->filter(fn($item) => $item->healthy)->values();
-        }
-
-        // Returnér en paginator med de diagnosticerede elementer for den aktuelle side
         return new LengthAwarePaginator(
             $diagnosedItems,
             $paginatedSager->total(),
@@ -210,6 +245,12 @@ class SagDoctorDashboard extends Component
             $paginatedSager->currentPage(),
             ['path' => request()->url(), 'query' => request()->query()]
         );
+    }
+
+    private function hasClosurePivot(): bool
+    {
+        return Schema::hasTable('sager_afslutning')
+            && DB::table('sager_afslutning')->exists();
     }
 
     public function render()
