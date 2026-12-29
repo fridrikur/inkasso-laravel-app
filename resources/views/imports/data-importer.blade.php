@@ -13,7 +13,9 @@
     </div>
 
     {{-- FÆRDIGGJORTE IMPORTERINGER (STEP X AF Y) --}}
-    @php($checklist = $this->systemImportChecklist)
+    @php
+        $checklist = $this->systemImportChecklist;
+    @endphp
     <div class="bg-white rounded-3xl border {{ $checklist['is_complete'] ? 'border-emerald-200' : 'border-slate-200/80' }} p-5 shadow-xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
