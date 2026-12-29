@@ -374,6 +374,13 @@ class DataImporter extends Component
 
     public function runSystemImport(): void
     {
+        $blockers = \App\Models\SystemSetting::getImportBlockers();
+        if (! empty($blockers)) {
+            $msg = "Fuld system-import er blokeret:\n- " . implode("\n- ", $blockers);
+            $this->importError = $msg;
+            $this->flashImportError($msg);
+            return;
+        }
         if ($this->runSynchronously) {
             $this->runSystemImportSync();
             return;
@@ -1004,6 +1011,14 @@ class DataImporter extends Component
 
     public function runSystemImportSync(): void
     {
+        $blockers = \App\Models\SystemSetting::getImportBlockers();
+        if (! empty($blockers)) {
+            $msg = "Fuld system-import er blokeret:\n- " . implode("\n- ", $blockers);
+            $this->importError = $msg;
+            $this->flashImportError($msg);
+            return;
+        }
+        
         $this->importError = null;
         $this->systemImportLog = [];
         $this->isImportingSystem = true;
@@ -1067,6 +1082,10 @@ class DataImporter extends Component
         $this->systemFlashType = $this->importError ? 'error' : ($previousType ?: 'success');
         $this->systemImportProgress = 100;
         $this->systemImportMessage  = 'System-import fuldført!';
+
+        if (! $this->importError) {
+            \App\Models\SystemSetting::markSystemImportCompleted();
+        }
     }
 
     private function resolveStorageFile(?string $file): ?string
@@ -1496,8 +1515,9 @@ class DataImporter extends Component
     public function render()
     {
         return view('imports.data-importer', [
-            'templates' => ImportTemplate::where('import_type', $this->importType)->get(),
-            'checklist' => $this->getSystemImportChecklistProperty(),
+            'templates'      => ImportTemplate::where('import_type', $this->importType)->get(),
+            'checklist'      => $this->getSystemImportChecklistProperty(),
+            'importBlockers' => \App\Models\SystemSetting::getImportBlockers(),
         ]);
     }
 }

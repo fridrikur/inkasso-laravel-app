@@ -28,6 +28,18 @@ class ImportSystemCommand extends Command
         $statusFile = storage_path('app/system_import_status.json');
         File::ensureDirectoryExists(dirname($statusFile));
 
+        $blockers = \App\Models\SystemSetting::getImportBlockers();
+
+        if ($blockers !== []) {
+            $message = "Fuld system-import er blokeret:\n- " . implode("\n- ", $blockers);
+            $this->error($message);
+            $this->writeStatus($statusFile, 'error', 0, $message, [
+                '❌ ' . implode(' | ', $blockers),
+            ]);
+
+            return self::FAILURE;
+        }
+        
         $this->writeStatus($statusFile, 'running', 5, 'Starter system-import...');
 
         $tasks = [
