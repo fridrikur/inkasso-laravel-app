@@ -536,40 +536,17 @@ class DataImporter extends Component
     }
 
     public function runDokumenterImport(): void
-    {
-        set_time_limit(120);
-        $fkDisabled = false;
+{
+    set_time_limit(120);
+    $res = $this->importDokumenterWithLegacyFallback();
 
-        try {
-            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
-            $fkDisabled = true;
-
-            $legacySager = $this->resolveLegacySagerTable() ?? '`sager`';
-
-            DB::statement("
-                INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
-                SELECT
-                    sagers.id AS sag_id,
-                    file_records.file_name,
-                    CONCAT('/storage/', file_records.file_name) AS file_path,
-                    file_records.file_size,
-                    file_records.uploaded_date,
-                    NOW() AS created_at,
-                    NOW() AS updated_at
-                FROM file_records
-                JOIN {$legacySager} old_s ON old_s.pnummer = file_records.pnummer
-                JOIN sagers ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
-            ");
-
-            session()->flash('success', '🎉 Dokumenter importeret succesfuldt! Rækker tilføjet.');
-        } catch (Throwable $e) {
-            session()->flash('error', 'Fejl ved import af dokumenter: ' . $e->getMessage());
-        } finally {
-            if ($fkDisabled) {
-                DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
-            }
-        }
+    if ($res['ok']) {
+        session()->flash('success', "🎉 Dokumenter importeret succesfuldt! {$res['inserted']} nye rækker tilføjet.");
+    } else {
+        session()->flash('error', 'Fejl ved import af dokumenter: ' . $res['message']);
     }
+}
+
 
     public function runKreditorerImport(): void
     {
@@ -1393,6 +1370,154 @@ class DataImporter extends Component
             if ($fkDisabled) {
                 DB::statement('SET FOREIGN_KEY_CHECKS = 1;');
             }
+        }
+    }
+
+    private function importDokumenterWithLegacyFallback(): array
+    {
+        if (! Schema::hasTable('dokumenter')) {
+            return ['ok' => false, 'message' => 'Tabellen `dokumenter` findes ikke.'];
+        }
+
+        $createdTempFileRecords = false;
+        $createdTempLegacySager = false;
+        $legacySager = $this->resolveLegacySagerTable();
+        $fkDisabled = false;
+        $cnfFile = null;
+
+        try {
+            // 1. Indlæs file_records.sql hvis tabellen mangler eller er tom
+            $hasFileRecords = Schema::hasTable('file_records') && DB::table('file_records')->count() > 0;
+            if (! $hasFileRecords) {
+                $fileRecordsSql = $this->resolveStorageFile($this->dokumenterFile);
+                if (! $fileRecordsSql) {
+                    return ['ok' => false, 'message' => "Kunne ikke finde '{$this->dokumenterFile}' i storage/."];
+                }
+
+                $this->importSqlViaMysqlClient($fileRecordsSql, $cnfFile);
+                $createdTempFileRecords = true;
+            }
+
+            // 2. Indlæs dkgsager.sql midlertidigt hvis legacy sager mangler
+            if (! $legacySager && Schema::hasTable('sager')) {
+                $legacySager = '`sager`';
+            }
+
+            if (! $legacySager) {
+                $sagerSql = $this->resolveStorageFile($this->sagerFile);
+                if (! $sagerSql) {
+                    return ['ok' => false, 'message' => "Legacy `sager` mangler, og '{$this->sagerFile}' blev ikke fundet."];
+                }
+
+                DB::statement('DROP TABLE IF EXISTS `sager`');
+                $this->importSqlViaMysqlClient($sagerSql, $cnfFile);
+                $legacySager = $this->resolveLegacySagerTable() ?? (Schema::hasTable('sager') ? '`sager`' : null);
+                $createdTempLegacySager = (bool) $legacySager;
+            }
+
+            if (! $legacySager && ! Schema::hasColumn('sagers', 'pnummer')) {
+                return ['ok' => false, 'message' => 'Kan ikke mappe dokumenter: legacy `sager` mangler og `sagers.pnummer` findes ikke.'];
+            }
+
+            DB::statement('SET FOREIGN_KEY_CHECKS = 0;');
+            $fkDisabled = true;
+
+            if ($legacySager) {
+                $inserted = DB::affectingStatement("
+                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id AS sag_id,
+                        file_records.file_name,
+                        CONCAT('/storage/', file_records.file_name) AS file_path,
+                        file_records.file_size,
+                        file_records.uploaded_date,
+                        NOW() AS created_at,
+                        NOW() AS updated_at
+                    FROM file_records
+                    INNER JOIN {$legacySager} old_s
+                        ON old_s.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                    INNER JOIN sagers
+                        ON sagers.sagsnr COLLATE utf8mb4_unicode_ci = old_s.sagsnr COLLATE utf8mb4_unicode_ci
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM dokumenter d
+                        WHERE d.sag_id = sagers.id
+                        AND d.file_name = file_records.file_name
+                    )
+                ");
+            } else {
+                $inserted = DB::affectingStatement("
+                    INSERT INTO dokumenter (sag_id, file_name, file_path, file_size, uploaded_date, created_at, updated_at)
+                    SELECT DISTINCT
+                        sagers.id AS sag_id,
+                        file_records.file_name,
+                        CONCAT('/storage/', file_records.file_name) AS file_path,
+                        file_records.file_size,
+                        file_records.uploaded_date,
+                        NOW() AS created_at,
+                        NOW() AS updated_at
+                    FROM file_records
+                    INNER JOIN sagers
+                        ON sagers.pnummer COLLATE utf8mb4_unicode_ci = file_records.pnummer COLLATE utf8mb4_unicode_ci
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM dokumenter d
+                        WHERE d.sag_id = sagers.id
+                        AND d.file_name = file_records.file_name
+                    )
+                ");
+            }
+
+            return ['ok' => true, 'inserted' => (int) $inserted];
+        } catch (Throwable $e) {
+            Log::error('importDokumenterWithLegacyFallback fejlede: ' . $e->getMessage());
+            return ['ok' => false, 'message' => $e->getMessage()];
+        } finally {
+            if ($createdTempLegacySager && $legacySager) {
+                $name = trim($legacySager, '`');
+                try {
+                    DB::statement("DROP TABLE IF EXISTS `{$name}`");
+                } catch (Throwable) {
+                    try { DB::statement("DROP VIEW IF EXISTS `{$name}`"); } catch (Throwable) {}
+                }
+            }
+
+            if ($createdTempFileRecords) {
+                try { DB::statement('DROP TABLE IF EXISTS `file_records`'); } catch (Throwable) {}
+            }
+
+            if ($fkDisabled) {
+                try { DB::statement('SET FOREIGN_KEY_CHECKS = 1;'); } catch (Throwable) {}
+            }
+
+            if ($cnfFile && is_file($cnfFile)) {
+                @unlink($cnfFile);
+            }
+        }
+    }
+
+    private function importSqlViaMysqlClient(string $sqlPath, ?string &$cnfFile): void
+    {
+        $db = config('database.connections.' . config('database.default'));
+        $cnfFile = storage_path('app/mysql_doc_' . uniqid('', true) . '.cnf');
+
+        $content = "[client]\n"
+            . 'host="' . addslashes((string) ($db['host'] ?? '127.0.0.1')) . "\"\n"
+            . 'user="' . addslashes((string) ($db['username'] ?? '')) . "\"\n"
+            . 'password="' . addslashes((string) ($db['password'] ?? '')) . "\"\n"
+            . 'database="' . addslashes((string) ($db['database'] ?? '')) . "\"\n";
+
+        File::put($cnfFile, $content);
+
+        $cmd = sprintf(
+            'mysql --defaults-file=%s --default-character-set=utf8mb4 < %s 2>&1',
+            escapeshellarg($cnfFile),
+            escapeshellarg($sqlPath)
+        );
+
+        exec($cmd, $out, $code);
+        if ($code !== 0) {
+            throw new \RuntimeException('MySQL-import fejlede: ' . implode("\n", $out));
         }
     }
 
