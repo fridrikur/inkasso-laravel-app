@@ -13,12 +13,15 @@ return new class extends Migration
     {
         Schema::create('konsulenters', function (Blueprint $table) {
             $table->id();
+            $table->unsignedInteger('legacy_id')->nullable();
             $table->string('navn')->unique();
             $table->string('email')->nullable()->unique();
-            $table->string('tlf')->nullable()->unique(); 
-            $table->string('mobil')->nullable()->unique(); 
-            $table->softDeletes(); 
+            $table->string('tlf')->nullable()->unique();
+            $table->string('mobil')->nullable()->unique();
+            $table->softDeletes();
             $table->timestamps();
+
+            $table->unique('legacy_id', 'konsulenters_legacy_id_unique');
         });
     }
 

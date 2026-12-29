@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use Database\Seeders\KonsulentSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -74,6 +75,10 @@ class SyncSagerRelationsCommand extends Command
 
             if (Schema::hasTable('sager_konsulent') && Schema::hasTable('konsulenters') && Schema::hasColumn($legacyName, 'konsulentid')) {
                 if (Schema::hasColumn('konsulenters', 'legacy_id')) {
+                    if ($this->konsulenterMissingLegacyMapping()) {
+                        (new KonsulentSeeder())->run();
+                    }
+
                     $kn = DB::affectingStatement("
                         INSERT INTO sager_konsulent (sag_id, konsulent_id, created_at, updated_at)
                         SELECT DISTINCT s.id, kn.id, NOW(), NOW()
@@ -170,6 +175,18 @@ class SyncSagerRelationsCommand extends Command
             $this->error('Sync fejlede: ' . $e->getMessage());
             return self::FAILURE;
         }
+    }
+
+    private function konsulenterMissingLegacyMapping(): bool
+    {
+        $expectedLegacyIds = [41, 42, 94, 116, 136, 141, 389];
+
+        $presentCount = DB::table('konsulenters')
+            ->whereIn('legacy_id', $expectedLegacyIds)
+            ->distinct()
+            ->count('legacy_id');
+
+        return $presentCount < count($expectedLegacyIds);
     }
 
     private function resolveLegacySagerTable(): ?string
