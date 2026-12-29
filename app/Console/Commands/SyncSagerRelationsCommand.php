@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Database\Seeders\KonsulentSeeder;
+use Database\Seeders\StatusSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +12,7 @@ use Throwable;
 class SyncSagerRelationsCommand extends Command
 {
     protected $signature = 'import:sync-sager-relations';
-    protected $description = 'Synkroniserer sager_kreditor, sager_konsulent, sager_sagsbehandler og sager_debitor idempotent fra legacy sager';
+    protected $description = 'Synkroniserer sager_kreditor, sager_konsulent, sager_sagsbehandler, sager_debitor og sager_status idempotent fra legacy sager';
 
     public function handle(): int
     {
@@ -171,6 +172,14 @@ class SyncSagerRelationsCommand extends Command
             }
 
             if (Schema::hasTable('sager_status') && Schema::hasTable('status') && Schema::hasColumn($legacyName, 'status')) {
+                try {
+                    if ($this->statusMissingSeed()) {
+                        (new StatusSeeder())->run();
+                    }
+                } catch (Throwable $e) {
+                    $this->warn('Kunne ikke køre StatusSeeder: ' . $e->getMessage());
+                }
+
                 $lookupCol = Schema::hasColumn('status', 'forkortelse') ? 'forkortelse' : 'id';
 
                 $st = DB::affectingStatement("
@@ -180,8 +189,14 @@ class SyncSagerRelationsCommand extends Command
                     JOIN {$legacySager} old_s
                         ON old_s.sagsnr COLLATE utf8mb4_unicode_ci = s.sagsnr COLLATE utf8mb4_unicode_ci
                     JOIN status st
-                        ON LOWER(TRIM(CAST(st.`{$lookupCol}` AS CHAR))) COLLATE utf8mb4_unicode_ci
-                         = LOWER(TRIM(CAST(old_s.status AS CHAR))) COLLATE utf8mb4_unicode_ci
+                        ON (
+                            LOWER(TRIM(CAST(st.`{$lookupCol}` AS CHAR))) COLLATE utf8mb4_unicode_ci
+                             = LOWER(TRIM(CAST(old_s.status AS CHAR))) COLLATE utf8mb4_unicode_ci
+                            OR (
+                                TRIM(CAST(old_s.status AS CHAR)) REGEXP '^[0-9]+$'
+                                AND st.id = CAST(TRIM(CAST(old_s.status AS CHAR)) AS UNSIGNED)
+                            )
+                        )
                     WHERE old_s.status IS NOT NULL
                       AND TRIM(CAST(old_s.status AS CHAR)) != ''
                       AND NOT EXISTS (
@@ -197,6 +212,18 @@ class SyncSagerRelationsCommand extends Command
             $this->error('Sync fejlede: ' . $e->getMessage());
             return self::FAILURE;
         }
+    }
+
+    private function statusMissingSeed(): bool
+    {
+        $expectedIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+
+        $presentCount = DB::table('status')
+            ->whereIn('id', $expectedIds)
+            ->distinct()
+            ->count('id');
+
+        return $presentCount < count($expectedIds);
     }
 
     private function konsulenterMissingLegacyMapping(): bool
