@@ -350,7 +350,13 @@
 
                         {{-- 3. Debitor (Prioriterer relationen over tomme/gamle flade kolonner) --}}
                         <td class="px-6 py-4 font-medium text-slate-800">
-                            {{ $sag->debitor->pluck('navn')->filter()->implode(', ') ?: (filled($sag->debitor_navn) ? $sag->debitor_navn : '-') }}
+                            {{ $sag->debitor
+                            ->pluck('navn')
+                            ->filter()
+                            ->map(fn ($navn) => trim($navn))
+                            ->unique(fn ($navn) => mb_strtolower($navn))
+                            ->implode(', ')
+                            ?: (filled($sag->debitor_navn) ? $sag->debitor_navn : '-') }}
                         </td>
 
                         {{-- 4. Post nr (Prioriterer relationen over tomme/gamle flade kolonner) --}}
