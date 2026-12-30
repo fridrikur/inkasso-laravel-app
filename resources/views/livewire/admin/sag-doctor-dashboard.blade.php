@@ -5,7 +5,7 @@
         <div>
             <h1 class="text-3xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
                 <span class="p-2 rounded-2xl bg-indigo-50 text-indigo-600">🩺</span>
-                <span>Doctor Norton 3.0</span>
+                <span>Sundhedstjek</span>
             </h1>
             <p class="text-sm text-slate-500 mt-1">Målrettet diagnose og reparation af sagsrelationer og oprydning</p>
         </div>
