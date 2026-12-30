@@ -65,9 +65,11 @@ class Sager extends Model
         return $this->belongsToMany(Kreditorer::class, 'sager_kreditor', 'sag_id', 'kreditor_id');
     }
 
-    public function debitor()
+    public function debitor(): BelongsToMany
     {
-        return $this->belongsToMany(Debitorer::class, 'sager_debitor', 'sag_id', 'debitor_id');
+        return $this->belongsToMany(Debitorer::class, 'sager_debitor', 'sag_id', 'debitor_id')
+            ->distinct()
+            ->withTimestamps();
     }
 
     public function sagsbehandler()
