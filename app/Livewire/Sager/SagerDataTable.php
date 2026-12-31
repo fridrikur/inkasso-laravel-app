@@ -5,13 +5,16 @@ namespace App\Livewire\Sager;
 use App\Livewire\Concerns\SearchesSager;
 use App\Models\Kreditorer;
 use App\Models\Sager;
+use App\Models\User;
 use App\Traits\BuildsSagerQuery;
 use App\Traits\HasCrudModal;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Spatie\Permission\Models\Role;
 
 class SagerDataTable extends Component
 {
@@ -25,7 +28,6 @@ class SagerDataTable extends Component
     public $recordsByKreditor = [];
     public $mode = 'all';
     public $uiMode = 'full';
-    public $modeCount = 0;
     public $kreditor = null;
     public $kreditors = [];
 
@@ -44,15 +46,6 @@ class SagerDataTable extends Component
     public string $confirmVariant = 'danger';
 
     #[Computed]
-    public function modeCount(): int
-    {
-        $query = $this->applyMode($this->baseQuery());
-        $query = $this->applyFilters($query);
-
-        return $query->count();
-    }
-
-    #[Computed]
     public function trashCount(): int
     {
         $query = $this->baseQuery()->onlyTrashed();
@@ -67,32 +60,23 @@ class SagerDataTable extends Component
     #[Computed]
     public function unreadCount(): int
     {
-        $kreditorRoleId = \Spatie\Permission\Models\Role::where('name', 'Kreditor')->value('id');
-        if (! $kreditorRoleId) {
-            return 0;
-        }
+        $kreditorKey = $this->selectedKreditor ?: 'all';
+        $cacheKey = "sager_unread_count:{$kreditorKey}";
 
-        $sagIdsSubquery = \DB::table('dialog_messages')
-            ->join('dialogs', 'dialogs.id', '=', 'dialog_messages.dialog_id')
-            ->join('users', 'users.id', '=', 'dialog_messages.sender_id')
-            ->join('model_has_roles', function ($join) use ($kreditorRoleId) {
-                $join->on('model_has_roles.model_id', '=', 'users.id')
-                    ->where('model_has_roles.model_type', '=', \App\Models\User::class)
-                    ->where('model_has_roles.role_id', '=', $kreditorRoleId);
-            })
-            ->whereNull('dialog_messages.read_at')
-            ->whereNull('dialog_messages.deleted_at')
-            ->whereNull('users.deleted_at')
-            ->select('dialogs.sag_id')
-            ->distinct();
+        return (int) Cache::remember($cacheKey, now()->addSeconds(30), function () {
+            $kreditorRoleId = $this->getKreditorRoleId();
+            if (! $kreditorRoleId) {
+                return 0;
+            }
 
-        $query = $this->baseQuery()->whereIn('sagers.id', $sagIdsSubquery);
+            $query = $this->applyUnreadMessagesExists($this->baseQuery(), $kreditorRoleId);
 
-        if ($this->selectedKreditor) {
-            $query->whereHas('kreditor', fn ($k) => $k->where('kreditors.navn', $this->selectedKreditor));
-        }
+            if ($this->selectedKreditor) {
+                $query->whereHas('kreditor', fn ($k) => $k->where('kreditors.navn', $this->selectedKreditor));
+            }
 
-        return $query->count();
+            return $query->count();
+        });
     }
 
     #[Url(as: 'papirkurv')]
@@ -171,7 +155,7 @@ class SagerDataTable extends Component
         $this->showDeleteModal = false;
 
         if ($sag->trashed()) {
-            \DB::transaction(function () use ($sag) {
+            DB::transaction(function () use ($sag) {
                 $this->performPermanentDelete($sag);
             });
 
@@ -180,6 +164,8 @@ class SagerDataTable extends Component
             $sag->delete();
             $toastMsg = 'Sagen er lagt i papirkurven.';
         }
+
+        $this->forgetUnreadCountCache();
 
         $this->dispatch('row-deleted', id: $this->deletingId);
         $this->dispatch('toast', [
@@ -192,6 +178,42 @@ class SagerDataTable extends Component
         if ($this->uiMode === 'full') {
             $this->loadKreditorStats();
         }
+    }
+
+    protected function getKreditorRoleId(): ?int
+    {
+        $id = Cache::remember('role_id_kreditor', now()->addHour(), function () {
+            return Role::where('name', 'Kreditor')->value('id');
+        });
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    protected function forgetUnreadCountCache(): void
+    {
+        Cache::forget('sager_unread_count:all');
+        if ($this->selectedKreditor) {
+            Cache::forget("sager_unread_count:{$this->selectedKreditor}");
+        }
+    }
+
+    protected function applyUnreadMessagesExists($query, int $kreditorRoleId)
+    {
+        return $query->whereExists(function ($sub) use ($kreditorRoleId) {
+            $sub->selectRaw('1')
+                ->from('dialogs')
+                ->join('dialog_messages', 'dialog_messages.dialog_id', '=', 'dialogs.id')
+                ->join('users', 'users.id', '=', 'dialog_messages.sender_id')
+                ->join('model_has_roles', function ($join) use ($kreditorRoleId) {
+                    $join->on('model_has_roles.model_id', '=', 'users.id')
+                        ->where('model_type', '=', User::class)
+                        ->where('role_id', '=', $kreditorRoleId);
+                })
+                ->whereColumn('dialogs.sag_id', 'sagers.id')
+                ->whereNull('dialog_messages.read_at')
+                ->whereNull('dialog_messages.deleted_at')
+                ->whereNull('users.deleted_at');
+        });
     }
 
     protected function baseQuery()
@@ -243,10 +265,12 @@ class SagerDataTable extends Component
                 break;
 
             case 'unread_messages':
-                $query->whereHas('dialogs.messages', function ($q) {
-                    $q->whereNull('read_at')
-                        ->whereHas('sender.roles', fn ($r) => $r->where('name', 'Kreditor'));
-                });
+                $kreditorRoleId = $this->getKreditorRoleId();
+                if ($kreditorRoleId) {
+                    $this->applyUnreadMessagesExists($query, $kreditorRoleId);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
                 break;
 
             case 'kreditor':
@@ -296,9 +320,7 @@ class SagerDataTable extends Component
             $query = $this->applySagerFilters($query, $nonEmptyFilters);
         }
 
-        $kreditorRoleId = cache()->remember('role_id_kreditor', 3600, fn () =>
-            \Spatie\Permission\Models\Role::where('name', 'Kreditor')->value('id')
-        );
+        $kreditorRoleId = $this->getKreditorRoleId();
 
         $allowedSortFields = [
             'sagers.id',
@@ -316,12 +338,6 @@ class SagerDataTable extends Component
             ? strtolower($this->sortDirection)
             : 'desc';
 
-        if ($this->sortField === 'kreditors.navn') {
-            $query->orderBy('sagers.id', $this->sortDirection);
-        } else {
-            $query->orderBy($sortField, $sortDirection);
-        }
-
         $query = $query
             ->with([
                 'debitor',
@@ -331,12 +347,18 @@ class SagerDataTable extends Component
             ])
             ->withExists([
                 'dialogs as has_unread_messages' => function ($q) use ($kreditorRoleId) {
+                    if (! $kreditorRoleId) {
+                        $q->whereRaw('1 = 0');
+                        return;
+                    }
+
                     $q->whereHas('messages', function ($m) use ($kreditorRoleId) {
                         $m->whereNull('read_at')
+                            ->whereNull('deleted_at')
                             ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
                                 $u->select('model_id')
                                     ->from('model_has_roles')
-                                    ->where('model_type', \App\Models\User::class)
+                                    ->where('model_type', User::class)
                                     ->where('role_id', $kreditorRoleId);
                             });
                     });
@@ -345,6 +367,8 @@ class SagerDataTable extends Component
 
         if ($this->mode === 'trash' && $sortField === 'sagers.id') {
             $query->orderByDesc('sagers.deleted_at');
+        } elseif ($this->sortField === 'kreditors.navn') {
+            $query->orderBy('sagers.id', $sortDirection);
         } else {
             $query->orderBy($sortField, $sortDirection);
         }
@@ -438,6 +462,8 @@ class SagerDataTable extends Component
         $sag = Sager::onlyTrashed()->findOrFail((int) $id);
         $sag->restore();
 
+        $this->forgetUnreadCountCache();
+
         $this->dispatch('toast',
             message: 'Sag blev succesfuldt gendannet fra papirkurv.',
             type: 'success',
@@ -457,9 +483,11 @@ class SagerDataTable extends Component
             return;
         }
 
-        \DB::transaction(function () use ($sag) {
+        DB::transaction(function () use ($sag) {
             $this->performPermanentDelete($sag);
         });
+
+        $this->forgetUnreadCountCache();
 
         $this->dispatch('row-deleted', id: $sag->id);
         $this->dispatch('toast', [
@@ -539,9 +567,6 @@ class SagerDataTable extends Component
                 $kreditor->navn => (int) ($counts[$kreditor->id] ?? 0),
             ])
             ->toArray();
-
-        $fullyFilteredQuery = $this->applyFilters($filteredQuery);
-        $this->modeCount = (clone $fullyFilteredQuery)->count();
     }
 
     public function filterByKreditor($kreditorNavn): void
