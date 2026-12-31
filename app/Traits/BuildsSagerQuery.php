@@ -3,13 +3,14 @@
 namespace App\Traits;
 
 use App\Models\Sager;
+use Illuminate\Database\Eloquent\Builder;
 
 trait BuildsSagerQuery
 {
-    protected function baseSagerQuery()
+    protected function baseSagerQuery(bool $withTrashed = false): Builder
     {
-        return Sager::query()
-            ->select('sagers.*')
-            ->with(['debitor', 'kreditor']);
+        $query = Sager::query()->select('sagers.*');
+
+        return $withTrashed ? $query->withTrashed() : $query;
     }
 }
