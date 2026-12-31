@@ -555,10 +555,12 @@ class Sager extends Model
     }
 
     public function scopeClosed(Builder $query): Builder
-    {
-        return $query->whereHas('afslutning', function (Builder $q) {
-            $table = $q->getModel()->getTable();
-            $q->whereIn("{$table}.id", [1, 2]); // erstat med jeres faktiske ID'er
-        });
-    }
+{
+    $closedIds = [1, 2, 4]; // tilføj evt. 3 hvis "Opgivet/advokat" også er afsluttet
+
+    return $query->whereHas('afslutning', function (Builder $q) use ($closedIds) {
+        $table = $q->getModel()->getTable(); // 'afslutning'
+        $q->whereIn("{$table}.id", $closedIds);
+    });
+}
 }
