@@ -210,6 +210,7 @@ class SagerDataTable extends Component
                         ->where('role_id', '=', $kreditorRoleId);
                 })
                 ->whereColumn('dialogs.sag_id', 'sagers.id')
+                ->where('dialogs.type', '=', 'klientinformation')
                 ->whereNull('dialog_messages.read_at')
                 ->whereNull('dialog_messages.deleted_at')
                 ->whereNull('users.deleted_at');
@@ -352,16 +353,17 @@ class SagerDataTable extends Component
                         return;
                     }
 
-                    $q->whereHas('messages', function ($m) use ($kreditorRoleId) {
-                        $m->whereNull('read_at')
-                            ->whereNull('deleted_at')
-                            ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
-                                $u->select('model_id')
-                                    ->from('model_has_roles')
-                                    ->where('model_type', User::class)
-                                    ->where('role_id', $kreditorRoleId);
-                            });
-                    });
+                    $q->where('type', 'klientinformation')
+                        ->whereHas('messages', function ($m) use ($kreditorRoleId) {
+                            $m->whereNull('read_at')
+                                ->whereNull('deleted_at')
+                                ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
+                                    $u->select('model_id')
+                                        ->from('model_has_roles')
+                                        ->where('model_type', User::class)
+                                        ->where('role_id', $kreditorRoleId);
+                                });
+                        });
                 },
             ]);
 
