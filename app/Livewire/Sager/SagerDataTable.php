@@ -15,6 +15,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Permission\Models\Role;
+use Illuminate\Database\Eloquent\Builder;
 
 class SagerDataTable extends Component
 {
@@ -481,34 +482,6 @@ class SagerDataTable extends Component
         $this->resetPage();
     }
 
-    public function loadKreditorStats(): void
-    {
-        if ($this->uiMode === 'table') {
-            return;
-        }
-
-        $this->kreditors = Kreditorer::query()
-            ->select('id', 'navn')
-            ->orderBy('navn')
-            ->get();
-
-        $filteredQuery = $this->applyMode($this->baseQuery());
-
-        $counts = (clone $filteredQuery)
-            ->join('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
-            ->reorder()
-            ->select('sager_kreditor.kreditor_id')
-            ->selectRaw('COUNT(DISTINCT sagers.id) as total')
-            ->groupBy('sager_kreditor.kreditor_id')
-            ->pluck('total', 'kreditor_id');
-
-        $this->recordsByKreditor = $this->kreditors
-            ->mapWithKeys(fn ($kreditor) => [
-                $kreditor->navn => (int) ($counts[$kreditor->id] ?? 0),
-            ])
-            ->toArray();
-    }
-
     public function filterByKreditor($kreditorNavn): void
     {
         $this->selectedKreditor = $kreditorNavn;
@@ -578,11 +551,49 @@ class SagerDataTable extends Component
         return false;
     }
 
+    public function loadKreditorStats(): void
+    {
+        if ($this->uiMode === 'table') {
+            return;
+        }
+
+        $this->kreditors = Kreditorer::query()
+            ->select('id', 'navn')
+            ->orderBy('navn')
+            ->get();
+
+        $filteredQuery = $this->applyMode($this->baseQuery());
+
+        if (in_array($this->mode, ['all', 'full', 'active', 'closed', 'afsluttet'], true)) {
+            $filteredQuery = $this->applyTabScope($filteredQuery, $this->tab);
+        }
+
+        $counts = (clone $filteredQuery)
+            ->join('sager_kreditor', 'sagers.id', '=', 'sager_kreditor.sag_id')
+            ->reorder()
+            ->select('sager_kreditor.kreditor_id')
+            ->selectRaw('COUNT(DISTINCT sagers.id) as total')
+            ->groupBy('sager_kreditor.kreditor_id')
+            ->pluck('total', 'kreditor_id');
+
+        $this->recordsByKreditor = $this->kreditors
+            ->mapWithKeys(fn ($kreditor) => [
+                $kreditor->navn => (int) ($counts[$kreditor->id] ?? 0),
+            ])
+            ->toArray();
+    }
+
     public function render()
     {
         $start = microtime(true);
 
         $baseModeQuery = $this->applyMode($this->baseQuery());
+
+        // Kobl fanen på tabellen før filtre, sortering og paginering
+        if (in_array($this->mode, ['all', 'full', 'active', 'closed', 'afsluttet'], true)) {
+            $baseModeQuery = $this->applyTabScope($baseModeQuery, $this->tab);
+        }
+
         $query = $this->applyFilters($baseModeQuery);
 
         $nonEmptyFilters = array_filter(
@@ -655,6 +666,7 @@ class SagerDataTable extends Component
         logger()->info('SagerDataTable render time', [
             'time_ms' => $time,
             'mode' => $this->mode,
+            'tab' => $this->tab,
             'search' => $this->search,
             'filters' => $this->filters,
             'total' => $sagers->total(),
@@ -674,7 +686,9 @@ class SagerDataTable extends Component
         $allowedTabs = ['active', 'closed', 'expiring_soon', 'expired', 'all'];
 
         $this->tab = in_array($tab, $allowedTabs, true) ? $tab : 'active';
+        $this->mode = 'all'; // Nulstil special-mode som 'trash' eller 'unread_messages'
         $this->resetPage();
+        $this->loadKreditorStats();
     }
 
     protected function applyTabScope(Builder $query, string $tab): Builder
@@ -690,7 +704,20 @@ class SagerDataTable extends Component
 
     public function getTabCountsProperty(): array
     {
-        $base = fn () => $this->baseSagerQuery()->filter($this->filters);
+        $base = function () {
+            $q = $this->applyFilters($this->baseSagerQuery());
+
+            $nonEmptyFilters = array_filter(
+                $this->filters,
+                fn ($v) => $v !== null && $v !== '' && $v !== []
+            );
+
+            if (! empty($nonEmptyFilters)) {
+                $q = $this->applySagerFilters($q, $nonEmptyFilters);
+            }
+
+            return $q;
+        };
 
         return [
             'active'        => (clone $base())->active()->count(),
