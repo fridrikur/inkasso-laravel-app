@@ -720,11 +720,11 @@ class SagerDataTable extends Component
         };
 
         return [
-            'active'        => (clone $base())->active()->count(),
-            'closed'        => (clone $base())->closed()->count(),
-            'expiring_soon' => (clone $base())->gdprExpiringSoon()->count(),
-            'expired'       => (clone $base())->gdprExpired()->count(),
-            'all'           => (clone $base())->count(),
+            'active'        => (clone $base())->active()->count('sagers.id'),
+            'closed'        => (clone $base())->closed()->count('sagers.id'),
+            'expiring_soon' => (clone $base())->gdprExpiringSoon()->count('sagers.id'),
+            'expired'       => (clone $base())->gdprExpired()->count('sagers.id'),
+            'all'           => (clone $base())->count('sagers.id'),
         ];
     }
 }
