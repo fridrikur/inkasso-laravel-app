@@ -427,12 +427,6 @@ class Sager extends Model
             });
         }
 
-        // By (ligger i `postnummer`-relationen, ikke direkte på `debitors`)
-        if (! empty($filters['by'])) {
-            $by = '%' . trim((string) $filters['by']) . '%';
-            $query->whereHas('debitor.postnummer', fn (Builder $pq) => $pq->where('by', 'like', $by));
-        }
-
         // Kreditor
         if (! empty($filters['kreditor_lotusID']) || ! empty($filters['kreditor_navn'])) {
             $query->whereHas('kreditor', function (Builder $kq) use ($filters) {
