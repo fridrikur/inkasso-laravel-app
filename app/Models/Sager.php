@@ -556,9 +556,9 @@ class Sager extends Model
 
     public function scopeClosed(Builder $query): Builder
     {
-        $table = $query->getModel()->getTable();
-
-        return $query->whereHas('afslutning')
-            ->where("{$table}.aktiv", 0); // ret til jeres faktiske lukke-værdi
+        return $query->whereHas('afslutning', function (Builder $q) {
+            $table = $q->getModel()->getTable();
+            $q->whereIn("{$table}.id", []); // indsæt faktiske lukke-ID'er her
+        });
     }
 }
