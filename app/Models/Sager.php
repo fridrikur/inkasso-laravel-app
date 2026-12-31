@@ -558,7 +558,7 @@ class Sager extends Model
     {
         return $query->whereHas('afslutning', function (Builder $q) {
             $table = $q->getModel()->getTable();
-            $q->whereIn("{$table}.id", []); // indsæt faktiske lukke-ID'er her
+            $q->whereIn("{$table}.id", [1, 2]); // erstat med jeres faktiske ID'er
         });
     }
 }
