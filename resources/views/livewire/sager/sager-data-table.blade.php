@@ -1,7 +1,7 @@
 <div class="space-y-6 relative min-h-[60vh]">
-    
-    {{-- 🟢 FULDSKÆRMS CENTRERING AF MODALEN MIDT PÅ SKÆRMEN --}}
-    <div wire:loading.delay wire:target="setMode, filterByKreditor" class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+
+    {{-- FULDSKÆRMS CENTRERING AF MODALEN MIDT PÅ SKÆRMEN --}}
+    <div wire:loading.delay wire:target="setMode, setTab, filterByKreditor" class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md mx-auto">
             <x-ui-loader type="sager" :count="$modeCount" />
         </div>
@@ -58,7 +58,7 @@
 
         @if($uiMode === 'full')
             <a href="{{ auth()->user()->hasRole('Admin') ? route('sager.create') : route('medarbejder.sager.create') }}"
-            class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow transition hover:bg-indigo-700 cursor-pointer">
+               class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow transition hover:bg-indigo-700 cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Opret ny sag</span>
             </a>
@@ -135,23 +135,34 @@
     @endif
 
     {{-- STATUS / TILSTAND FANER --}}
-    <div class="flex gap-2">
-    <button type="button" wire:click="setTab('active')">
-        Aktive ({{ $this->tabCounts['active'] }})
-    </button>
-    <button type="button" wire:click="setTab('expiring_soon')">
-        Udløber snart ({{ $this->tabCounts['expiring_soon'] }})
-    </button>
-    <button type="button" wire:click="setTab('expired')">
-        GDPR-udløbet ({{ $this->tabCounts['expired'] }})
-    </button>
-    <button type="button" wire:click="setTab('all')">
-        Alle ({{ $this->tabCounts['all'] }})
-    </button>
-    <button type="button" wire:click="setTab('closed')">
-    Afsluttede ({{ $this->tabCounts['closed'] }})
-</button>
-</div>
+    <div class="flex flex-wrap items-center gap-2">
+        @php
+            $tabs = [
+                'active'        => ['label' => 'Aktive',        'count' => $this->tabCounts['active'] ?? 0,        'activeClass' => 'bg-indigo-600 text-white shadow-sm', 'badgeClass' => 'bg-white/20 text-white'],
+                'expiring_soon' => ['label' => 'Udløber snart', 'count' => $this->tabCounts['expiring_soon'] ?? 0, 'activeClass' => 'bg-amber-500 text-white shadow-sm',  'badgeClass' => 'bg-white/20 text-white'],
+                'expired'       => ['label' => 'GDPR-udløbet',  'count' => $this->tabCounts['expired'] ?? 0,       'activeClass' => 'bg-red-600 text-white shadow-sm',    'badgeClass' => 'bg-white/20 text-white'],
+                'all'           => ['label' => 'Alle',          'count' => $this->tabCounts['all'] ?? 0,           'activeClass' => 'bg-slate-900 text-white shadow-sm',  'badgeClass' => 'bg-white/20 text-white'],
+            ];
+        @endphp
+
+        @foreach($tabs as $key => $cfg)
+            @php $isActive = ($tab ?? 'active') === $key; @endphp
+            <button
+                type="button"
+                wire:click="setTab('{{ $key }}')"
+                class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer border
+                    {{ $isActive
+                        ? $cfg['activeClass'] . ' border-transparent'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-sm' }}"
+            >
+                <span>{{ $cfg['label'] }}</span>
+                <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold
+                    {{ $isActive ? $cfg['badgeClass'] : 'bg-slate-100 text-slate-600' }}">
+                    {{ number_format($cfg['count'], 0, ',', '.') }}
+                </span>
+            </button>
+        @endforeach
+    </div>
 
     {{-- STATISTICS CARDS --}}
     @if($uiMode === 'full')
@@ -209,14 +220,14 @@
 
     {{-- TABLE CARD --}}
     <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden relative">
-        
+
         {{-- CONTROLS HEADER --}}
         <div class="flex flex-col gap-5 border-b border-slate-100 p-6 bg-slate-50/50">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 w-full">
                 <div class="text-sm font-semibold text-slate-700 uppercase tracking-wider">
                     Filtrer sager
                 </div>
-                
+
                 <div class="relative w-full sm:w-96">
                     <input
                         type="search"
@@ -287,9 +298,9 @@
                             <div class="flex items-center gap-2">
                                 <span class="font-mono text-slate-700">{{ $sag->sagsnr ?? '-' }}</span>
 
-                                {{-- 💬 IKON OG BADGE FOR ULÆSTE BESKEDER --}}
+                                {{-- IKON OG BADGE FOR ULÆSTE BESKEDER --}}
                                 @if($sag->has_unread_messages)
-                                    <span 
+                                    <span
                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shadow-2xs animate-pulse"
                                         title="Sagen har ulæste beskeder"
                                     >
@@ -314,28 +325,28 @@
                             {{ $sag->kreditor->pluck('navn')->implode(', ') ?: '-' }}
                         </td>
 
-                        {{-- 2. Sagsbehandler (Henter fra belongsToMany relationen i stedet for JSON) --}}
+                        {{-- 2. Sagsbehandler --}}
                         <td class="px-6 py-4 text-slate-600">
                             {{ $sag->sagsbehandler->pluck('navn')->implode(', ') ?: ($sag->sagsbehandler_navn ?? '-') }}
                         </td>
 
-                        {{-- 3. Debitor (Prioriterer relationen over tomme/gamle flade kolonner) --}}
+                        {{-- 3. Debitor --}}
                         <td class="px-6 py-4 font-medium text-slate-800">
                             {{ $sag->debitor
-                            ->pluck('navn')
-                            ->filter()
-                            ->map(fn ($navn) => trim($navn))
-                            ->unique(fn ($navn) => mb_strtolower($navn))
-                            ->implode(', ')
-                            ?: (filled($sag->debitor_navn) ? $sag->debitor_navn : '-') }}
+                                ->pluck('navn')
+                                ->filter()
+                                ->map(fn ($navn) => trim($navn))
+                                ->unique(fn ($navn) => mb_strtolower($navn))
+                                ->implode(', ')
+                                ?: (filled($sag->debitor_navn) ? $sag->debitor_navn : '-') }}
                         </td>
 
-                        {{-- 4. Post nr (Prioriterer relationen over tomme/gamle flade kolonner) --}}
+                        {{-- 4. Post nr --}}
                         <td class="px-6 py-4 font-mono text-slate-600">
                             {{ $sag->debitor->pluck('postnr')->filter()->unique()->implode(', ') ?: (filled($sag->postnr) ? $sag->postnr : '-') }}
                         </td>
 
-                        {{-- 5. Kontrakttype (Henter fra ktr() relationen) --}}
+                        {{-- 5. Kontrakttype --}}
                         <td class="px-6 py-4 text-slate-600">
                             {{ $sag->ktr->pluck('tekst')->implode(', ') ?: ($sag->kontrakttype ?? '-') }}
                         </td>
@@ -349,8 +360,8 @@
                         <td class="whitespace-nowrap px-6 py-4 text-right font-medium">
                             @if ($sag->trashed())
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button 
-                                        type="button" 
+                                    <button
+                                        type="button"
                                         wire:click="restoreSag({{ $sag->id }})"
                                         class="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm hover:bg-emerald-100 transition cursor-pointer"
                                         title="Gendan sag"
@@ -358,8 +369,8 @@
                                         ♻️ Gendan
                                     </button>
 
-                                    <button 
-                                        type="button" 
+                                    <button
+                                        type="button"
                                         wire:click="confirmDeleteModal({{ $sag->id }})"
                                         class="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 shadow-sm hover:bg-rose-50 transition cursor-pointer"
                                         title="Slet permanent"
@@ -372,12 +383,13 @@
                                     GDPR Låst
                                 </span>
                             @else
-                                <x-table-actions 
-                                    :id="$sag->id" 
-                                    :editUrl="auth()->user()->hasRole('Admin') ? route('sager.edit', $sag) : route('medarbejder.sager.edit', $sag)" 
+                                <x-table-actions
+                                    :id="$sag->id"
+                                    :editUrl="auth()->user()->hasRole('Admin') ? route('sager.edit', $sag) : route('medarbejder.sager.edit', $sag)"
                                     deleteAction="confirmDeleteModal"
                                 />
                             @endif
+
                             @if(($mode === 'trash' || $sag->trashed()) && $sag->isEligibleForGdprDeletion())
                                 <button
                                     type="button"
@@ -410,7 +422,7 @@
         </div>
     </div>
 
-    {{-- 🟢 DYNAMISK SLETTEMODAL TIL SAGER KOBLET TIL TRAIT --}}
+    {{-- DYNAMISK SLETTEMODAL TIL SAGER KOBLET TIL TRAIT --}}
     @if($showDeleteModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
             <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4">
