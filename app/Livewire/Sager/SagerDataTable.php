@@ -85,6 +85,28 @@ class SagerDataTable extends Component
     #[Url(as: 'slettet')]
     public bool $sag_permanent_slettet = false;
 
+    #[Computed]
+    public function gdprExpiredCount(): int
+    {
+        $kreditorKey = $this->selectedKreditor ?: 'all';
+        $cacheKey = "sager_gdpr_expired_count:{$kreditorKey}";
+
+        return (int) Cache::remember($cacheKey, now()->addSeconds(60), function () {
+            $query = Sager::query()->gdprExpired();
+
+            if ($this->selectedKreditor) {
+                $query->whereHas('kreditor', fn ($k) => $k->where('kreditors.navn', $this->selectedKreditor));
+            }
+
+            return $query->count();
+        });
+    }
+
+    public function goToGdprRetention()
+    {
+        return redirect()->route('gdpr.sager.retention');
+    }
+
     public function mount()
     {
         if (request()->query('papirkurv') == 1) {
@@ -191,10 +213,11 @@ class SagerDataTable extends Component
 
     protected function forgetUnreadCountCache(): void
     {
-        Cache::forget('sager_unread_count:all');
+        Cache::forget('sager_gdpr_expired_count:all');
         if ($this->selectedKreditor) {
-            Cache::forget("sager_unread_count:{$this->selectedKreditor}");
+            Cache::forget("sager_gdpr_expired_count:{$this->selectedKreditor}");
         }
+        Cache::forget('admin.dashboard.stats');
     }
 
     protected function applyUnreadMessagesExists($query, int $kreditorRoleId)

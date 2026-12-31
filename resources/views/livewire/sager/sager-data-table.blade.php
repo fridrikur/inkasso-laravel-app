@@ -193,13 +193,13 @@
 
     {{-- STATISTICS CARDS --}}
     @if($uiMode === 'full')
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div
                 wire:click="setMode('full')"
                 class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm cursor-pointer hover:border-slate-400 transition group"
             >
                 <p class="text-sm font-medium text-slate-500 group-hover:text-slate-800 transition">Sager</p>
-                <p class="mt-2 text-3xl font-bold text-slate-900">{{ $sagers->total() }}</p>
+                <p class="mt-2 text-3xl font-bold text-slate-900">{{ number_format($sagers->total(), 0, ',', '.') }}</p>
             </div>
 
             <div
@@ -211,7 +211,7 @@
                     <span class="text-xs text-rose-500 font-semibold group-hover:underline">Vis →</span>
                 </p>
                 <p class="mt-2 text-3xl font-bold text-rose-600">
-                    {{ $this->unreadCount }}
+                    {{ number_format($this->unreadCount, 0, ',', '.') }}
                 </p>
             </div>
 
@@ -223,7 +223,22 @@
                     <span>I papirkurv</span>
                     <span class="text-xs text-slate-400 font-semibold group-hover:underline">Vis →</span>
                 </p>
-                <p class="mt-2 text-3xl font-bold text-slate-400 group-hover:text-slate-700 transition">{{ $this->trashCount }}</p>
+                <p class="mt-2 text-3xl font-bold text-slate-400 group-hover:text-slate-700 transition">
+                    {{ number_format($this->trashCount, 0, ',', '.') }}
+                </p>
+            </div>
+
+            <div
+                wire:click="goToGdprRetention"
+                class="rounded-2xl border border-red-200 bg-red-50 p-5 shadow-sm cursor-pointer hover:border-red-300 transition group"
+            >
+                <p class="text-xs font-semibold text-red-600 uppercase tracking-wider flex items-center justify-between">
+                    <span>GDPR udløbet</span>
+                    <span class="text-[11px] font-semibold group-hover:underline">Åbn →</span>
+                </p>
+                <p class="mt-2 text-3xl font-bold text-red-700">
+                    {{ number_format($this->gdprExpiredCount, 0, ',', '.') }}
+                </p>
             </div>
         </div>
     @endif
