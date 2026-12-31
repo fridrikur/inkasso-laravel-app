@@ -545,12 +545,12 @@ class Sager extends Model
 
     public function scopeActive(Builder $query): Builder
     {
-        $table  = $query->getModel()->getTable(); // typisk 'sagers'
+        $table  = $query->getModel()->getTable(); // 'sagers'
         $cutoff = now()->subYears(5);
 
         return $query->where(function (Builder $q) use ($table, $cutoff) {
             $q->whereNull("{$table}.afsluttet")
-                ->orWhere("{$table}.afsluttet", '>=', $cutoff);
+                ->orWhere("{$table}.afsluttet", '>', $cutoff);
         });
     }
 }
