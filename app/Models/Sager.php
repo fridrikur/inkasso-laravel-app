@@ -407,11 +407,23 @@ class Sager extends Model
 
         if ($hasDebitorFilter) {
             $query->whereHas('debitor', function (Builder $dq) use ($filters, $debitorFields) {
+                $table = $dq->getModel()->getTable(); // typisk 'debitors'
+
                 foreach ($debitorFields as $field) {
                     if (! empty($filters[$field])) {
-                        $dq->where($field, 'like', '%' . trim((string) $filters[$field]) . '%');
+                        $dq->where("{$table}.{$field}", 'like', '%' . trim((string) $filters[$field]) . '%');
                     }
                 }
+            });
+        }
+
+        // By (ligger i `postnummer`-relationen, ikke direkte på `debitors`)
+        if (! empty($filters['by'])) {
+            $by = '%' . trim((string) $filters['by']) . '%';
+            $query->whereHas('debitor.postnummer', function (Builder $pq) use ($by) {
+                $table = $pq->getModel()->getTable();
+
+                $pq->where("{$table}.by", 'like', $by);
             });
         }
 
@@ -424,11 +436,13 @@ class Sager extends Model
         // Kreditor
         if (! empty($filters['kreditor_lotusID']) || ! empty($filters['kreditor_navn'])) {
             $query->whereHas('kreditor', function (Builder $kq) use ($filters) {
+                $table = $kq->getModel()->getTable(); // typisk 'kreditors'
+
                 if (! empty($filters['kreditor_lotusID'])) {
-                    $kq->where('lotusID', 'like', '%' . trim((string) $filters['kreditor_lotusID']) . '%');
+                    $kq->where("{$table}.lotusID", 'like', '%' . trim((string) $filters['kreditor_lotusID']) . '%');
                 }
                 if (! empty($filters['kreditor_navn'])) {
-                    $kq->where('navn', 'like', '%' . trim((string) $filters['kreditor_navn']) . '%');
+                    $kq->where("{$table}.navn", 'like', '%' . trim((string) $filters['kreditor_navn']) . '%');
                 }
             });
         }
