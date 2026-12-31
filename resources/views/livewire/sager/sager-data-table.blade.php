@@ -135,61 +135,20 @@
     @endif
 
     {{-- STATUS / TILSTAND FANER --}}
-    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3">
-        <button
-            type="button"
-            wire:click="setMode('full')"
-            class="px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 select-none cursor-pointer
-                {{ $mode === 'full' || $mode === 'all' ? 'bg-slate-900 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}"
-        >
-            <span>Alle sager</span>
-        </button>
-
-        <button
-            type="button"
-            wire:click="setMode('active')"
-            class="px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 select-none cursor-pointer
-                {{ $mode === 'active' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}"
-        >
-            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-            <span>Aktive sager</span>
-        </button>
-
-        <button
-            type="button"
-            wire:click="setMode('closed')"
-            class="px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 select-none cursor-pointer
-                {{ $mode === 'closed' || $mode === 'afsluttet' ? 'bg-slate-700 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}"
-        >
-            <span>Afsluttede sager</span>
-        </button>
-
-        <button
-            type="button"
-            wire:click="setMode('unread_messages')"
-            class="px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 select-none cursor-pointer
-                {{ $mode === 'unread_messages' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}"
-        >
-            <span>💬 Ulæste beskeder</span>
-            <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold
-                {{ $mode === 'unread_messages' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700' }}">
-                {{ $this->unreadCount }}
-            </span>
-        </button>
-
-        <button
-            type="button"
-            wire:click="setMode('trash')"
-            class="px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 select-none cursor-pointer
-                {{ $mode === 'trash' ? 'bg-rose-900 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' }}"
-        >
-            <span>🗑 Papirkurv</span>
-            <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-mono font-bold
-                {{ $mode === 'trash' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700' }}">
-                {{ $this->trashCount }}
-            </span>
-        </button>
-    </div>
+    <div class="flex gap-2">
+    <button type="button" wire:click="setTab('active')">
+        Aktive ({{ $this->tabCounts['active'] }})
+    </button>
+    <button type="button" wire:click="setTab('expiring_soon')">
+        Udløber snart ({{ $this->tabCounts['expiring_soon'] }})
+    </button>
+    <button type="button" wire:click="setTab('expired')">
+        GDPR-udløbet ({{ $this->tabCounts['expired'] }})
+    </button>
+    <button type="button" wire:click="setTab('all')">
+        Alle ({{ $this->tabCounts['all'] }})
+    </button>
+</div>
 
     {{-- STATISTICS CARDS --}}
     @if($uiMode === 'full')

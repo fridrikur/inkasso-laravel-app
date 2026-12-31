@@ -45,6 +45,8 @@ class SagerDataTable extends Component
     public string $confirmButtonText = 'Bekræft';
     public string $confirmVariant = 'danger';
 
+    public string $tab = 'active'; // 'active' | 'expiring_soon' | 'expired' | 'all'
+
     #[Computed]
     public function trashCount(): int
     {
@@ -665,5 +667,44 @@ class SagerDataTable extends Component
                 'modeCount' => $sagers->total(),
             ]
         );
+    }
+
+    public function setTab(string $tab): void
+    {
+        $allowedTabs = ['active', 'expiring_soon', 'expired', 'all'];
+
+        $this->tab = in_array($tab, $allowedTabs, true) ? $tab : 'active';
+        $this->resetPage();
+    }
+
+    protected function applyTabScope(Builder $query, string $tab): Builder
+    {
+        return match ($tab) {
+            'expired'       => $query->gdprExpired(),
+            'expiring_soon' => $query->gdprExpiringSoon(),
+            'all'           => $query,
+            default         => $query->active(),
+        };
+    }
+
+    protected function buildTableQuery(): Builder
+    {
+        $query = $this->baseSagerQuery();
+        $query = $this->applyTabScope($query, $this->tab);
+        $query->filter($this->filters);
+
+        return $this->applySorting($query, $this->sortField, $this->sortDirection);
+    }
+
+    public function getTabCountsProperty(): array
+    {
+        $base = fn () => $this->baseSagerQuery()->filter($this->filters);
+
+        return [
+            'active'        => (clone $base())->active()->count(),
+            'expiring_soon' => (clone $base())->gdprExpiringSoon()->count(),
+            'expired'       => (clone $base())->gdprExpired()->count(),
+            'all'           => (clone $base())->count(),
+        ];
     }
 }
