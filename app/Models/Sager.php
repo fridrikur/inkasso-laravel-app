@@ -345,14 +345,18 @@ class Sager extends Model
 
     public function scopeGdprExpired(Builder $query): Builder
     {
-        return $query->whereNotNull('afsluttet')
-            ->where('afsluttet', '<=', now()->subYears(5));
+        $column = $query->qualifyColumn('afsluttet');
+
+        return $query->whereNotNull($column)
+            ->where($column, '<=', now()->subYears(5));
     }
 
     public function scopeGdprExpiringSoon(Builder $query): Builder
     {
-        return $query->whereNotNull('afsluttet')
-            ->whereBetween('afsluttet', [
+        $column = $query->qualifyColumn('afsluttet');
+
+        return $query->whereNotNull($column)
+            ->whereBetween($column, [
                 now()->subYears(5),
                 now()->subYears(4),
             ]);
@@ -370,28 +374,30 @@ class Sager extends Model
 
     public function scopeFilter(Builder $query, array $filters): Builder
     {
+        $table = $query->getModel()->getTable(); // typisk 'sagers'
+
         // Fritekst (hvis headeren stadig bruges)
         if (! empty($filters['search'])) {
             $like = '%' . trim((string) $filters['search']) . '%';
-            $query->where(function (Builder $q) use ($like) {
-                $q->where('sagsnr', 'like', $like)
-                    ->orWhere('stelnr', 'like', $like)
-                    ->orWhere('fakturanr', 'like', $like)
-                    ->orWhere('kort_bemaerkning', 'like', $like);
+            $query->where(function (Builder $q) use ($table, $like) {
+                $q->where("{$table}.sagsnr", 'like', $like)
+                    ->orWhere("{$table}.stelnr", 'like', $like)
+                    ->orWhere("{$table}.fakturanr", 'like', $like)
+                    ->orWhere("{$table}.kort_bemaerkning", 'like', $like);
             });
         }
 
         // Direkte felter på `sagers`
         foreach (['sagsnr', 'stelnr', 'aktiv', 'fakturanr', 'kode', 'kort_bemaerkning'] as $col) {
             if (! empty($filters[$col])) {
-                $query->where($col, 'like', '%' . trim((string) $filters[$col]) . '%');
+                $query->where("{$table}.{$col}", 'like', '%' . trim((string) $filters[$col]) . '%');
             }
         }
 
         // Datoer (eksakt match hvis brugeren vælger en dato i feltet)
         foreach (['modtaget', 'senesterapport', 'afsluttet', 'betalt', 'faktureret', 'fakturadato', 'dato'] as $dateCol) {
             if (! empty($filters[$dateCol])) {
-                $query->whereDate($dateCol, $filters[$dateCol]);
+                $query->whereDate("{$table}.{$dateCol}", $filters[$dateCol]);
             }
         }
 
