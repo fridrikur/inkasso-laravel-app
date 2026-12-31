@@ -428,10 +428,13 @@ class Sager extends Model
         }
 
         // Kreditor
-        if (! empty($filters['kreditor_lotusID']) || ! empty($filters['kreditor_navn'])) {
+        if (! empty($filters['kreditor_lotusID']) || ! empty($filters['kreditor_navn']) || ! empty($filters['kreditor_id'])) {
             $query->whereHas('kreditor', function (Builder $kq) use ($filters) {
-                $table = $kq->getModel()->getTable(); // typisk 'kreditors'
+                $table = $kq->getModel()->getTable();
 
+                if (! empty($filters['kreditor_id'])) {
+                    $kq->where("{$table}.id", $filters['kreditor_id']);
+                }
                 if (! empty($filters['kreditor_lotusID'])) {
                     $kq->where("{$table}.lotusID", 'like', '%' . trim((string) $filters['kreditor_lotusID']) . '%');
                 }
@@ -445,14 +448,11 @@ class Sager extends Model
         if (! empty($filters['status_id']) || ! empty($filters['status'])) {
             $val = $filters['status_id'] ?? $filters['status'];
             $query->whereHas('status', function (Builder $q) use ($val) {
+                $table = $q->getModel()->getTable();
                 is_numeric($val)
-                    ? $q->where('statuses.id', $val)
-                    : $q->where('statuses.tekst', 'like', '%' . trim((string) $val) . '%');
+                    ? $q->where("{$table}.id", $val)
+                    : $q->where("{$table}.tekst", 'like', '%' . trim((string) $val) . '%');
             });
-        }
-
-        if (! empty($filters['kreditor_id'])) {
-            $query->whereHas('kreditor', fn (Builder $q) => $q->where('kreditors.id', $filters['kreditor_id']));
         }
 
         return $query;
