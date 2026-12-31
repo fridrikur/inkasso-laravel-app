@@ -139,6 +139,7 @@
         @php
             $tabs = [
                 'active'        => ['label' => 'Aktive',        'count' => $this->tabCounts['active'] ?? 0,        'activeClass' => 'bg-indigo-600 text-white shadow-sm', 'badgeClass' => 'bg-white/20 text-white'],
+                'closed'        => ['label' => 'Afsluttede',    'count' => $this->tabCounts['closed'] ?? 0,        'activeClass' => 'bg-slate-700 text-white shadow-sm',  'badgeClass' => 'bg-white/20 text-white'],
                 'expiring_soon' => ['label' => 'Udløber snart', 'count' => $this->tabCounts['expiring_soon'] ?? 0, 'activeClass' => 'bg-amber-500 text-white shadow-sm',  'badgeClass' => 'bg-white/20 text-white'],
                 'expired'       => ['label' => 'GDPR-udløbet',  'count' => $this->tabCounts['expired'] ?? 0,       'activeClass' => 'bg-red-600 text-white shadow-sm',    'badgeClass' => 'bg-white/20 text-white'],
                 'all'           => ['label' => 'Alle',          'count' => $this->tabCounts['all'] ?? 0,           'activeClass' => 'bg-slate-900 text-white shadow-sm',  'badgeClass' => 'bg-white/20 text-white'],
