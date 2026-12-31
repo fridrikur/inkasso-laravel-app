@@ -193,8 +193,8 @@
 
     {{-- STATISTICS CARDS --}}
     @if($uiMode === 'full')
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div 
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div
                 wire:click="setMode('full')"
                 class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm cursor-pointer hover:border-slate-400 transition group"
             >
@@ -202,15 +202,7 @@
                 <p class="mt-2 text-3xl font-bold text-slate-900">{{ $sagers->total() }}</p>
             </div>
 
-            <div 
-                wire:click="setMode('active')"
-                class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm cursor-pointer hover:border-indigo-300 transition group"
-            >
-                <p class="text-sm font-medium text-slate-500 group-hover:text-indigo-600 transition">Totalt antal sager i denne tilstand</p>
-                <p class="mt-2 text-3xl font-bold text-indigo-600">{{ $modeCount }}</p>
-            </div>
-
-            <div 
+            <div
                 wire:click="setMode('unread_messages')"
                 class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm cursor-pointer hover:border-rose-300 hover:shadow-md transition group {{ $mode === 'unread_messages' ? 'ring-2 ring-rose-500/20 border-rose-300' : '' }}"
             >
@@ -223,7 +215,7 @@
                 </p>
             </div>
 
-            <div 
+            <div
                 wire:click="setMode('trash')"
                 class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm cursor-pointer hover:border-slate-400 transition group {{ $mode === 'trash' ? 'ring-2 ring-slate-500/20 border-slate-400' : '' }}"
             >
