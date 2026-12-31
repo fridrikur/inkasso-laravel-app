@@ -444,11 +444,11 @@ class Sager extends Model
             });
         }
 
-        // Relationer (hvis man skriver tekst/id i søgefelterne)
         if (! empty($filters['status_id']) || ! empty($filters['status'])) {
             $val = $filters['status_id'] ?? $filters['status'];
             $query->whereHas('status', function (Builder $q) use ($val) {
-                $table = $q->getModel()->getTable();
+                $table = $q->getModel()->getTable(); // 'status'
+
                 is_numeric($val)
                     ? $q->where("{$table}.id", $val)
                     : $q->where("{$table}.tekst", 'like', '%' . trim((string) $val) . '%');
