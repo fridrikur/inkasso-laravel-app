@@ -148,6 +148,9 @@
     <button type="button" wire:click="setTab('all')">
         Alle ({{ $this->tabCounts['all'] }})
     </button>
+    <button type="button" wire:click="setTab('closed')">
+    Afsluttede ({{ $this->tabCounts['closed'] }})
+</button>
 </div>
 
     {{-- STATISTICS CARDS --}}

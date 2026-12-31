@@ -553,4 +553,13 @@ class Sager extends Model
                 ->orWhere("{$table}.afsluttet", '>', $cutoff);
         });
     }
+
+    public function scopeClosed(Builder $query): Builder
+    {
+        $table  = $query->getModel()->getTable();
+        $cutoff = now()->subYears(5);
+
+        return $query->whereNotNull("{$table}.afsluttet")
+            ->where("{$table}.afsluttet", '>', $cutoff);
+    }
 }

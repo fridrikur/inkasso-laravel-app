@@ -671,7 +671,7 @@ class SagerDataTable extends Component
 
     public function setTab(string $tab): void
     {
-        $allowedTabs = ['active', 'expiring_soon', 'expired', 'all'];
+        $allowedTabs = ['active', 'closed', 'expiring_soon', 'expired', 'all'];
 
         $this->tab = in_array($tab, $allowedTabs, true) ? $tab : 'active';
         $this->resetPage();
@@ -680,20 +680,12 @@ class SagerDataTable extends Component
     protected function applyTabScope(Builder $query, string $tab): Builder
     {
         return match ($tab) {
-            'expired'       => $query->gdprExpired(),
+            'closed'        => $query->closed(),
             'expiring_soon' => $query->gdprExpiringSoon(),
+            'expired'       => $query->gdprExpired(),
             'all'           => $query,
             default         => $query->active(),
         };
-    }
-
-    protected function buildTableQuery(): Builder
-    {
-        $query = $this->baseSagerQuery();
-        $query = $this->applyTabScope($query, $this->tab);
-        $query->filter($this->filters);
-
-        return $this->applySorting($query, $this->sortField, $this->sortDirection);
     }
 
     public function getTabCountsProperty(): array
@@ -702,6 +694,7 @@ class SagerDataTable extends Component
 
         return [
             'active'        => (clone $base())->active()->count(),
+            'closed'        => (clone $base())->closed()->count(),
             'expiring_soon' => (clone $base())->gdprExpiringSoon()->count(),
             'expired'       => (clone $base())->gdprExpired()->count(),
             'all'           => (clone $base())->count(),
