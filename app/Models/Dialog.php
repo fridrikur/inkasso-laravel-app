@@ -37,6 +37,12 @@ class Dialog extends Model
             return 0;
         }
 
+        $isKreditorOnly = $user->hasRole('Kreditor') && ! $user->hasAnyRole(['Admin', 'Medarbejder']);
+
+        if ($isKreditorOnly && $this->type !== 'klientinformation') {
+            return 0;
+        }
+
         if ($this->type === 'historik' && $user->hasRole('Kreditor') && ! $user->hasAnyRole(['Admin', 'Medarbejder'])) {
             return 0;
         }
