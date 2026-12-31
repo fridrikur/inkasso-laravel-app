@@ -556,10 +556,6 @@ class Sager extends Model
 
     public function scopeClosed(Builder $query): Builder
     {
-        $table  = $query->getModel()->getTable();
-        $cutoff = now()->subYears(5);
-
-        return $query->whereNotNull("{$table}.afsluttet")
-            ->where("{$table}.afsluttet", '>', $cutoff);
+        return $query->whereHas('afslutning');
     }
 }
