@@ -308,6 +308,10 @@ class SagerDataTable extends Component
                     $query->whereHas('status', fn ($s) => $s->where('status.id', $this->statusId));
                 }
                 break;
+
+                case 'gdpr_expired':
+                    $query->gdprExpired();
+                break;
         }
 
         return $query;
@@ -326,97 +330,6 @@ class SagerDataTable extends Component
         }
 
         return $query;
-    }
-
-    public function render()
-    {
-        $start = microtime(true);
-
-        $baseModeQuery = $this->applyMode($this->baseQuery());
-        $query = $this->applyFilters($baseModeQuery);
-
-        $nonEmptyFilters = array_filter(
-            $this->filters,
-            fn ($v) => $v !== null && $v !== '' && $v !== []
-        );
-
-        if (! empty($nonEmptyFilters)) {
-            $query = $this->applySagerFilters($query, $nonEmptyFilters);
-        }
-
-        $kreditorRoleId = $this->getKreditorRoleId();
-
-        $allowedSortFields = [
-            'sagers.id',
-            'sagers.sagsnr',
-            'modtaget',
-            'sagers.created_at',
-            'sagers.deleted_at',
-        ];
-
-        $sortField = in_array($this->sortField, $allowedSortFields, true)
-            ? $this->sortField
-            : 'sagers.id';
-
-        $sortDirection = in_array(strtolower($this->sortDirection), ['asc', 'desc'], true)
-            ? strtolower($this->sortDirection)
-            : 'desc';
-
-        $query = $query
-            ->with([
-                'debitor',
-                'kreditor',
-                'sagsbehandler',
-                'ktr',
-            ])
-            ->withExists([
-                'dialogs as has_unread_messages' => function ($q) use ($kreditorRoleId) {
-                    if (! $kreditorRoleId) {
-                        $q->whereRaw('1 = 0');
-                        return;
-                    }
-
-                    $q->where('type', 'klientinformation')
-                        ->whereHas('messages', function ($m) use ($kreditorRoleId) {
-                            $m->whereNull('read_at')
-                                ->whereNull('deleted_at')
-                                ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
-                                    $u->select('model_id')
-                                        ->from('model_has_roles')
-                                        ->where('model_type', User::class)
-                                        ->where('role_id', $kreditorRoleId);
-                                });
-                        });
-                },
-            ]);
-
-        if ($this->mode === 'trash' && $sortField === 'sagers.id') {
-            $query->orderByDesc('sagers.deleted_at');
-        } elseif ($this->sortField === 'kreditors.navn') {
-            $query->orderBy('sagers.id', $sortDirection);
-        } else {
-            $query->orderBy($sortField, $sortDirection);
-        }
-
-        $sagers = $query->paginate($this->perPage);
-
-        $time = round((microtime(true) - $start) * 1000, 2);
-
-        logger()->info('SagerDataTable render time', [
-            'time_ms' => $time,
-            'mode' => $this->mode,
-            'search' => $this->search,
-            'filters' => $this->filters,
-            'total' => $sagers->total(),
-        ]);
-
-        return view(
-            'livewire.sager.sager-data-table',
-            [
-                'sagers' => $sagers,
-                'modeCount' => $sagers->total(),
-            ]
-        );
     }
 
     public function placeholder()
@@ -606,5 +519,151 @@ class SagerDataTable extends Component
         $this->mode = $mode;
         $this->resetPage();
         $this->loadKreditorStats();
+    }
+
+    protected function applySorting(Builder $query, string $sortField, string $direction = 'asc'): Builder
+    {
+        $direction = strtolower($direction) === 'desc' ? 'desc' : 'asc';
+
+        $sortableColumns = [
+            // Direkte kolonner på hovedtabellen
+            'id'               => 'sagers.id',
+            'sagsnr'           => 'sagers.sagsnr',
+            'stelnr'           => 'sagers.stelnr',
+            'fakturanr'        => 'sagers.fakturanr',
+            'aktiv'            => 'sagers.aktiv',
+            'kode'             => 'sagers.kode',
+            'kort_bemaerkning' => 'sagers.kort_bemaerkning',
+            'modtaget'         => 'sagers.modtaget',
+            'senesterapport'   => 'sagers.senesterapport',
+            'afsluttet'        => 'sagers.afsluttet',
+            'betalt'           => 'sagers.betalt',
+            'faktureret'       => 'sagers.faktureret',
+            'fakturadato'      => 'sagers.fakturadato',
+            'dato'             => 'sagers.dato',
+            'created_at'       => 'sagers.created_at',
+
+            // Joinede / relaterede kolonner (kun hvis tabellen faktisk er joinet eller aliaseret)
+            'kreditor_navn'    => 'kreditors.navn',
+            'kreditor_lotusID' => 'kreditors.lotusID',
+            'by'               => 'postnr.by',
+        ];
+
+        $column = $sortableColumns[$sortField] ?? 'sagers.id';
+
+        // Undgå at sortere på en joined tabel, hvis den ikke er med i queryens joins
+        if (str_contains($column, '.')) {
+            [$table, $field] = explode('.', $column, 2);
+
+            if ($table !== 'sagers' && ! $this->hasJoinedTable($query, $table)) {
+                return $query->orderBy('sagers.id', $direction);
+            }
+        }
+
+        return $query->orderBy($column, $direction);
+    }
+
+    protected function hasJoinedTable(Builder $query, string $table): bool
+    {
+        $joins = $query->getQuery()->joins ?? [];
+
+        foreach ($joins as $join) {
+            if ($join->table === $table) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function render()
+    {
+        $start = microtime(true);
+
+        $baseModeQuery = $this->applyMode($this->baseQuery());
+        $query = $this->applyFilters($baseModeQuery);
+
+        $nonEmptyFilters = array_filter(
+            $this->filters,
+            fn ($v) => $v !== null && $v !== '' && $v !== []
+        );
+
+        if (! empty($nonEmptyFilters)) {
+            $query = $this->applySagerFilters($query, $nonEmptyFilters);
+        }
+
+        $kreditorRoleId = $this->getKreditorRoleId();
+
+        $allowedSortFields = [
+            'sagers.id',
+            'sagers.sagsnr',
+            'modtaget',
+            'sagers.created_at',
+            'sagers.deleted_at',
+        ];
+
+        $sortField = in_array($this->sortField, $allowedSortFields, true)
+            ? $this->sortField
+            : 'sagers.id';
+
+        $sortDirection = in_array(strtolower($this->sortDirection), ['asc', 'desc'], true)
+            ? strtolower($this->sortDirection)
+            : 'desc';
+
+        $query = $query
+            ->with([
+                'debitor',
+                'kreditor',
+                'sagsbehandler',
+                'ktr',
+            ])
+            ->withExists([
+                'dialogs as has_unread_messages' => function ($q) use ($kreditorRoleId) {
+                    if (! $kreditorRoleId) {
+                        $q->whereRaw('1 = 0');
+                        return;
+                    }
+
+                    $q->where('type', 'klientinformation')
+                        ->whereHas('messages', function ($m) use ($kreditorRoleId) {
+                            $m->whereNull('read_at')
+                                ->whereNull('deleted_at')
+                                ->whereIn('sender_id', function ($u) use ($kreditorRoleId) {
+                                    $u->select('model_id')
+                                        ->from('model_has_roles')
+                                        ->where('model_type', User::class)
+                                        ->where('role_id', $kreditorRoleId);
+                                });
+                        });
+                },
+            ]);
+
+        if ($this->mode === 'trash' && $sortField === 'sagers.id') {
+            $query->orderByDesc('sagers.deleted_at');
+        } elseif ($this->sortField === 'kreditors.navn') {
+            $query->orderBy('sagers.id', $sortDirection);
+        } else {
+            $query->orderBy($sortField, $sortDirection);
+        }
+
+        $sagers = $query->paginate($this->perPage);
+
+        $time = round((microtime(true) - $start) * 1000, 2);
+
+        logger()->info('SagerDataTable render time', [
+            'time_ms' => $time,
+            'mode' => $this->mode,
+            'search' => $this->search,
+            'filters' => $this->filters,
+            'total' => $sagers->total(),
+        ]);
+
+        return view(
+            'livewire.sager.sager-data-table',
+            [
+                'sagers' => $sagers,
+                'modeCount' => $sagers->total(),
+            ]
+        );
     }
 }
