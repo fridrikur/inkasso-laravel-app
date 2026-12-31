@@ -229,12 +229,14 @@
             </div>
 
             <div
-                wire:click="goToGdprRetention"
-                class="rounded-2xl border border-red-200 bg-red-50 p-5 shadow-sm cursor-pointer hover:border-red-300 transition group"
+                wire:click="setMode('gdpr_expired')"
+                class="rounded-2xl border border-red-200 bg-red-50 p-5 shadow-sm cursor-pointer hover:border-red-300 transition group {{ $mode === 'gdpr_expired' ? 'ring-2 ring-red-500/30 border-red-400' : '' }}"
             >
                 <p class="text-xs font-semibold text-red-600 uppercase tracking-wider flex items-center justify-between">
                     <span>GDPR udløbet</span>
-                    <span class="text-[11px] font-semibold group-hover:underline">Åbn →</span>
+                    <span class="text-[11px] font-semibold group-hover:underline">
+                        {{ $mode === 'gdpr_expired' ? 'Aktivt filter' : 'Filtrér →' }}
+                    </span>
                 </p>
                 <p class="mt-2 text-3xl font-bold text-red-700">
                     {{ number_format($this->gdprExpiredCount, 0, ',', '.') }}
