@@ -343,14 +343,6 @@ class Sager extends Model
         });
     }
 
-    public function scopeGdprExpired(Builder $query): Builder
-    {
-        $column = $query->qualifyColumn('afsluttet');
-
-        return $query->whereNotNull($column)
-            ->where($column, '<=', now()->subYears(5));
-    }
-
     public function scopeGdprExpiringSoon(Builder $query): Builder
     {
         $column = $query->qualifyColumn('afsluttet');
@@ -545,19 +537,29 @@ class Sager extends Model
 
     public function scopeActive(Builder $query): Builder
     {
-        $table  = $query->getModel()->getTable(); // 'sagers'
-        $cutoff = now()->subYears(5);
+        $table = $query->getModel()->getTable(); // 'sagers'
 
-        return $query->where(function (Builder $q) use ($table, $cutoff) {
+        return $query->where(function (Builder $q) use ($table) {
             $q->whereNull("{$table}.afsluttet")
-                ->orWhere("{$table}.afsluttet", '>', $cutoff);
-        });
+                ->orWhereDate("{$table}.afsluttet", '1970-01-01');
+        })->whereDoesntHave('afslutning');
     }
 
     public function scopeClosed(Builder $query): Builder
-{
-    $column = $query->qualifyColumn('afsluttet');
+    {
+        $table = $query->getModel()->getTable(); // 'sagers'
 
-    return $query->whereNotNull($column);
-}
+        return $query->whereNotNull("{$table}.afsluttet")
+            ->whereDate("{$table}.afsluttet", '!=', '1970-01-01')
+            ->whereHas('afslutning');
+    }
+
+    public function scopeGdprExpired(Builder $query): Builder
+    {
+        $column = $query->qualifyColumn('afsluttet');
+
+        return $query->whereNotNull($column)
+            ->whereDate($column, '!=', '1970-01-01')
+            ->where($column, '<=', now()->subYears(5));
+    }
 }
