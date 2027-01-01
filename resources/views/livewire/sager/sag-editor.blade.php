@@ -253,6 +253,10 @@
         @include('livewire.sager.partials.afsluttet-banner')
     @endif
 
+    @if($this->isExpiringSoon)
+        @include('livewire.sager.partials.expiring-soon-banner')
+    @endif
+
     {{-- WRAPPER FOR INDHOLD OG BLUR FOR MEDARBEJDER B --}}
     <div class="relative">
         @if($isLockedByOther)
