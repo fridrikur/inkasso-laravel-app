@@ -533,8 +533,10 @@ class Sager extends Model
         $table = $query->getModel()->getTable(); // 'sagers'
 
         return $query->whereNotNull("{$table}.afsluttet")
-            ->whereDate("{$table}.afsluttet", '!=', '1970-01-01')
-            ->whereHas('afslutning');
+            ->where(function (Builder $q) use ($table) {
+                $q->whereDate("{$table}.afsluttet", '!=', '1970-01-01')
+                    ->orWhereHas('afslutning');
+            });
     }
 
     public function scopeGdprExpired(Builder $query): Builder
@@ -563,10 +565,13 @@ class Sager extends Model
         $table = $query->getModel()->getTable(); // 'sagers'
 
         return $query
-            ->whereDoesntHave('afslutning')
             ->where(function (Builder $q) use ($table) {
                 $q->whereNull("{$table}.afsluttet")
-                    ->orWhereDate("{$table}.afsluttet", '01-01-1970');
+                    ->orWhere(function (Builder $sub) use ($table) {
+                        $sub->whereDate("{$table}.afsluttet", '1970-01-01')
+                            ->whereDoesntHave('afslutning');
+                    });
             });
     }
+
 }
