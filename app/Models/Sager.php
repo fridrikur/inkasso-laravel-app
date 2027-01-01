@@ -561,13 +561,12 @@ class Sager extends Model
     public function scopeActive(Builder $query): Builder
     {
         $table = $query->getModel()->getTable(); // 'sagers'
-        $gdprCutoff = now()->subYears(4);
 
         return $query
-            ->where(function (Builder $q) use ($table, $gdprCutoff) {
+            ->whereDoesntHave('afslutning')
+            ->where(function (Builder $q) use ($table) {
                 $q->whereNull("{$table}.afsluttet")
-                    ->orWhereDate("{$table}.afsluttet", '1970-01-01')
-                    ->orWhere("{$table}.afsluttet", '>', $gdprCutoff);
+                    ->orWhereDate("{$table}.afsluttet", '1970-01-01');
             });
     }
 }
