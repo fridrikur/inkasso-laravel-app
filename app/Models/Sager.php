@@ -566,7 +566,7 @@ class Sager extends Model
             ->whereDoesntHave('afslutning')
             ->where(function (Builder $q) use ($table) {
                 $q->whereNull("{$table}.afsluttet")
-                    ->orWhereDate("{$table}.afsluttet", '1970-01-01');
+                    ->orWhereDate("{$table}.afsluttet", '01-01-1970');
             });
     }
 }
