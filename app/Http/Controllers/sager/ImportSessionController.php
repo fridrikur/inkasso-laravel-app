@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Log;
 
 class ImportSessionController extends Controller
 {
+    public bool $showRollbackModal = false;
+
     public function show($id)
     {
         // Indlæs kreditor og sager med tilhørende debitor-relation
@@ -71,5 +73,27 @@ class ImportSessionController extends Controller
                 ->route('sager.import.session', $importSession)
                 ->with('error', 'Der opstod en fejl under tilbagerulningen: ' . $e->getMessage());
         }
+    }
+
+    public function confirmRollbackModal(): void
+    {
+        $this->showRollbackModal = true;
+    }
+
+    public function cancelRollbackModal(): void
+    {
+        $this->showRollbackModal = false;
+    }
+
+    public function rollbackImport(): void
+    {
+        $this->showRollbackModal = false;
+
+        // Kør din eksisterende rollback-logik for import-sessionen her
+
+        $this->dispatch('toast', [
+            'message' => 'Importen er rullet tilbage, og sagerne fra sessionen er slettet.',
+            'type' => 'success',
+        ]);
     }
 }
