@@ -564,7 +564,6 @@ class Sager extends Model
         $gdprCutoff = now()->subYears(4);
 
         return $query
-            ->whereDoesntHave('afslutning')
             ->where(function (Builder $q) use ($table, $gdprCutoff) {
                 $q->whereNull("{$table}.afsluttet")
                     ->orWhereDate("{$table}.afsluttet", '1970-01-01')
