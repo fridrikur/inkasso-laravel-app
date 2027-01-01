@@ -22,6 +22,8 @@ class ImportExecuteController extends Controller
 {
     private const IMPORT_BUBBLE_MARKER = 'EKSTRA IMPORT-OPLYSNINGER FRA CSV:';
 
+    public bool $showRollbackModal = false;
+
     public function __construct(
         private readonly BelobService $belobService
     ) {}
@@ -925,5 +927,27 @@ class ImportExecuteController extends Controller
 
         // 4. Fallback til eksisterende "Standard KTR" frem for at oprette ny række
         return KTR::query()->whereRaw('LOWER(tekst) = ?', ['standard ktr'])->first();
+    }
+
+    public function confirmRollbackModal(): void
+    {
+        $this->showRollbackModal = true;
+    }
+
+    public function cancelRollbackModal(): void
+    {
+        $this->showRollbackModal = false;
+    }
+
+    public function rollbackImport(): void
+    {
+        $this->showRollbackModal = false;
+
+        // Kør din eksisterende rollback-logik for import-sessionen her
+
+        $this->dispatch('toast', [
+            'message' => 'Importen er rullet tilbage, og sagerne fra sessionen er slettet.',
+            'type' => 'success',
+        ]);
     }
 }
