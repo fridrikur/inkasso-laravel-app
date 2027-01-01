@@ -343,17 +343,6 @@ class Sager extends Model
         });
     }
 
-    public function scopeGdprExpiringSoon(Builder $query): Builder
-    {
-        $column = $query->qualifyColumn('afsluttet');
-
-        return $query->whereNotNull($column)
-            ->whereBetween($column, [
-                now()->subYears(5),
-                now()->subYears(4),
-            ]);
-    }
-
     public function scopeEligibleForRetention(Builder $query): Builder
     {
         return $this->scopeGdprExpired($query);
@@ -539,18 +528,6 @@ class Sager extends Model
         $this->anonymize();
     }
 
-    public function scopeActive(Builder $query): Builder
-    {
-        $table  = $query->getModel()->getTable(); // 'sagers'
-        $cutoff = now()->subYears(5);
-
-        return $query->where(function (Builder $q) use ($table, $cutoff) {
-            $q->whereNull("{$table}.afsluttet")
-                ->orWhereDate("{$table}.afsluttet", '1970-01-01')
-                ->orWhere("{$table}.afsluttet", '>', $cutoff);
-        });
-    }
-
     public function scopeClosed(Builder $query): Builder
     {
         $table = $query->getModel()->getTable(); // 'sagers'
@@ -567,5 +544,31 @@ class Sager extends Model
         return $query->whereNotNull($column)
             ->whereDate($column, '!=', '1970-01-01')
             ->where($column, '<=', now()->subYears(5));
+    }
+
+    public function scopeGdprExpiringSoon(Builder $query): Builder
+    {
+        $column = $query->qualifyColumn('afsluttet');
+
+        return $query->whereNotNull($column)
+            ->whereDate($column, '!=', '1970-01-01')
+            ->whereBetween($column, [
+                now()->subYears(5),
+                now()->subYears(4),
+            ]);
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable(); // 'sagers'
+        $gdprCutoff = now()->subYears(4);
+
+        return $query
+            ->whereDoesntHave('afslutning')
+            ->where(function (Builder $q) use ($table, $gdprCutoff) {
+                $q->whereNull("{$table}.afsluttet")
+                    ->orWhereDate("{$table}.afsluttet", '1970-01-01')
+                    ->orWhere("{$table}.afsluttet", '>', $gdprCutoff);
+            });
     }
 }
