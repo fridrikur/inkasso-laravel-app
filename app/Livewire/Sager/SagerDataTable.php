@@ -257,11 +257,11 @@ class SagerDataTable extends Component
 
             case 'closed':
             case 'afsluttet':
-                $query->whereNotNull('sagers.afsluttet');
+                $query->closed();
                 break;
 
             case 'active':
-                $query->whereNull('sagers.afsluttet');
+                $query->active();
                 break;
 
             case 'unhandled':

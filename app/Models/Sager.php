@@ -456,7 +456,11 @@ class Sager extends Model
 
     public function getRetentionDateAttribute()
     {
-        return $this->afsluttet ?? $this->dato;
+        if ($this->afsluttet && $this->afsluttet->format('Y-m-d') !== '1970-01-01') {
+            return $this->afsluttet;
+        }
+
+        return null;
     }
 
     public function getGdprDeadlineAttribute(): ?Carbon
