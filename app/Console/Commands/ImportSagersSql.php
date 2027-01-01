@@ -145,6 +145,17 @@ class ImportSagersSql extends Command
             'kode'               => ['kode'],
         ];
 
+        $dateCols = [
+            'afsluttet',
+            'faktureret',
+            'betalt',
+            'fakturadato',
+            'modtaget',
+            'senesterapport',
+            'opgivet',
+            'dato',
+        ];
+
         $insertCols = [];
         $selectExprs = [];
         $updateExprs = [];
@@ -157,7 +168,13 @@ class ImportSagersSql extends Command
             foreach ($sourceOptions as $srcCol) {
                 if (in_array($srcCol, $sourceCols, true)) {
                     $insertCols[] = "`{$targetCol}`";
-                    $selectExprs[] = "old_s.`{$srcCol}`";
+
+                    if (in_array($targetCol, $dateCols, true)) {
+                        $selectExprs[] = $this->sanitizeDateSelectExpr("old_s.`{$srcCol}`");
+                    } else {
+                        $selectExprs[] = "old_s.`{$srcCol}`";
+                    }
+
                     if ($targetCol !== 'sagsnr') {
                         $updateExprs[] = "`{$targetCol}` = VALUES(`{$targetCol}`)";
                     }
@@ -185,6 +202,14 @@ class ImportSagersSql extends Command
         );
 
         $this->info("sagers sync: {$affected} rækker indsat/opdateret.");
+    }
+
+    private function sanitizeDateSelectExpr(string $expr): string
+    {
+        return "CASE WHEN {$expr} IS NULL " .
+            "OR CAST({$expr} AS CHAR) IN ('', '0', '0000-00-00', '0000-00-00 00:00:00', '1970-01-01', '1970-01-01 00:00:00') " .
+            "OR DATE({$expr}) = '1970-01-01' " .
+            "THEN NULL ELSE {$expr} END";
     }
 
     private function syncSagerDebitorIfPossible(): void
