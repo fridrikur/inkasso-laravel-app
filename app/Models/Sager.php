@@ -528,15 +528,22 @@ class Sager extends Model
         $this->anonymize();
     }
 
+    public function scopeActive(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable(); // 'sagers'
+
+        return $query->where(function (Builder $q) use ($table) {
+            $q->whereNull("{$table}.afsluttet")
+                ->orWhereDate("{$table}.afsluttet", '1970-01-01');
+        });
+    }
+
     public function scopeClosed(Builder $query): Builder
     {
         $table = $query->getModel()->getTable(); // 'sagers'
 
         return $query->whereNotNull("{$table}.afsluttet")
-            ->where(function (Builder $q) use ($table) {
-                $q->whereDate("{$table}.afsluttet", '!=', '1970-01-01')
-                    ->orWhereHas('afslutning');
-            });
+            ->whereDate("{$table}.afsluttet", '!=', '1970-01-01');
     }
 
     public function scopeGdprExpired(Builder $query): Builder
@@ -558,20 +565,6 @@ class Sager extends Model
                 now()->subYears(5),
                 now()->subYears(4),
             ]);
-    }
-
-    public function scopeActive(Builder $query): Builder
-    {
-        $table = $query->getModel()->getTable(); // 'sagers'
-
-        return $query
-            ->where(function (Builder $q) use ($table) {
-                $q->whereNull("{$table}.afsluttet")
-                    ->orWhere(function (Builder $sub) use ($table) {
-                        $sub->whereDate("{$table}.afsluttet", '1970-01-01')
-                            ->whereDoesntHave('afslutning');
-                    });
-            });
     }
 
 }
