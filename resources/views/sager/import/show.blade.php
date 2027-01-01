@@ -3,11 +3,14 @@
         x-data="{ 
             previewModalOpen: false, 
             activeSag: null,
+            showRollbackModal: false,
+            submitting: false,
             openPreview(sagData) {
                 this.activeSag = sagData;
                 this.previewModalOpen = true;
             }
         }"
+        @keydown.escape.window="previewModalOpen = false; if (!submitting) showRollbackModal = false"
         class="max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-8 relative"
     >
 
@@ -61,18 +64,13 @@
                 @endif
 
                 @if(($session->inserted ?? $session->inserted_rows ?? 0) > 0 && $session->status !== 'rolled_back')
-                    <form method="POST"
-                        action="{{ route('sager.import.session.rollback', $session) }}"
-                        onsubmit="return confirm('Er du sikker på, at du vil rulle denne import tilbage? Alle oprettede sager i denne session vil blive slettet.');">
-                        @csrf
-                        <button
-                            type="button"
-                            wire:click="confirmRollbackModal"
-                            class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                        >
-                            <span>Rul import tilbage</span>
-                        </button>
-                    </form>
+                    <button
+                        type="button"
+                        @click="showRollbackModal = true"
+                        class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                    >
+                        <span>Rul import tilbage</span>
+                    </button>
                 @endif
             </div>
         </div>
@@ -209,7 +207,6 @@
                                     {{ $sag->created_at?->format('d/m-Y H:i') ?? '-' }}
                                 </td>
                                 <td class="py-3 px-4 text-right whitespace-nowrap">
-                                    {{-- 🟢 "SE SAG" PREVIEW KNAP --}}
                                     <button 
                                         type="button"
                                         @click="openPreview({{ json_encode([
@@ -242,7 +239,7 @@
                 </table>
             </div>
         </div>
-    @endif
+        @endif
 
         {{-- FEJLEDE RÆKKER TABEL --}}
         @if(!empty($failedRows) && count($failedRows) > 0)
@@ -283,24 +280,22 @@
             </div>
         @endif
 
-        {{-- 🟢 SAGS-PREVIEW MODAL (Vises ved klik på "Se sag") --}}
+        {{-- SAGS-PREVIEW MODAL --}}
         <div 
             x-show="previewModalOpen" 
+            x-cloak
             x-transition:enter="transition ease-out duration-200"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
             x-transition:leave="transition ease-in duration-150"
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
-            @keydown.escape.window="previewModalOpen = false"
             class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
-            style="display: none;"
         >
             <div 
-                @click.away="previewModalOpen = false"
+                @click.outside="previewModalOpen = false"
                 class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden space-y-6 my-8"
             >
-                {{-- MODAL HEADER --}}
                 <div class="bg-slate-50/80 px-6 py-5 border-b border-slate-100 flex items-center justify-between">
                     <div>
                         <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hurtigvisning</div>
@@ -310,6 +305,7 @@
                         </h3>
                     </div>
                     <button 
+                        type="button"
                         @click="previewModalOpen = false"
                         class="h-8 w-8 rounded-full bg-slate-200/60 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs transition"
                     >
@@ -317,11 +313,8 @@
                     </button>
                 </div>
 
-                {{-- MODAL INDHOLD --}}
                 <template x-if="activeSag">
                     <div class="px-6 space-y-6 text-xs">
-                        
-                        {{-- ØKONOMI NØGLETAL --}}
                         <div class="grid grid-cols-3 gap-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100 text-center">
                             <div>
                                 <div class="text-[10px] font-bold text-indigo-900/60 uppercase">Restance</div>
@@ -337,7 +330,6 @@
                             </div>
                         </div>
 
-                        {{-- SAGSDATA --}}
                         <div class="space-y-2">
                             <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Sagsdetaljer</h4>
                             <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 grid grid-cols-2 gap-3 font-mono text-[11px]">
@@ -352,7 +344,6 @@
                             </div>
                         </div>
 
-                        {{-- DEBITORER --}}
                         <div class="space-y-2">
                             <h4 class="font-bold text-slate-800 uppercase text-[10px] tracking-wider">Tilknyttede Debitorer</h4>
                             <template x-for="deb in activeSag?.debitorer || []" :key="deb.pnr || deb.navn">
@@ -378,13 +369,12 @@
                                 </div>
                             </template>
                         </div>
-
                     </div>
                 </template>
 
-                {{-- MODAL FOOTER --}}
                 <div class="bg-slate-50 px-6 py-4 border-t border-slate-100 flex items-center justify-between">
                     <button 
+                        type="button"
                         @click="previewModalOpen = false"
                         class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition"
                     >
@@ -401,25 +391,24 @@
             </div>
         </div>
 
-    </div>
-
-    {{-- BEKRÆFTELSESMODAL: RUL IMPORT TILBAGE --}}
-    @if($showRollbackModal)
+        {{-- ROLLBACK CONFIRMATION-MODAL --}}
         <div
+            x-show="showRollbackModal"
+            x-cloak
             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
-            wire:keydown.escape="cancelRollbackModal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rollback-modal-title"
         >
             <div
+                @click.outside="if (!submitting) showRollbackModal = false"
                 class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative border border-slate-100 space-y-4"
-                @click.outside="$wire.cancelRollbackModal()"
             >
                 <button
                     type="button"
-                    wire:click="cancelRollbackModal"
-                    class="absolute top-4 right-4 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
+                    @click="showRollbackModal = false"
+                    :disabled="submitting"
+                    class="absolute top-4 right-4 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer disabled:opacity-50"
                     aria-label="Luk"
                 >
                     &times;
@@ -446,33 +435,33 @@
                     Er du sikker på, at du vil rulle denne import tilbage? Alle oprettede sager i denne session vil blive slettet.
                 </p>
 
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <form
+                    method="POST"
+                    action="{{ route('sager.import.session.rollback', $session) }}"
+                    @submit="submitting = true"
+                    class="flex justify-end gap-2 pt-3 border-t border-slate-100"
+                >
+                    @csrf
+
                     <button
                         type="button"
-                        wire:click="cancelRollbackModal"
-                        wire:loading.attr="disabled"
-                        wire:target="rollbackImport"
-                        class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                        @click="showRollbackModal = false"
+                        :disabled="submitting"
+                        class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer disabled:opacity-50"
                     >
                         Annuller
                     </button>
 
                     <button
-                        type="button"
-                        wire:click="rollbackImport"
-                        wire:loading.attr="disabled"
-                        wire:target="rollbackImport"
+                        type="submit"
+                        :disabled="submitting"
                         class="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl shadow-xs transition cursor-pointer"
                     >
-                        <svg wire:loading wire:target="rollbackImport" class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                        </svg>
-                        <span>Bekræft tilbagerulning</span>
+                        <span x-text="submitting ? 'Ruller tilbage...' : 'Bekræft tilbagerulning'"></span>
                     </button>
-                </div>
+                </form>
             </div>
         </div>
-    @endif
 
+    </div>
 </x-layouts.app>
