@@ -492,6 +492,16 @@ class SagerDataTable extends Component
     public function setMode(string $mode): void
     {
         $this->mode = $mode;
+
+        $this->tab = match ($mode) {
+            'active'       => 'active',
+            'closed',
+            'afsluttet'    => 'closed',
+            'gdpr_expired' => 'expired',
+            'all', 'full'  => 'all',
+            default        => $this->tab,
+        };
+
         $this->resetPage();
         $this->loadKreditorStats();
     }
