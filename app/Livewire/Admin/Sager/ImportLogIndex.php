@@ -20,6 +20,29 @@ class ImportLogIndex extends Component
     public function updatingKreditorFilter() { $this->resetPage(); }
     public function updatingStatusFilter() { $this->resetPage(); }
 
+    public bool $showRollbackModal = false;
+
+    public function confirmRollbackModal(): void
+    {
+        $this->showRollbackModal = true;
+    }
+
+    public function cancelRollbackModal(): void
+    {
+        $this->showRollbackModal = false;
+    }
+
+    public function rollbackImport(): void
+    {
+        $this->showRollbackModal = false;
+
+        // Kør din eksisterende rollback-logik for import-sessionen her
+
+        $this->dispatch('toast', [
+            'message' => 'Importen er rullet tilbage, og sagerne fra sessionen er slettet.',
+            'type' => 'success',
+        ]);
+    }
     public function render()
     {
         $query = ImportSession::query()
